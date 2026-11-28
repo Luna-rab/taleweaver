@@ -377,11 +377,12 @@ describe("SyncCard", () => {
     expect(decision).toEqual(rejectedWith("の面の組がカードの面の組とそろわない"));
   });
 
-  it("セットが同期されていなければ、拒否ではなく例外を投げる", async () => {
+  it("セットが保存されていなければ、カードを拒否する", async () => {
     const { sync } = store();
-    await expect(
-      sync(snapshot({ editions: [edition("ed-1", { setSourceId: "unknown" })] })),
-    ).rejects.toThrow("セットが同期されていない");
+    const { decision } = await sync(
+      snapshot({ editions: [edition("ed-1", { setSourceId: "unknown" })] }),
+    );
+    expect(decision).toEqual(rejectedWith("セット unknown が保存されていない"));
   });
 });
 

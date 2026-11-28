@@ -11,12 +11,12 @@
 
 infrastructure / application / domain / presentation の 4 層に分ける。domain はほかの層に依存しない。
 
-| 層             | 置くもの                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| domain         | `value-objects/`・`aggregates/`・`ports/`（repository などの interface）・`services/`（集約に属さない処理） |
-| application    | 同期ジョブなど、集約を動かして保存する手順                                                                  |
-| infrastructure | 取得元の API クライアント、DB の repository（`ports/` の実装）                                              |
-| presentation   | hono の API                                                                                                 |
+| 層             | 置くもの                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| domain         | `value-objects/`・`aggregates/`・`ports/`（repository などの interface）・`services/`（集約に属さない処理）                                           |
+| application    | 同期ジョブなど、集約を動かして保存する手順・`ports/`（unit of work など application が使う interface）・`policies/`（どのイベントでどの仕事を積むか） |
+| infrastructure | 取得元の API クライアント、DB の repository と unit of work（domain と application の `ports/` の実装）                                               |
+| presentation   | hono の API、CLI（`cli/`）                                                                                                                            |
 
 相対パスの import には `.js` を付ける（`module: NodeNext`）。
 
@@ -39,7 +39,7 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
 - accepted の events には状態を変えたイベントだけを入れ、空なら変更なし。業務の規則に合わなければ rejected を返す。イベントは状態を変えた事実を表すので、変更なしや拒否をイベントにしない。
 - 状態の変化はどれもイベントで表し、購読する処理がまだないイベントも出す。イベントのない変化が起きたら、集約の誤りとして例外を投げる。
 - application は、accepted の events が空でなければ集約の `state` を `repository.save` に渡す。static な `execute` の結果なら `decision.aggregate.state`、インスタンスの `execute` なら送った集約の `state`。repository は upsert する。
-- ルートのエンティティは楽観ロックの `version` を持つ。集約は読んだ値を引き継ぐだけで、repository の save が読んだときの版と比べて 1 上げ、合わなければ例外を投げる。
+- ルートのエンティティは楽観ロックの `version` を持つ。集約は読んだ値を引き継ぐだけで、repository の save が読んだときの版と比べて 1 上げ、合わなければ例外を投げる。version が 0 のエンティティは新しい行として版 1 で追加するので、同じエンティティを同時に登録すると、後から保存した方が一意制約（セットは sourceId と略号、カードは面の sourceId と slug）に当たる。unit of work はこれを `UniqueKeyConflictError` に変え、同期はその集約だけを飛ばして warn に記録する。
 - 1 つのトランザクションでは 1 つの集約だけを変え、保存したらインスタンスは捨てる。続けて変えるときは `load` し直す。インスタンスの版は保存しても上がらないので、使い回すと次の保存が版の不一致で例外になる。
 - 主キーは保存の前に `IdGenerator` で決め、イベントに載せる。DB の既定値（`uuidv7()`）と同じく UUID v7 を使う。
 
@@ -49,7 +49,7 @@ DDD のトリレンマ（[参考](https://zenn.dev/kawasima/articles/souther-ddd
 
 - 完全性と性能を取る。照合は集約に置き、判断に要ることだけを ops に問い合わせる。
 - 純粋性はドメインから見た範囲で保つ。ops の答えを入力とみなせば、判断はその答えだけで決まる。実行の全体が純粋であることは求めない。
-- 技術的な失敗（DB の障害など）は `Decision` にせず、例外のまま投げる。
+- 技術的な失敗（DB の障害や、版が合わない `OptimisticLockError`）は `Decision` にせず、例外のまま投げる。
 - 退けた案:
   - 照合を domain service に置く。照合の規則と作成の規則が 2 か所に分かれる。
   - 先に全部を読んで集約に渡す。判断に使わないものまで読む。
