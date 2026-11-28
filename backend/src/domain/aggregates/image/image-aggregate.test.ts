@@ -11,8 +11,6 @@ import type { ImageEvent } from "./events.js";
 import { ImageAggregate } from "./image-aggregate.js";
 import type { ImageOperations } from "./operations.js";
 
-const SOURCE_URL = "https://api.gatcg.com/cards/images/Wa5g8PP0Q1.jpg";
-
 function fetched(overrides: Partial<FetchedSourceImage> = {}): FetchedSourceImage {
   return {
     kind: "fetched",
@@ -50,9 +48,8 @@ function store() {
     }
     return { image: image.state, decision };
   };
-  const register = () =>
-    run({ type: "RegisterSourceImage", sourceUrl: SOURCE_URL, fetched: fetched() });
-  return { run, register, refresh };
+  const register = () => run({ type: "RegisterSourceImage", fetched: fetched() });
+  return { images, run, register, refresh };
 }
 
 /** accepted の events を返す。rejected なら reason を載せて失敗させる。 */
@@ -69,9 +66,10 @@ describe("RegisterSourceImage", () => {
     const { image, decision } = await register();
     expect(types(decision)).toEqual(["ImageRegistered"]);
     expect(image).toMatchObject({
+      version: 0,
       contentType: "image/jpeg",
       dimensions: { width: 500, height: 700 },
-      source: { url: SOURCE_URL, etag: '"etag-1"' },
+      source: { etag: '"etag-1"' },
     });
     expect(image).not.toHaveProperty("etag");
   });
@@ -82,11 +80,7 @@ describe("RegisterSourceImage", () => {
       [{ kind: "notFound" as const }, "取得元に画像がない"],
       [fetched({ contentType: "text/html" }), "画像ではない: text/html"],
     ] as const) {
-      const { image, decision } = await run({
-        type: "RegisterSourceImage",
-        sourceUrl: SOURCE_URL,
-        fetched: result,
-      });
+      const { image, decision } = await run({ type: "RegisterSourceImage", fetched: result });
       expect(decision).toEqual({ kind: "rejected", reason });
       expect(image).toBeNull();
     }
@@ -94,13 +88,13 @@ describe("RegisterSourceImage", () => {
 });
 
 describe("RefreshSourceImage", () => {
-  it("304 ならイベントなし、取得し直せば新しいキーで ImageReplaced を出す", async () => {
-    const { register, refresh } = store();
-    const registered = (await register()).image!;
+  it("304 ならイベントなし、取得し直せば新しいキーで ImageReplaced を出し、版は読んだときのまま", async () => {
+    const { images, register, refresh } = store();
+    const registered = { ...(await register()).image!, version: 3 };
+    images.set(registered.id, registered);
 
     const unchanged = await refresh(registered.id, {
       type: "RefreshSourceImage",
-      sourceUrl: SOURCE_URL,
       fetched: { kind: "notModified" },
     });
     expect(unchanged.decision).toEqual({ kind: "accepted", events: [] });
@@ -108,13 +102,12 @@ describe("RefreshSourceImage", () => {
 
     const replaced = await refresh(registered.id, {
       type: "RefreshSourceImage",
-      sourceUrl: SOURCE_URL,
       fetched: fetched({ etag: '"etag-2"' }),
     });
     expect(eventsOf(replaced.decision)).toMatchObject([
       { type: "ImageReplaced", previousStorageKey: registered.storageKey },
     ]);
-    expect(replaced.image.id).toBe(registered.id);
+    expect(replaced.image).toMatchObject({ id: registered.id, version: 3 });
     expect(replaced.image.storageKey).not.toBe(registered.storageKey);
   });
 
@@ -123,23 +116,10 @@ describe("RefreshSourceImage", () => {
     const registered = (await register()).image!;
     const { image, decision } = await refresh(registered.id, {
       type: "RefreshSourceImage",
-      sourceUrl: SOURCE_URL,
       fetched: { kind: "notFound" },
     });
     expect(decision).toEqual({ kind: "rejected", reason: "取得元に画像がない" });
     expect(image).toEqual(registered);
-  });
-
-  it("SOURCE_URL が変わったのに 304 を送ると、拒否ではなく例外を投げる", async () => {
-    const { register, refresh } = store();
-    const registered = (await register()).image!;
-    await expect(
-      refresh(registered.id, {
-        type: "RefreshSourceImage",
-        sourceUrl: `${SOURCE_URL}?moved`,
-        fetched: { kind: "notModified" },
-      }),
-    ).rejects.toThrow("前の ETag");
   });
 
   it("保存されていない画像を load すると、例外を投げる", async () => {
@@ -147,7 +127,6 @@ describe("RefreshSourceImage", () => {
     await expect(
       refresh(ImageId(randomUUID()), {
         type: "RefreshSourceImage",
-        sourceUrl: SOURCE_URL,
         fetched: { kind: "notModified" },
       }),
     ).rejects.toThrow("保存されていない");

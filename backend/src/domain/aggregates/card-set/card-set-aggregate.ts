@@ -53,11 +53,15 @@ export class CardSetAggregate {
     return await decide(async () => {
       const parsed = parseSnapshot(command.snapshot);
       const existing = await findExisting(parsed, ops);
-      const next: CardSet = { id: existing?.id ?? ops.newCardSetId(), ...parsed };
+      const next: CardSet = {
+        id: existing?.id ?? ops.newCardSetId(),
+        version: existing?.version ?? 0,
+        ...parsed,
+      };
       if (existing === null) {
         return {
           aggregate: new CardSetAggregate(next),
-          events: [{ type: "CardSetRegistered", cardSetId: next.id, cardSet: next }],
+          events: [{ type: "CardSetRegistered", cardSetId: next.id }],
         };
       }
       if (isDeepStrictEqual(next, existing)) {
@@ -92,7 +96,7 @@ async function findExisting(
   return byPrefix;
 }
 
-type ParsedCardSet = Omit<CardSet, "id">;
+type ParsedCardSet = Omit<CardSet, "id" | "version">;
 
 /** 取得元のセット 1 つ分を value object に変える。規則に合わなければ RuleViolation を投げる。 */
 function parseSnapshot(snapshot: CardSetSnapshot): ParsedCardSet {

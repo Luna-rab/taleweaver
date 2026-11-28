@@ -115,7 +115,7 @@ export class CardAggregate {
       );
     }
     if (face.imageId === command.imageId) return [];
-    // 絵や取得元の URL が変わっても、同じ画像を差し替えるので結び付け直さない。別の画像が来るのは
+    // 絵や imageSourcePath が変わっても、同じ画像を差し替えるので結び付け直さない。別の画像が来るのは
     // application の誤りで、受け付けると前の画像がどこからも参照されずに残る。
     if (face.imageId !== null) {
       throw new Error(
@@ -167,6 +167,7 @@ async function syncedState(
   const editions = await mergeEditions(parsed.editions, existing, command.syncedAt, ops);
   const next = normalize({
     id: existing?.id ?? ops.newCardId(),
+    version: existing?.version ?? 0,
     front: parsed.front,
     back: parsed.back,
     legality: parsed.legality,
@@ -177,7 +178,7 @@ async function syncedState(
   });
 
   if (existing === null) {
-    return { next, events: [{ type: "CardRegistered", cardId: next.id, card: next }] };
+    return { next, events: [{ type: "CardRegistered", cardId: next.id }] };
   }
   if (isDeepStrictEqual(next, existing)) return { next: existing, events: [] };
 
@@ -307,11 +308,6 @@ function editionEvents(
         type: "CardEditionAdded",
         cardId,
         editionId: merged.id,
-        faces: facesWithSide(merged).map(({ side, face }) => ({
-          side,
-          sourceId: face.sourceId,
-          imageSourcePath: face.imageSourcePath,
-        })),
       },
     ];
   }

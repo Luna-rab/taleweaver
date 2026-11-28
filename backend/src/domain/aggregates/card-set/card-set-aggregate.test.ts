@@ -51,10 +51,14 @@ const types = (decision: Decision<CardSetEvent>) => eventsOf(decision).map((e) =
 
 describe("SyncCardSet", () => {
   it("新しいセットは CardSetRegistered、同じ内容はイベントなし、変われば CardSetRevised を出す", async () => {
-    const { sync } = store();
-    expect(types((await sync(snapshot())).decision)).toEqual(["CardSetRegistered"]);
+    const { sets, sync } = store();
+    const registered = await sync(snapshot());
+    expect(types(registered.decision)).toEqual(["CardSetRegistered"]);
+    expect(registered.cardSet?.version).toBe(0);
+    sets.set(registered.cardSet!.id, { ...registered.cardSet!, version: 3 });
     expect(eventsOf((await sync(snapshot())).decision)).toEqual([]);
-    const { decision } = await sync(snapshot({ releaseDate: "2024-02-01" }));
+    const { cardSet, decision } = await sync(snapshot({ releaseDate: "2024-02-01" }));
+    expect(cardSet?.version).toBe(3);
     expect(eventsOf(decision)).toMatchObject([
       {
         type: "CardSetRevised",

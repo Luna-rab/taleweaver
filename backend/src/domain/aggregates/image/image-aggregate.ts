@@ -3,7 +3,6 @@ import { ETag } from "../../value-objects/etag.js";
 import { ImageContentType } from "../../value-objects/image-content-type.js";
 import { ImageDimensions } from "../../value-objects/image-dimensions.js";
 import type { ImageId } from "../../value-objects/image-id.js";
-import { ImageSourceUrl } from "../../value-objects/image-source-url.js";
 import { ensure } from "../../value-objects/utils/rule-violation.js";
 import { assertNever } from "../assert-never.js";
 import { accepted, type BoundDecision, type Decision, decide } from "../decision.js";
@@ -78,10 +77,9 @@ export class ImageAggregate {
     return await decide(() => {
       const fetched = parseFetched(command.fetched);
       const id = ops.newImageId();
-      const image = toImage(id, ImageSourceUrl(command.sourceUrl), fetched, ops);
       return {
-        aggregate: new ImageAggregate(image, ops),
-        events: [{ type: "ImageRegistered" as const, imageId: id, image }],
+        aggregate: new ImageAggregate(toImage(id, 0, fetched, ops), ops),
+        events: [{ type: "ImageRegistered" as const, imageId: id }],
       };
     });
   }
@@ -96,25 +94,16 @@ export class ImageAggregate {
     if (existing.source === null) {
       throw new Error(`画像 ${existing.id} はアップロードされたもので、取得元がない`);
     }
-    const url = ImageSourceUrl(command.sourceUrl);
-    if (command.fetched.kind === "notModified") {
-      // 304 は送った ETag の URL についての答えなので、URL が変わっていれば application が古い ETag を付けている。
-      if (url !== existing.source.url) {
-        throw new Error(`画像 ${existing.id} の取得元が変わったのに、前の ETag で問い合わせた`);
-      }
-      return accepted([]);
-    }
+    if (command.fetched.kind === "notModified") return accepted([]);
     const fetched = command.fetched;
     return await decide(() => {
-      const image = toImage(existing.id, url, parseFetched(fetched), ops);
-      this.#state = image;
+      this.#state = toImage(existing.id, existing.version, parseFetched(fetched), ops);
       return {
         events: [
           {
             type: "ImageReplaced" as const,
             imageId: existing.id,
             previousStorageKey: existing.storageKey,
-            image,
           },
         ],
       };
@@ -125,15 +114,16 @@ export class ImageAggregate {
 /** 取得した画像に新しいストレージのキーを振る。 */
 function toImage(
   id: ImageId,
-  url: ImageSourceUrl,
+  version: number,
   { etag, ...file }: ParsedFetched,
   ops: ImageOperations,
 ): Image {
   return {
     id,
+    version,
     storageKey: ops.newStorageKey(id, file.contentType),
     ...file,
-    source: { url, etag },
+    source: { etag },
   };
 }
 
