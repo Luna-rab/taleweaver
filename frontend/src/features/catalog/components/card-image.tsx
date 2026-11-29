@@ -1,12 +1,21 @@
 import { cn } from "cn";
+import { Suspense } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCard } from "@/features/catalog/use-card";
 
-/**
- * カードの既定のエディションの表の画像。画像をまだ取得していなければ名前を出す。
- * 読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。
- */
-export function CardImage({ cardId, className }: { cardId: string; className?: string }) {
+type Props = { cardId: string; className?: string };
+
+/** カードの既定のエディションの表の画像。読み込み中は Skeleton を、画像をまだ取得していなければ名前を出す。 */
+export function CardImage({ cardId, className }: Props) {
+  return (
+    <Suspense fallback={<Skeleton className={className} />}>
+      <LoadedCardImage cardId={cardId} className={className} />
+    </Suspense>
+  );
+}
+
+function LoadedCardImage({ cardId, className }: Props) {
   const card = useCard(cardId);
 
   const box = cn("flex items-center justify-center p-2 text-center text-sm", className);

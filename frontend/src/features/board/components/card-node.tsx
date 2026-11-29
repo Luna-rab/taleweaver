@@ -1,6 +1,6 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
-import { memo, Suspense } from "react";
+import { memo } from "react";
 
 import type { CardFlowNode } from "@/features/board/use-card-flow-nodes";
 import { CardImage } from "@/features/catalog/components/card-image";
@@ -19,9 +19,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Car
       )}
       style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
     >
-      <Suspense fallback={<div className="size-full bg-muted" />}>
-        <CardImage cardId={data.cardId} className="size-full" />
-      </Suspense>
+      <CardImage cardId={data.cardId} className="size-full" />
     </div>
   );
 });
