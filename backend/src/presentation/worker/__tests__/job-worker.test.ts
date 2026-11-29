@@ -1,10 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { Logger } from "../../../application/ports/logger.js";
 import type { ProcessJobsSummary } from "../../../application/use-cases/process-jobs.js";
 import { startJobWorker } from "../job-worker.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const none: ProcessJobsSummary = { completed: 0, retrying: 0, failed: 0 };
+
+/** 待つものはどれもすぐ終わるので、既定の 50ms おきではなく 1ms おきに確かめる。 */
+const waitFor = (check: () => void) => vi.waitFor(check, { interval: 1 });
+
+/** 見回りが来ない間隔でワーカーを起こし、通知を送る関数と一緒に返す。 */
+async function start(
+  drain: Parameters<typeof startJobWorker>[0]["drain"],
+  logger: Logger = silent,
+) {
+  const { promise: notify, resolve } = Promise.withResolvers<() => void>();
+  const worker = await startJobWorker({
+    drain,
+    listen: async (onNotify) => {
+      resolve(onNotify);
+      return { close: async () => {} };
+    },
+    intervalMs: 60_000,
+    logger,
+  });
+  return { worker, notify: await notify };
+}
 
 /** 呼ばれるたびに、外から resolve するまで終わらない drain。 */
 function controlledDrain() {
@@ -68,18 +90,9 @@ describe("startJobWorker", () => {
 
   it("止めた後に通知が来ても回さない", async () => {
     const drain = vi.fn(async () => none);
-    const notifyRef: { notify?: () => void } = {};
-    const worker = await startJobWorker({
-      drain,
-      listen: async (onNotify) => {
-        notifyRef.notify = onNotify;
-        return { close: async () => {} };
-      },
-      intervalMs: 60_000,
-      logger: silent,
-    });
+    const { worker, notify } = await start(drain);
     await worker.stop();
-    notifyRef.notify!();
+    notify();
     expect(drain).not.toHaveBeenCalled();
   });
 
@@ -87,20 +100,11 @@ describe("startJobWorker", () => {
     const summaries = [{ completed: 1, retrying: 2, failed: 3 }, none];
     const drain = vi.fn(async () => summaries[drain.mock.calls.length - 1]!);
     const info = vi.fn();
-    const notifyRef: { notify?: () => void } = {};
-    const worker = await startJobWorker({
-      drain,
-      listen: async (onNotify) => {
-        notifyRef.notify = onNotify;
-        return { close: async () => {} };
-      },
-      intervalMs: 60_000,
-      logger: { ...silent, info },
-    });
-    notifyRef.notify!();
-    await vi.waitFor(() => expect(info).toHaveBeenCalledWith(expect.any(String), summaries[0]));
-    notifyRef.notify!();
-    await vi.waitFor(() => expect(drain).toHaveBeenCalledTimes(2));
+    const { worker, notify } = await start(drain, { ...silent, info });
+    notify();
+    await waitFor(() => expect(info).toHaveBeenCalledWith(expect.any(String), summaries[0]));
+    notify();
+    await waitFor(() => expect(drain).toHaveBeenCalledTimes(2));
     await worker.stop();
     expect(info).toHaveBeenCalledTimes(1);
   });
@@ -112,22 +116,11 @@ describe("startJobWorker", () => {
       return none;
     });
     const error = vi.fn();
-    const notifyRef: { notify?: () => void } = {};
-    const worker = await startJobWorker({
-      drain,
-      listen: async (onNotify) => {
-        notifyRef.notify = onNotify;
-        return { close: async () => {} };
-      },
-      intervalMs: 60_000,
-      logger: { ...silent, error },
-    });
-    notifyRef.notify!();
-    await vi.waitFor(() =>
-      expect(error).toHaveBeenCalledWith(expect.any(String), { error: broken }),
-    );
-    notifyRef.notify!();
-    await vi.waitFor(() => expect(drain).toHaveBeenCalledTimes(2));
+    const { worker, notify } = await start(drain, { ...silent, error });
+    notify();
+    await waitFor(() => expect(error).toHaveBeenCalledWith(expect.any(String), { error: broken }));
+    notify();
+    await waitFor(() => expect(drain).toHaveBeenCalledTimes(2));
     await worker.stop();
   });
 
@@ -142,7 +135,7 @@ describe("startJobWorker", () => {
     });
     const stopped = vi.fn();
     const stopping = worker.stop().then(stopped);
-    await vi.waitFor(() => expect(d.signals[0]!.aborted).toBe(true));
+    await waitFor(() => expect(d.signals[0]!.aborted).toBe(true));
     expect(close).toHaveBeenCalled();
     expect(stopped).not.toHaveBeenCalled();
     await d.finishNext();

@@ -472,8 +472,9 @@ function parseSnapshot(snapshot: CardSnapshot) {
   }
   const editions = snapshot.editions.map(parseEdition);
   ensure(editions.filter((e) => e.isDefault).length <= 1, "既定のエディションが 2 つ以上ある");
-  // エディションは面の sourceId と slug で既存のものと照合するので、重なると 2 つが同じエディションに
-  // 照合され、id の同じエディションが 2 つできる。
+  // 表の sourceId と slug が重なると、2 つが既存の同じエディションに照合され、id の同じエディションが 2 つできる。
+  // 裏も含めるのは、DB が面の sourceId と slug を表裏の区別なく一意にしているため（card_edition_faces）。
+  // 拒否しないと保存のたびに一意制約に当たり、ほかの書き込みとぶつかったと取り違えて報告する。
   const faces = editions.flatMap((e) => [e.front, ...(e.back === null ? [] : [e.back])]);
   ensure(
     distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug)),

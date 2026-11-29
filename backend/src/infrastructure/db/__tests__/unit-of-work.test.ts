@@ -1,24 +1,12 @@
-import { randomUUIDv7 } from "node:crypto";
-
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { CardSet } from "../../../domain/aggregates/card-set/entities/card-set.js";
-import type { Image } from "../../../domain/aggregates/image/entities/image.js";
 import { UniqueKeyConflictError } from "../../../domain/ports/unique-key-conflict-error.js";
-import { ByteSize } from "../../../domain/value-objects/byte-size.js";
-import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
-import { CardSetLanguage } from "../../../domain/value-objects/card-set-language.js";
-import { CardSetName } from "../../../domain/value-objects/card-set-name.js";
-import { CardSetPrefix } from "../../../domain/value-objects/card-set-prefix.js";
-import { ImageContentType } from "../../../domain/value-objects/image-content-type.js";
 import { ImageDimensions } from "../../../domain/value-objects/image-dimensions.js";
-import { ImageId } from "../../../domain/value-objects/image-id.js";
-import { SourceId } from "../../../domain/value-objects/source-id.js";
-import { StorageKey } from "../../../domain/value-objects/storage-key.js";
 import { JOB_CHANNEL } from "../job-notifications.js";
 import { DrizzleJobQueue } from "../job-queue.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
+import { cardSet, image } from "./helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "./helpers/test-database.js";
 
 let database: TestDatabase;
@@ -32,35 +20,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await database.drop();
 });
-
-function cardSet(overrides: Partial<CardSet> = {}): CardSet {
-  const suffix = randomUUIDv7().slice(-8);
-  return {
-    id: CardSetId(randomUUIDv7()),
-    version: 0,
-    sourceId: SourceId(`set-${suffix}`),
-    prefix: CardSetPrefix(`P${suffix}`.toUpperCase()),
-    name: CardSetName("Test Set"),
-    language: CardSetLanguage("EN"),
-    releaseDate: null,
-    sourceUpdatedAt: new Date("2026-01-01T00:00:00Z"),
-    ...overrides,
-  };
-}
-
-function image(overrides: Partial<Image> = {}): Image {
-  const id = ImageId(randomUUIDv7());
-  return {
-    id,
-    version: 0,
-    storageKey: StorageKey(`images/${id}`),
-    contentType: ImageContentType("image/jpeg"),
-    dimensions: ImageDimensions({ width: 500, height: 700 }),
-    byteSize: ByteSize(1),
-    source: { etag: null },
-    ...overrides,
-  };
-}
 
 describe("DrizzleUnitOfWork", () => {
   it("callback が解決すればコミットし、callback の戻り値を返す", async () => {

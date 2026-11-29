@@ -78,6 +78,19 @@ function snapshot(overrides: Partial<CardSnapshot> = {}): CardSnapshot {
   };
 }
 
+/** 両面のカードで、エディション ed-1 と ed-2 の裏面を backOf で決める。 */
+function withEditionBacks(backOf: (editionId: string) => CardEditionFaceSnapshot): CardSnapshot {
+  const base = snapshot();
+  return {
+    ...base,
+    back: { ...base.front, sourceId: "Back1", slug: "back-slug" },
+    editions: [
+      edition("ed-1", { isDefault: true, back: backOf("ed-1") }),
+      edition("ed-2", { back: backOf("ed-2") }),
+    ],
+  };
+}
+
 function withFront(base: CardSnapshot, front: Partial<CardSnapshot["front"]>): CardSnapshot {
   return { ...base, front: { ...base.front, ...front } };
 }
@@ -309,36 +322,28 @@ describe("SyncCard", () => {
     expect([...cards.values()]).toEqual(saved);
   });
 
-  it("エディションの面の sourceId か slug が重なるカードは rejected にする", async () => {
+  it.each([
+    [
+      "表の sourceId",
+      snapshot({ editions: [edition("ed-1", { isDefault: true }), edition("ed-1")] }),
+    ],
+    [
+      "表の slug",
+      snapshot({
+        editions: [
+          edition("ed-1", { isDefault: true }),
+          edition("ed-2", { front: { ...editionFace("ed-2"), slug: "ed-1-slug" } }),
+        ],
+      }),
+    ],
+    ["裏どうしの sourceId", withEditionBacks(() => editionFace("shared-back"))],
+    [
+      "表と裏の sourceId",
+      withEditionBacks((id) => (id === "ed-2" ? editionFace("ed-1") : editionFace("b"))),
+    ],
+  ])("エディションの面の%sが重なるカードは rejected にする", async (_, s) => {
     const { sync } = store();
-    const sameSourceId = snapshot({
-      editions: [edition("ed-1", { isDefault: true }), edition("ed-1")],
-    });
-    const sameSlug = snapshot({
-      editions: [
-        edition("ed-1", { isDefault: true }),
-        edition("ed-2", { front: { ...editionFace("ed-2"), slug: "ed-1-slug" } }),
-      ],
-    });
-    expect((await sync(sameSourceId)).decision).toMatchObject({ kind: "rejected" });
-    expect((await sync(sameSlug)).decision).toMatchObject({ kind: "rejected" });
-  });
-
-  it("裏面どうしや、表と裏で sourceId が重なるカードも rejected にする", async () => {
-    const { sync } = store();
-    const base = snapshot();
-    const twoFaced = (backOf: (id: string) => CardEditionFaceSnapshot) => ({
-      ...base,
-      back: { ...base.front, sourceId: "Back1", slug: "back-slug" },
-      editions: [
-        edition("ed-1", { isDefault: true, back: backOf("ed-1") }),
-        edition("ed-2", { back: backOf("ed-2") }),
-      ],
-    });
-    const sharedBack = twoFaced(() => editionFace("shared-back"));
-    const backIsFront = twoFaced((id) => (id === "ed-2" ? editionFace("ed-1") : editionFace("b")));
-    expect((await sync(sharedBack)).decision).toMatchObject({ kind: "rejected" });
-    expect((await sync(backIsFront)).decision).toMatchObject({ kind: "rejected" });
+    expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
   });
 
   it("種別が持つべき特性のないカードは rejected にする", async () => {

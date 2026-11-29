@@ -8,19 +8,8 @@ const parse = (raw: unknown) => cardSchema.parse(raw);
 
 /** 裏面のない、1 つのエディションを持つカード。 */
 function singleFaced(uuid: string, overrides: Record<string, unknown> = {}) {
-  return card(uuid, {
-    editions: [
-      {
-        ...editionFace(`${uuid}-ed`),
-        collector_number: "001",
-        rarity: 1,
-        is_default: true,
-        set,
-        other_orientations: [],
-      },
-    ],
-    ...overrides,
-  });
+  const edition = card(uuid).editions[0]!;
+  return card(uuid, { editions: [{ ...edition, other_orientations: [] }], ...overrides });
 }
 
 describe("toCardSnapshot", () => {
@@ -76,8 +65,8 @@ describe("toCardSnapshot", () => {
 
 /** セットの値を上書きした、1 つのエディションを持つカード。 */
 function inSet(uuid: string, overrides: Record<string, unknown>) {
-  const edition = { ...singleFaced(uuid).editions[0], set: { ...set, ...overrides } };
-  return parse(singleFaced(uuid, { editions: [edition] }));
+  const edition = singleFaced(uuid).editions[0]!;
+  return parse(card(uuid, { editions: [{ ...edition, set: { ...set, ...overrides } }] }));
 }
 
 describe("collectSets", () => {

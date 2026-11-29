@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ImageContentType } from "../../../domain/value-objects/image-content-type.js";
 import { StorageKey } from "../../../domain/value-objects/storage-key.js";
@@ -66,16 +66,9 @@ describe("S3ImageStorage", () => {
 
   it("S3_ENDPOINT と鍵を省くと、AWS SDK の既定の接続先と認証情報を使う", async () => {
     // 本番では ECS のタスクロールなどから読む。ここでは SDK が読む環境変数で SeaweedFS に向ける。
-    const saved = {
-      AWS_ENDPOINT_URL_S3: process.env.AWS_ENDPOINT_URL_S3,
-      AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID,
-      AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
-    };
-    Object.assign(process.env, {
-      AWS_ENDPOINT_URL_S3: config.S3_ENDPOINT,
-      AWS_ACCESS_KEY_ID: config.s3Credentials!.accessKeyId,
-      AWS_SECRET_ACCESS_KEY: config.s3Credentials!.secretAccessKey,
-    });
+    vi.stubEnv("AWS_ENDPOINT_URL_S3", config.S3_ENDPOINT);
+    vi.stubEnv("AWS_ACCESS_KEY_ID", config.s3Credentials!.accessKeyId);
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", config.s3Credentials!.secretAccessKey);
     const k = keys.defaults;
     try {
       await new S3ImageStorage({ ...config, S3_ENDPOINT: undefined, s3Credentials: null }).put(
@@ -84,10 +77,7 @@ describe("S3ImageStorage", () => {
         ImageContentType("image/png"),
       );
     } finally {
-      for (const [name, value] of Object.entries(saved)) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
+      vi.unstubAllEnvs();
     }
 
     expect(await (await read(k)).Body!.transformToByteArray()).toEqual(new Uint8Array([9]));

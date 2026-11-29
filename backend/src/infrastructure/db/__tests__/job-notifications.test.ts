@@ -2,11 +2,14 @@ import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Logger } from "../../../application/ports/logger.js";
-import { JOB_CHANNEL, type JobNotifications, listenForJobs } from "../job-notifications.js";
+import {
+  JOB_CHANNEL,
+  type JobNotifications,
+  RECONNECT_MS,
+  listenForJobs,
+} from "../job-notifications.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { createTestDatabase, type TestDatabase, testDatabaseUrl } from "./helpers/test-database.js";
-
-const RECONNECT_MS = 5_000;
 
 let database: TestDatabase;
 let uow: DrizzleUnitOfWork;

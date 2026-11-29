@@ -1,16 +1,9 @@
-import { randomUUIDv7 } from "node:crypto";
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../../domain/ports/unique-key-conflict-error.js";
-import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
-import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
-import { CardSetLanguage } from "../../../../domain/value-objects/card-set-language.js";
 import { CardSetName } from "../../../../domain/value-objects/card-set-name.js";
-import { CardSetPrefix } from "../../../../domain/value-objects/card-set-prefix.js";
-import { SourceId } from "../../../../domain/value-objects/source-id.js";
+import { cardSet } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
@@ -25,21 +18,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await database.drop();
 });
-
-function cardSet(overrides: Partial<CardSet> = {}): CardSet {
-  const suffix = randomUUIDv7().slice(-8);
-  return {
-    id: CardSetId(randomUUIDv7()),
-    version: 0,
-    sourceId: SourceId(`set-${suffix}`),
-    prefix: CardSetPrefix(`P${suffix}`.toUpperCase()),
-    name: CardSetName("Test Set"),
-    language: CardSetLanguage("EN"),
-    releaseDate: CalendarDate("2026-01-02"),
-    sourceUpdatedAt: new Date("2026-01-01T00:00:00Z"),
-    ...overrides,
-  };
-}
 
 describe("DrizzleCardSetRepository", () => {
   it("版 0 のセットを版 1 で追加し、sourceId・略号・id で読める", async () => {

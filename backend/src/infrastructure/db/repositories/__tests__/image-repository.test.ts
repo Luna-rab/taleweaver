@@ -2,7 +2,6 @@ import { randomUUIDv7 } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Image } from "../../../../domain/aggregates/image/entities/image.js";
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../../domain/ports/unique-key-conflict-error.js";
 import { ByteSize } from "../../../../domain/value-objects/byte-size.js";
@@ -11,6 +10,7 @@ import { ImageContentType } from "../../../../domain/value-objects/image-content
 import { ImageDimensions } from "../../../../domain/value-objects/image-dimensions.js";
 import { ImageId } from "../../../../domain/value-objects/image-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
+import { image } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
@@ -26,29 +26,12 @@ afterAll(async () => {
   await database.drop();
 });
 
-function image(overrides: Partial<Image> = {}): Image {
-  const id = ImageId(randomUUIDv7());
-  return {
-    id,
-    version: 0,
-    storageKey: StorageKey(`images/${id}/${randomUUIDv7()}.jpg`),
-    contentType: ImageContentType("image/jpeg"),
-    dimensions: ImageDimensions({ width: 500, height: 700 }),
-    byteSize: ByteSize(12_345),
-    source: { etag: ETag('"abc"') },
-    ...overrides,
-  };
-}
-
 describe("DrizzleImageRepository", () => {
-  it("版 0 の画像を版 1 で追加し、id で読める", async () => {
-    const saved = image();
-    await uow.run((tx) => tx.images.save(saved));
-    expect(await uow.run((tx) => tx.images.findById(saved.id))).toEqual({ ...saved, version: 1 });
-  });
-
-  it("取得元が ETag を返さなかった画像は、ETag を null のまま読める", async () => {
-    const saved = image({ source: { etag: null } });
+  it.each([
+    ["ETag のある", {}],
+    ["取得元が ETag を返さなかった", { source: { etag: null } }],
+  ])("%s版 0 の画像を版 1 で追加し、id で読める", async (_, overrides) => {
+    const saved = image(overrides);
     await uow.run((tx) => tx.images.save(saved));
     expect(await uow.run((tx) => tx.images.findById(saved.id))).toEqual({ ...saved, version: 1 });
   });

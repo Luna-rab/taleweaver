@@ -8,6 +8,11 @@ export type TestServer = {
   readonly close: () => Promise<void>;
 };
 
+export function sendJson(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
+}
+
 /** 取得元の代わりに、127.0.0.1 の空いたポートで応答を返すサーバーを立てる。 */
 export async function startTestServer(
   handle: (request: IncomingMessage, response: ServerResponse, index: number) => void,

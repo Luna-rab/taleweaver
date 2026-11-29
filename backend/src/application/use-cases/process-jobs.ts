@@ -50,21 +50,15 @@ export async function processJobs(
     const outcome = await runJob(deps, job);
     return [outcome, ...(await worker())];
   };
-  const settled = await Promise.allSettled(
-    Array.from({ length: CONCURRENCY }, () =>
-      worker().catch((error: unknown) => {
-        halt.abort();
-        throw error;
-      }),
-    ),
+  const workers = Array.from({ length: CONCURRENCY }, () =>
+    worker().catch((error: unknown) => {
+      halt.abort();
+      throw error;
+    }),
   );
-  const failure = settled.find((s) => s.status === "rejected");
-  if (failure !== undefined) throw failure.reason;
-  const outcomes = settled.flatMap((s) =>
-    s.status === "fulfilled"
-      ? s.value
-      : /* v8 ignore next -- @preserve rejected があればすぐ上で投げているので、ここには来ない */ [],
-  );
+  // 1 つが失敗しても、ほかの処理中の仕事が終わるまで待ってから例外を投げる。
+  await Promise.allSettled(workers);
+  const outcomes = (await Promise.all(workers)).flat();
   const of = (o: Outcome) => outcomes.filter((x) => x === o).length;
   return { completed: of("completed"), retrying: of("retrying"), failed: of("failed") };
 }

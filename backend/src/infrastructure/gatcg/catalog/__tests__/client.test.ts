@@ -1,14 +1,7 @@
-import type { ServerResponse } from "node:http";
-
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type TestServer, startTestServer } from "../../__tests__/helpers/test-server.js";
+import { type TestServer, sendJson, startTestServer } from "../../__tests__/helpers/test-server.js";
 import { fetchAllCards } from "../client.js";
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(body));
-}
 
 /** 偽にするのは ky のタイマーだけ。ソケットの読み書きは本物のまま動かす。 */
 function useFakeTimers(): void {

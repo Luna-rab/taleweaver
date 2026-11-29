@@ -2,7 +2,6 @@ import { randomUUIDv7 } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Transaction } from "../../../../application/ports/unit-of-work.js";
 import { CardAggregate } from "../../../../domain/aggregates/card/card-aggregate.js";
 import type {
   CardEditionSnapshot,
@@ -14,7 +13,6 @@ import { ImageAggregate } from "../../../../domain/aggregates/image/image-aggreg
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../../domain/ports/unique-key-conflict-error.js";
 import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
-import { CardEditionId } from "../../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
 import { CardSetLanguage } from "../../../../domain/value-objects/card-set-language.js";
@@ -26,11 +24,13 @@ import { Legality } from "../../../../domain/value-objects/legality.js";
 import { Slug } from "../../../../domain/value-objects/slug.js";
 import { SourceId } from "../../../../domain/value-objects/source-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
+import { UuidV7IdGenerator } from "../../../id-generator.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
 const SET_SOURCE_ID = "set-1";
 const SYNCED_AT = new Date("2026-11-28T00:00:00Z");
+const ids = new UuidV7IdGenerator();
 const UPDATED_AT = new Date("2026-01-01T00:00:00Z");
 
 let database: TestDatabase;
@@ -131,18 +131,14 @@ async function sync(s: CardSnapshot): Promise<Card> {
         findByFrontSlug: (slug) => tx.cards.findByFrontSlug(slug),
         isInCurrentFetch: async () => true,
         findSetIdBySourceId: (id) => tx.cardSets.findIdBySourceId(id),
-        newCardId: () => CardId(randomUUIDv7()),
-        newCardEditionId: () => CardEditionId(randomUUIDv7()),
+        newCardId: () => ids.newCardId(),
+        newCardEditionId: () => ids.newCardEditionId(),
       },
     );
     if (decision.kind === "rejected") throw new Error(`rejected: ${decision.reason}`);
     if (decision.events.length > 0) await tx.cards.save(decision.aggregate.state);
     return decision.aggregate.state;
   });
-}
-
-function find(work: (tx: Transaction) => Promise<Card | null>): Promise<Card | null> {
-  return uow.run(work);
 }
 
 /** エディションの並び順は repository が約束しないので、集約の load と同じく表の面の sourceId で並べる。 */
@@ -195,11 +191,11 @@ describe("DrizzleCardRepository", () => {
     );
 
     const saved = sorted({ ...card, version: 1 });
-    expect(sorted(await find((tx) => tx.cards.findById(card.id)))).toEqual(saved);
-    expect(sorted(await find((tx) => tx.cards.findByFrontSourceId(card.front.sourceId)))).toEqual(
-      saved,
-    );
-    expect(sorted(await find((tx) => tx.cards.findByFrontSlug(card.front.slug)))).toEqual(saved);
+    expect(sorted(await uow.run((tx) => tx.cards.findById(card.id)))).toEqual(saved);
+    expect(
+      sorted(await uow.run((tx) => tx.cards.findByFrontSourceId(card.front.sourceId))),
+    ).toEqual(saved);
+    expect(sorted(await uow.run((tx) => tx.cards.findByFrontSlug(card.front.slug)))).toEqual(saved);
   });
 
   it("裏の面の sourceId と slug では、カードを引かない", async () => {
@@ -210,8 +206,8 @@ describe("DrizzleCardRepository", () => {
       }),
     );
     const back = card.back!;
-    expect(await find((tx) => tx.cards.findByFrontSourceId(back.sourceId))).toBeNull();
-    expect(await find((tx) => tx.cards.findByFrontSlug(back.slug))).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findByFrontSourceId(back.sourceId))).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findByFrontSlug(back.slug))).toBeNull();
   });
 
   it("コストのないカードと、数値のコストのカードを、そのコストで読める", async () => {
@@ -230,19 +226,23 @@ describe("DrizzleCardRepository", () => {
         }),
       }),
     );
-    expect((await find((tx) => tx.cards.findById(none.id)))?.front.characteristics.cost).toEqual({
-      type: "none",
-    });
-    expect((await find((tx) => tx.cards.findById(zero.id)))?.front.characteristics.cost).toEqual({
-      type: "reserve",
-      value: 0,
-    });
+    expect((await uow.run((tx) => tx.cards.findById(none.id)))?.front.characteristics.cost).toEqual(
+      {
+        type: "none",
+      },
+    );
+    expect((await uow.run((tx) => tx.cards.findById(zero.id)))?.front.characteristics.cost).toEqual(
+      {
+        type: "reserve",
+        value: 0,
+      },
+    );
   });
 
   it("無いカードは null を返す", async () => {
-    expect(await find((tx) => tx.cards.findById(CardId(randomUUIDv7())))).toBeNull();
-    expect(await find((tx) => tx.cards.findByFrontSourceId(SourceId(unique("x"))))).toBeNull();
-    expect(await find((tx) => tx.cards.findByFrontSlug(Slug(unique("x"))))).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findById(CardId(randomUUIDv7())))).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findByFrontSourceId(SourceId(unique("x"))))).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findByFrontSlug(Slug(unique("x"))))).toBeNull();
   });
 
   it("書き換えると版を 1 上げ、消えた裁定と参照の行を消し、既定のエディションを別のエディションに移せる", async () => {
@@ -266,7 +266,7 @@ describe("DrizzleCardRepository", () => {
       ],
     });
 
-    const stored = await find((tx) => tx.cards.findById(changed.id));
+    const stored = await uow.run((tx) => tx.cards.findById(changed.id));
     expect(sorted(stored)).toEqual(sorted({ ...changed, version: 2 }));
     expect(stored?.rulings).toEqual([]);
     expect(stored?.references).toEqual([]);
@@ -280,7 +280,7 @@ describe("DrizzleCardRepository", () => {
     await sync(base);
     const card = await sync({ ...base, editions: [kept] });
 
-    const stored = await find((tx) => tx.cards.findById(card.id));
+    const stored = await uow.run((tx) => tx.cards.findById(card.id));
     expect(stored?.editions.find((e) => e.front.sourceId === dropped.front.sourceId)).toMatchObject(
       {
         withdrawnAt: SYNCED_AT,
@@ -291,7 +291,7 @@ describe("DrizzleCardRepository", () => {
 
   it("既定のエディションがないカードも保存できる", async () => {
     const card = await sync(snapshot({ editions: [edition(), edition()] }));
-    expect(sorted(await find((tx) => tx.cards.findById(card.id)))).toEqual(
+    expect(sorted(await uow.run((tx) => tx.cards.findById(card.id)))).toEqual(
       sorted({ ...card, version: 1 }),
     );
   });
@@ -333,7 +333,7 @@ describe("DrizzleCardRepository", () => {
       await tx.cards.save(aggregate.state);
     });
 
-    const stored = await find((tx) => tx.cards.findById(card.id));
+    const stored = await uow.run((tx) => tx.cards.findById(card.id));
     expect(stored?.version).toBe(2);
     expect(stored?.editions[0]?.front.imageId).toBe(imageId);
   });
@@ -346,7 +346,7 @@ describe("DrizzleCardRepository", () => {
     await expect(
       uow.run((tx) => tx.cards.save({ ...saved, legality: Legality({ STANDARD: 0 }) })),
     ).rejects.toBeInstanceOf(OptimisticLockError);
-    expect(await find((tx) => tx.cards.findById(card.id))).toEqual({
+    expect(await uow.run((tx) => tx.cards.findById(card.id))).toEqual({
       ...saved,
       version: 2,
       withdrawnAt: SYNCED_AT,

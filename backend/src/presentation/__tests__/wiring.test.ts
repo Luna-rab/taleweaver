@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { processJobs } from "../../application/use-cases/process-jobs.js";
 import { syncCatalog } from "../../application/use-cases/sync-catalog.js";
@@ -7,7 +7,10 @@ import {
   type TestDatabase,
   createTestDatabase,
 } from "../../infrastructure/db/__tests__/helpers/test-database.js";
-import { startTestServer } from "../../infrastructure/gatcg/__tests__/helpers/test-server.js";
+import {
+  sendJson,
+  startTestServer,
+} from "../../infrastructure/gatcg/__tests__/helpers/test-server.js";
 import { card } from "../../infrastructure/gatcg/catalog/__tests__/helpers/gatcg-card.js";
 import { logger, runCli, wire } from "../wiring.js";
 
@@ -32,31 +35,27 @@ describe("logger", () => {
   });
 });
 
-// wire は process.env を読む。DATABASE_URL には、TEST_DATABASE_URL のサーバーにテストごとに作る DB を渡し、
+// wire は process.env を読む。DATABASE_URL には、TEST_DATABASE_URL のサーバーにこのファイルのために作る DB を渡し、
 // 開発用の DB にはつながない。.env.development を読むと DATABASE_URL に開発用の DB が入るので、各テストの前に差し替える。
 describe("wiring", () => {
   let database: TestDatabase;
-  const saved = {
-    DATABASE_URL: process.env.DATABASE_URL,
-    GATCG_BASE_URL: process.env.GATCG_BASE_URL,
-  };
   const savedExitCode = process.exitCode;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     if (process.env.S3_REGION === undefined) process.loadEnvFile(".env.development");
-  });
-
-  beforeEach(async () => {
     database = await createTestDatabase();
-    process.env.DATABASE_URL = database.url;
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await database.drop();
-    for (const [name, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", database.url);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
     process.exitCode = savedExitCode;
     vi.restoreAllMocks();
   });
@@ -119,13 +118,14 @@ describe("wiring", () => {
 
   describe("wire", () => {
     it("GATCG_BASE_URL の取得元から取ったカタログを、DATABASE_URL の DB に取り込む", async () => {
-      const server = await startTestServer((_, response) => {
-        response.writeHead(200, { "content-type": "application/json" });
-        response.end(
-          JSON.stringify({ data: [card("a"), { name: "no id" }], total_cards: 2, has_more: false }),
-        );
-      });
-      process.env.GATCG_BASE_URL = server.baseUrl;
+      const server = await startTestServer((_, response) =>
+        sendJson(response, 200, {
+          data: [card("a"), { name: "no id" }],
+          total_cards: 2,
+          has_more: false,
+        }),
+      );
+      vi.stubEnv("GATCG_BASE_URL", server.baseUrl);
       const log = vi.spyOn(console, "log").mockImplementation(() => {});
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       try {
@@ -160,7 +160,7 @@ describe("wiring", () => {
         // つないだ直後に 1 回呼ぶ。
         expect(onNotify).toHaveBeenCalledTimes(1);
         await database.db.execute(sql`NOTIFY policy_jobs`);
-        await vi.waitFor(() => expect(onNotify).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(onNotify).toHaveBeenCalledTimes(2), { interval: 1 });
       } finally {
         await notifications.close();
         await deps.close();
