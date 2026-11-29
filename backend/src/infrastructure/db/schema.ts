@@ -63,7 +63,7 @@ export const cards = pgTable("cards", {
   id: id(),
   version: version(),
   // フォーマットごとの枚数の上限（0 は禁止）。載っていないフォーマットは制限なし。
-  legality: jsonb("legality").$type<Record<string, number>>(),
+  legality: jsonb("legality").$type<Record<string, number>>().notNull(),
   withdrawnAt: withdrawnAt(),
 });
 

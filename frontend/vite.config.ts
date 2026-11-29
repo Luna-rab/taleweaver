@@ -20,18 +20,23 @@ export default defineConfig(({ mode }) => {
     server: {
       // このコンテナでは localhost が ::1(IPv6)だけに解決され、VS Code のポート転送は 127.0.0.1 につなぐので、既定の localhost では届かない
       host: "127.0.0.1",
-      // 本番では配信側（CDN やリバースプロキシ）が /images/* を画像のバケットに振り分ける。
-      // 開発でも同じパスをストレージに中継し、frontend が環境ごとに画像の URL を変えずに済むようにする。
-      proxy:
-        env.S3_ENDPOINT && env.IMAGES_BUCKET
+      proxy: {
+        // backend の API を同じオリジンに中継し、CORS の設定なしに呼べるようにする。localhost は ::1 に解決されるので IPv4 で指す。
+        // キーは前方一致なので、末尾の / まで書き、/api-keys のような画面のパスを中継しないようにする。
+        "/api/": { target: "http://127.0.0.1:3000" },
+        // 本番では配信側（CDN やリバースプロキシ）が /images/* を画像のバケットに振り分ける。
+        // 開発でも同じパスをストレージに中継し、frontend が環境ごとに画像の URL を変えずに済むようにする。
+        ...(env.S3_ENDPOINT && env.IMAGES_BUCKET
           ? {
-              "/images": {
+              "/images/": {
                 target: env.S3_ENDPOINT,
                 changeOrigin: true,
-                rewrite: (requestPath) => requestPath.replace(/^\/images/, `/${env.IMAGES_BUCKET}`),
+                rewrite: (requestPath: string) =>
+                  requestPath.replace(/^\/images\//, `/${env.IMAGES_BUCKET}/`),
               },
             }
-          : undefined,
+          : {}),
+      },
     },
     test: {
       environment: "jsdom",

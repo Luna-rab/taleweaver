@@ -1,10 +1,12 @@
+import { z } from "zod";
+
 import { CardAggregate } from "../../domain/aggregates/card/card-aggregate.js";
 import type { Card } from "../../domain/aggregates/card/entities/card.js";
 import { ImageAggregate } from "../../domain/aggregates/image/image-aggregate.js";
 import type { ImageOperations } from "../../domain/aggregates/image/operations.js";
 import type { IdGenerator } from "../../domain/ports/id-generator.js";
-import type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
-import type { CardId } from "../../domain/value-objects/card-id.js";
+import { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
+import { CardId } from "../../domain/value-objects/card-id.js";
 import { FaceSide } from "../../domain/value-objects/face-side.js";
 import type { ImageId } from "../../domain/value-objects/image-id.js";
 import type { ImageSourcePath } from "../../domain/value-objects/image-source-path.js";
@@ -37,6 +39,12 @@ export type AttachEditionImagesPayload = {
   readonly editionId: CardEditionId | null;
 };
 
+// payload は DB から読むので、積んだときの形のままとは限らない。合わなければ ZodError で仕事を失敗させる。
+const payloadSchema = z.object({
+  cardId: z.uuid().transform(CardId),
+  editionId: z.uuid().transform(CardEditionId).nullable(),
+}) satisfies z.ZodType<AttachEditionImagesPayload, unknown>;
+
 /**
  * CardRegistered と CardEditionAdded から積んだ仕事を受けて、エディションの面の画像を取得し、保存して
  * 面に結び付ける。仕事は id しか持たないので、今のカードを読み、画像のない面だけを選ぶ。そのため何度
@@ -44,8 +52,7 @@ export type AttachEditionImagesPayload = {
  */
 export function attachEditionImages(deps: AttachEditionImagesDeps): JobHandler {
   return async (job) => {
-    // payload は subscriptions.ts の jobsFor が積んだものなので、形を確かめない。
-    const { cardId, editionId } = job.payload as AttachEditionImagesPayload;
+    const { cardId, editionId } = payloadSchema.parse(job.payload);
     const card = await deps.unitOfWork.run((tx) => tx.cards.findById(cardId));
     if (card === null) throw new Error(`カードがない: ${cardId}`);
     await sequential(facesToAttach(card, editionId), (face) => attachFace(deps, card.id, face));

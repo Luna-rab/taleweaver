@@ -1,0 +1,1 @@
+ALTER TABLE "cards" ALTER COLUMN "legality" SET NOT NULL;

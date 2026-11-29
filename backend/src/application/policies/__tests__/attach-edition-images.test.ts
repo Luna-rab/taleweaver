@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { CardAggregate } from "../../../domain/aggregates/card/card-aggregate.js";
 import type { CardEditionSnapshot } from "../../../domain/aggregates/card/commands.js";
@@ -106,7 +107,8 @@ async function card(): Promise<Card> {
  * カードの save は repository と同じく、版が合わなければ失敗し、合えば版を 1 上げる。
  */
 async function run(
-  payload: (c: Card) => AttachEditionImagesPayload,
+  /** DB から読んだ payload にあたる。形の合わない値も渡せるよう unknown にする。 */
+  payload: (c: Card) => AttachEditionImagesPayload | Readonly<Record<string, unknown>>,
   download: SourceImageDownload,
   prepare: (c: Card) => Card = (c) => c,
   /** 取得している間に、別の仕事がカードを書き換えたことにする。 */
@@ -255,6 +257,13 @@ describe("attachEditionImages", () => {
     await expect(
       run(() => ({ cardId: CardId(randomUUID()), editionId: null }), ok),
     ).rejects.toThrow("カードがない");
+  });
+
+  it.each([
+    ["cardId が UUID でない", { cardId: "not-a-uuid", editionId: null }],
+    ["editionId がない", { cardId: randomUUID() }],
+  ])("payload の %s なら、例外を投げて仕事を失敗させる", async (_, payload) => {
+    await expect(run(() => payload, ok)).rejects.toBeInstanceOf(z.ZodError);
   });
 
   it("取得している間に別の仕事が先に結び付けていれば、画像も結び付けも保存しない", async () => {

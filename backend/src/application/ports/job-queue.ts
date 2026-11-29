@@ -7,8 +7,13 @@ export type JobRequest = {
   readonly payload: Readonly<Record<string, unknown>>;
 };
 
-/** policy_jobs から拾った仕事。 */
-export type Job = JobRequest & {
+/**
+ * policy_jobs から拾った仕事。payload は DB から読んだままなので、処理する側が kind ごとの schema で確かめる。
+ * キューで確かめないのは、合わない仕事を 1 件だけ失敗させ、ほかの仕事を拾い続けるため。
+ */
+export type Job = {
+  readonly kind: string;
+  readonly payload: unknown;
   readonly id: string;
   /** 今回の試行を含めた試行の回数。拾った時点で 1 増えている。 */
   readonly attempts: number;
@@ -25,7 +30,11 @@ export type JobFailure = {
  * 呼ばれなければ（プロセスが落ちたなど）また拾える。
  */
 export interface JobQueue {
-  /** 実行してよい仕事を limit 件まで拾う。なければ空の配列を返す。 */
+  /**
+   * 実行してよい仕事を limit 件まで拾う。なければ空の配列を返す。
+   * 行の形（id・kind・attempts）が合わない仕事は返さず、試し直さない失敗として記録する。1 件の壊れた行で
+   * ほかの仕事が止まらないようにするため。
+   */
   claim(limit: number): Promise<readonly Job[]>;
   /** 終わった仕事を消す。 */
   complete(job: Job): Promise<void>;

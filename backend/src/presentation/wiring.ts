@@ -7,6 +7,7 @@ import { loadConfig } from "../infrastructure/config.js";
 import { connect } from "../infrastructure/db/client.js";
 import { type JobNotifications, listenForJobs } from "../infrastructure/db/job-notifications.js";
 import { DrizzleJobQueue } from "../infrastructure/db/job-queue.js";
+import { DrizzleCatalogQueries } from "../infrastructure/db/queries/catalog-queries.js";
 import { DrizzleUnitOfWork } from "../infrastructure/db/unit-of-work.js";
 import { GatcgCatalogSource } from "../infrastructure/gatcg/catalog/catalog-source.js";
 import { fetchAllCards } from "../infrastructure/gatcg/catalog/client.js";
@@ -14,6 +15,7 @@ import { GatcgSourceImageFetcher } from "../infrastructure/gatcg/source-image-fe
 import { UuidV7IdGenerator } from "../infrastructure/id-generator.js";
 import { S3ImageStorage } from "../infrastructure/storage/s3-image-storage.js";
 import { newStorageKey } from "../infrastructure/storage/storage-key.js";
+import type { AppDeps } from "./http/app.js";
 
 export const logger: Logger = {
   info: (message, details) => console.log(message, details ?? ""),
@@ -27,6 +29,7 @@ const now = () => new Date();
 export function wire(): {
   syncCatalog: SyncCatalogDeps;
   processJobs: ProcessJobsDeps;
+  app: AppDeps;
   /** 仕事が積まれたら onNotify を呼ぶ。ワーカーだけが使い、DB の接続を 1 本持ち続ける。 */
   listenForJobs: (onNotify: () => void) => Promise<JobNotifications>;
   close: () => Promise<void>;
@@ -57,6 +60,7 @@ export function wire(): {
       now,
     },
     processJobs: { queue: new DrizzleJobQueue(db), handlers, logger },
+    app: { catalog: new DrizzleCatalogQueries(db) },
     listenForJobs: (onNotify) => listenForJobs(config.DATABASE_URL, onNotify, logger),
     close,
   };
