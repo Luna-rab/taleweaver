@@ -1,8 +1,9 @@
 /// <reference types="vitest/config" />
 import path from "path";
 
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
 // https://vite.dev/config/
@@ -11,7 +12,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, "");
 
   return {
-    plugins: [react(), tailwindcss()],
+    // React Compiler は Babel 版を使う。plugin-react の Rust 版（compiler: true）は experimental のため。
+    plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "./src"),

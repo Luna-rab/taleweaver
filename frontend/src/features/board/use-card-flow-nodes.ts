@@ -3,10 +3,6 @@ import { useState } from "react";
 
 import type { Board, Placement, Position } from "@/features/board/domain/board";
 
-/**
- * data には置いたもの（Placement）をそのまま渡す。moveCard は動かしていないものを同じオブジェクトのまま返すので、
- * memo したノードのコンポーネントは、動かしていないカードを描き直さない。
- */
 export type CardFlowNode = Node<Placement, "card">;
 
 /**

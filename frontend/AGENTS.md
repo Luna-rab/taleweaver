@@ -15,6 +15,8 @@
 
 features は画面ごとではなく、業務の区切りごとに分ける。1 つの画面が複数の features を使う。
 
+テストは backend と同じく、実装のファイルと同じディレクトリの `__tests__/` に置く（`foo.ts` なら `__tests__/foo.test.ts`）。
+
 ## infrastructure
 
 - React も TanStack Query も知らない async 関数にする。
@@ -30,7 +32,7 @@ features は画面ごとではなく、業務の区切りごとに分ける。1 
 
 ## features の依存
 
-依存は一方向にし、循環させない。feature ごとに import してよい feature を `src/features/dependencies.test.ts` に書き、テストで確かめる。feature を足したら、そこにも足す。
+依存は一方向にし、循環させない。feature ごとに import してよい feature を `src/features/__tests__/dependencies.test.ts` に書き、テストで確かめる。feature を足したら、そこにも足す。
 
 - features 同士の import を禁止して routes で組み合わせる案（Bulletproof React）は退けた。ボードのカードは React Flow の `nodeTypes` の奥で描かれ、routes から差し込めないため。
 

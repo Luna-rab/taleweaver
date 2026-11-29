@@ -2,7 +2,6 @@ import { Outlet } from "react-router";
 
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
-import { Footer } from "./footer";
 import { Header } from "./header";
 
 export function Layout() {
@@ -18,7 +17,6 @@ export function Layout() {
         {/* ScrollArea が自分で出すのは縦のスクロールバーだけ */}
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
-      <Footer />
     </div>
   );
 }

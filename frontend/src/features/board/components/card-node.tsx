@@ -1,6 +1,5 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
-import { memo, Suspense } from "react";
 
 import type { CardFlowNode } from "@/features/board/use-card-flow-nodes";
 import { CardImage } from "@/features/catalog/components/card-image";
@@ -9,8 +8,7 @@ import { CardImage } from "@/features/catalog/components/card-image";
 export const CARD_WIDTH = 150;
 export const CARD_HEIGHT = 210;
 
-// React Flow はドラッグの 1 フレームごとに全ノードを描き直すので、memo で props が変わったカードだけにする
-export const CardNode = memo(function CardNode({ data, selected }: NodeProps<CardFlowNode>) {
+export function CardNode({ data, selected }: NodeProps<CardFlowNode>) {
   return (
     <div
       className={cn(
@@ -19,9 +17,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Car
       )}
       style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
     >
-      <Suspense fallback={<div className="size-full bg-muted" />}>
-        <CardImage cardId={data.cardId} className="size-full" />
-      </Suspense>
+      <CardImage cardId={data.cardId} className="size-full" />
     </div>
   );
-});
+}
