@@ -18,6 +18,7 @@ import type {
 import type { Card } from "../entities/card.js";
 import type { CardEvent } from "../events.js";
 import type { CardOperations } from "../operations.js";
+import { hasFaceKey } from "./helpers/face-keys.js";
 
 const SET_ID = CardSetId(randomUUID());
 const SYNCED_AT = new Date("2026-11-28T00:00:00Z");
@@ -104,6 +105,8 @@ function store(currentFetch: ReadonlySet<string> = new Set()) {
       [...cards.values()].find((c) => c.front.sourceId === s) ?? null,
     findByFrontSlug: async (s) => [...cards.values()].find((c) => c.front.slug === s) ?? null,
     isInCurrentFetch: async (s) => currentFetch.has(s),
+    findCardIdsByFaceKeys: async (keys) =>
+      [...cards.values()].filter((c) => hasFaceKey(c, keys)).map((c) => c.id),
     findSetIdBySourceId: async (s) => (s === "set-1" ? SET_ID : null),
     newCardId: () => CardId(randomUUID()),
     newCardEditionId: () => CardEditionId(randomUUID()),
@@ -344,6 +347,45 @@ describe("SyncCard", () => {
   ])("エディションの面の%sが重なるカードは rejected にする", async (_, s) => {
     const { sync } = store();
     expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
+  });
+
+  it("取得元がエディションを別のカードに付け替えたら、取り下げて残る元のカードの id を理由に載せて rejected にする", async () => {
+    const { sync } = store();
+    const { state: a } = await sync(
+      snapshot({ editions: [edition("ed-1", { isDefault: true }), edition("moved")] }),
+    );
+    // カード A から moved が消える。取り下げても行は残る。
+    await sync(snapshot());
+    const b = withFront(snapshot({ editions: [edition("moved", { isDefault: true })] }), {
+      sourceId: "B1",
+      slug: "card-b",
+    });
+
+    expect((await sync(b)).decision).toEqual(rejectedWith(a!.id));
+  });
+
+  it.each([
+    ["カードの裏の面の sourceId", { back: { sourceId: "AbC123", slug: "b-back" } }],
+    ["エディションの面の slug", { editionSlug: "ed-1-slug" }],
+  ])("%sがほかのカードの面と重なるカードは rejected にする", async (_, overlap) => {
+    const { sync } = store();
+    await sync(snapshot());
+    const base = withFront(snapshot(), { sourceId: "B1", slug: "card-b" });
+    const back = "back" in overlap ? { ...base.front, ...overlap.back } : null;
+    const face = editionFace("b-ed");
+    const b: CardSnapshot = {
+      ...base,
+      back,
+      editions: [
+        edition("b-ed", {
+          isDefault: true,
+          front: "editionSlug" in overlap ? { ...face, slug: overlap.editionSlug } : face,
+          back: back === null ? null : editionFace("b-ed-back"),
+        }),
+      ],
+    };
+
+    expect((await sync(b)).decision).toMatchObject({ kind: "rejected" });
   });
 
   it("種別が持つべき特性のないカードは rejected にする", async () => {

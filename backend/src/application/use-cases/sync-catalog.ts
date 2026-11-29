@@ -137,6 +137,7 @@ function cardOperations(
     findByFrontSourceId: (s) => tx.cards.findByFrontSourceId(s),
     findByFrontSlug: (s) => tx.cards.findByFrontSlug(s),
     isInCurrentFetch: async (s) => frontSourceIds.has(s),
+    findCardIdsByFaceKeys: (keys) => tx.cards.findIdsByFaceKeys(keys),
     // 同期で拒否されたセットは手元にないが、前の同期で保存したものは DB にある。
     findSetIdBySourceId: async (s) => setIds.get(s) ?? (await tx.cardSets.findIdBySourceId(s)),
     newCardId: () => deps.ids.newCardId(),

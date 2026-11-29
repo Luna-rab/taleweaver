@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CardSetSnapshot } from "../../../domain/aggregates/card-set/commands.js";
 import type { CardSet } from "../../../domain/aggregates/card-set/entities/card-set.js";
+import { hasFaceKey } from "../../../domain/aggregates/card/__tests__/helpers/face-keys.js";
 import type {
   CardEditionSnapshot,
   CardSnapshot,
@@ -152,6 +153,8 @@ function unitOfWork(db: Db, record: Recorded, hooks: Hooks): UnitOfWork {
       findByFrontSourceId: async (s) =>
         [...db.cards.values()].find((c) => c.front.sourceId === s) ?? null,
       findByFrontSlug: async (s) => [...db.cards.values()].find((c) => c.front.slug === s) ?? null,
+      findIdsByFaceKeys: async (keys) =>
+        [...db.cards.values()].filter((c) => hasFaceKey(c, keys)).map((c) => c.id),
       listSourceKeys: async () => {
         const keys: StoredCardKey[] = [...db.cards.values()].map((c) => ({
           id: c.id,

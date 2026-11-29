@@ -51,6 +51,7 @@ async function card(): Promise<Card> {
     findByFrontSourceId: async () => null,
     findByFrontSlug: async () => null,
     isInCurrentFetch: async () => false,
+    findCardIdsByFaceKeys: async () => [],
     findSetIdBySourceId: async () => CardSetId(randomUUID()),
     ...ids,
   };

@@ -31,7 +31,7 @@ import type { CardEdition } from "./entities/card-edition.js";
 import { type CardFace, parseCardFace } from "./entities/card-face.js";
 import type { Card } from "./entities/card.js";
 import type { CardEvent, LegalityChange } from "./events.js";
-import type { CardOperations, SyncCardOperations } from "./operations.js";
+import type { CardOperations, FaceKeys, SyncCardOperations } from "./operations.js";
 
 /**
  * ルール上の 1 枚のカードを扱う集約。ルートの Card エンティティから、面・裁定・参照・エディション・
@@ -166,6 +166,7 @@ async function syncedState(
       `面の組が保存済みのカード（${sides.join("・")}）から変わった`,
     );
   }
+  await ensureNoFaceOfOtherCards(parsed, existing?.id ?? null, ops);
   const editions = await mergeEditions(parsed.editions, existing, command.syncedAt, ops);
   const next = normalize({
     id: existing?.id ?? ops.newCardId(),
@@ -191,6 +192,34 @@ async function syncedState(
     throw new Error(`カード ${existing.id} の状態が変わったのにイベントがない`);
   }
   return { next, events };
+}
+
+/**
+ * 面の sourceId と slug が、ほかのカードの面と重なれば拒否する。取得元がエディションを別のカードに付け替えた
+ * ときなどに起きる。DB は面の sourceId と slug をすべてのカードをまたいで一意にしているので、拒否しないと
+ * 保存のたびに一意制約に当たり、ほかの書き込みとぶつかったと取り違えて報告し続ける。取り下げたカードと
+ * エディションも行が残るので、重なりに数える。
+ */
+async function ensureNoFaceOfOtherCards(
+  parsed: ReturnType<typeof parseSnapshot>,
+  self: CardId | null,
+  ops: Pick<CardOperations, "findCardIdsByFaceKeys">,
+): Promise<void> {
+  const owners = await ops.findCardIdsByFaceKeys({
+    cardFaces: keysOf([parsed.front, ...(parsed.back === null ? [] : [parsed.back])]),
+    editionFaces: keysOf(
+      parsed.editions.flatMap((e) => [e.front, ...(e.back === null ? [] : [e.back])]),
+    ),
+  });
+  const others = owners.filter((id) => id !== self);
+  ensure(
+    others.length === 0,
+    `面の sourceId か slug が、ほかのカード（${others.join("・")}）の面と重なっている`,
+  );
+}
+
+function keysOf(faces: readonly { sourceId: SourceId; slug: Slug }[]): FaceKeys {
+  return { sourceIds: faces.map((f) => f.sourceId), slugs: faces.map((f) => f.slug) };
 }
 
 /**
