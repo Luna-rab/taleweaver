@@ -11,14 +11,23 @@
 
 infrastructure / application / domain / presentation の 4 層に分ける。domain はほかの層に依存しない。
 
-| 層             | 置くもの                                                                                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| domain         | `value-objects/`・`aggregates/`・`ports/`（repository などの interface）・`services/`（集約に属さない処理）                                                           |
-| application    | `use-cases/`（同期ジョブなど、集約を動かして保存する手順）・`ports/`（unit of work など application が使う interface）・`policies/`（どのイベントでどの仕事を積むか） |
-| infrastructure | 取得元の API クライアント、DB の repository と unit of work（domain と application の `ports/` の実装）                                                               |
-| presentation   | hono の API、CLI（`cli/`）                                                                                                                                            |
+| 層             | 置くもの                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| domain         | `value-objects/`・`aggregates/`・`ports/`（repository などの interface）・`services/`（集約に属さない処理）                                                                                                               |
+| application    | `use-cases/`（同期ジョブなど、集約を動かして保存する手順）・`ports/`（unit of work など application が使う interface）・`policies/`（どのイベントでどの仕事を積むか）・`queries/`（API が読む形と、それを読む interface） |
+| infrastructure | 取得元の API クライアント、DB の repository と unit of work（domain と application の `ports/` の実装）                                                                                                                   |
+| presentation   | hono の API、CLI（`cli/`）                                                                                                                                                                                                |
 
 相対パスの import には `.js` を付ける（`module: NodeNext`）。
+
+## API
+
+- 読むだけの API は、集約の repository を通さず `application/queries/` の interface で読む。一覧で集約を 1 つずつ読むと問い合わせがページの件数だけ増えるのと、応答の形が集約と違うため。
+- frontend は hono の RPC（https://hono.dev/docs/guides/rpc ）で呼び、`@taleweaver/backend/api`（`presentation/http/app.ts`）から型を読む。そのため次を守る。
+  - ルートはメソッドをつなげて書く。文を分けると型が切れる。
+  - 状態コードは `c.json(body, status)` で明示する。`c.notFound()` は応答の型に載らない。
+  - `app.ts` から import するのは hono・zod・domain と application の型だけにする。frontend の tsconfig で backend の型を検査するので、node の型や infrastructure を引くと frontend の型検査が通らない。
+- リクエストは `@hono/zod-validator` で確かめ、失敗は `{ error }` の 400 で返す。
 
 ## value object
 

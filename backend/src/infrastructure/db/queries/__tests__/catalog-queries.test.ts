@@ -1,0 +1,330 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { CardView } from "../../../../application/queries/catalog-queries.js";
+import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
+import { parseCardEditionFace } from "../../../../domain/aggregates/card/entities/card-edition-face.js";
+import type { CardEdition } from "../../../../domain/aggregates/card/entities/card-edition.js";
+import { parseCardFace } from "../../../../domain/aggregates/card/entities/card-face.js";
+import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
+import type { Image } from "../../../../domain/aggregates/image/entities/image.js";
+import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
+import { CardEditionId } from "../../../../domain/value-objects/card-edition-id.js";
+import { CardFaceSlug } from "../../../../domain/value-objects/card-face-slug.js";
+import { CardId } from "../../../../domain/value-objects/card-id.js";
+import { CardReference } from "../../../../domain/value-objects/card-reference.js";
+import { CollectorNumber } from "../../../../domain/value-objects/collector-number.js";
+import { Legality } from "../../../../domain/value-objects/legality.js";
+import { Rarity } from "../../../../domain/value-objects/rarity.js";
+import { ReferenceKind } from "../../../../domain/value-objects/reference-kind.js";
+import { RulingDescription } from "../../../../domain/value-objects/ruling-description.js";
+import { Ruling } from "../../../../domain/value-objects/ruling.js";
+import { cardSet, image } from "../../__tests__/helpers/entities.js";
+import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
+import { DrizzleUnitOfWork } from "../../unit-of-work.js";
+import { DrizzleCatalogQueries } from "../catalog-queries.js";
+
+const UPDATED_AT = new Date("2026-01-01T00:00:00Z");
+const WITHDRAWN_AT = new Date("2026-11-28T00:00:00Z");
+
+let database: TestDatabase;
+let queries: DrizzleCatalogQueries;
+
+let set: CardSet;
+let picture: Image;
+
+// 名前の順に並べると、取り下げた Aardvark が先頭に来る。一覧から外れることを確かめるため。
+let aardvark: Card;
+let alpha: Card;
+let beta1: Card;
+let beta2: Card;
+let gamma: Card;
+let delta: Card;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  const uow = new DrizzleUnitOfWork(database.db);
+  queries = new DrizzleCatalogQueries(database.db);
+
+  set = cardSet();
+  picture = image();
+  await uow.run((tx) => tx.cardSets.save(set));
+  await uow.run((tx) => tx.images.save(picture));
+
+  aardvark = card("Aardvark", { withdrawnAt: WITHDRAWN_AT });
+  alpha = card("Alpha", {
+    back: face("Alpha Back"),
+    rulings: [ruling("first"), ruling("second")],
+    references: [reference("TOKEN", "ash"), reference("SUMMON", "baby-slime")],
+    editions: [
+      edition({ isDefault: true, imageId: picture.id, back: true }),
+      edition({ withdrawnAt: WITHDRAWN_AT, back: true }),
+    ],
+  });
+  beta1 = card("Beta");
+  beta2 = card("Beta");
+  // 既定がなく、先に登録したエディションを取り下げている。
+  gamma = card("Gamma", {
+    editions: [edition({ withdrawnAt: WITHDRAWN_AT }), edition({}), edition({})],
+  });
+  // 既定がなく、すべて取り下げている。
+  delta = card("Delta", {
+    editions: [edition({ withdrawnAt: WITHDRAWN_AT }), edition({ withdrawnAt: WITHDRAWN_AT })],
+  });
+  for (const c of [aardvark, alpha, beta1, beta2, gamma, delta]) {
+    await uow.run((tx) => tx.cards.save(c));
+  }
+});
+
+afterAll(async () => {
+  await database.drop();
+});
+
+function face(name: string) {
+  return parseCardFace({
+    sourceId: unique("face"),
+    slug: unique("face-slug"),
+    name,
+    elements: ["NORM"],
+    classes: ["WARRIOR"],
+    types: ["ALLY"],
+    subtypes: ["HUMAN"],
+    cost: { type: "reserve", value: "X" },
+    level: null,
+    life: 3,
+    power: 2,
+    durability: null,
+    speed: null,
+    effect: null,
+    effectRaw: null,
+    sourceUpdatedAt: UPDATED_AT,
+  });
+}
+
+function editionFace(imageId: Image["id"] | null) {
+  return {
+    ...parseCardEditionFace({
+      sourceId: unique("ed"),
+      slug: unique("ed-slug"),
+      illustrator: "someone",
+      collaborators: ["helper"],
+      flavor: "A flavor.",
+      imageSourcePath: `/cards/images/${unique("img")}.jpg`,
+      sourceUpdatedAt: UPDATED_AT,
+    }),
+    imageId,
+  };
+}
+
+function edition(o: {
+  isDefault?: boolean;
+  withdrawnAt?: Date;
+  imageId?: Image["id"];
+  back?: boolean;
+}): CardEdition {
+  return {
+    id: CardEditionId(randomUUIDv7()),
+    setId: set.id,
+    collectorNumber: CollectorNumber("001A"),
+    rarity: Rarity(3),
+    isDefault: o.isDefault ?? false,
+    withdrawnAt: o.withdrawnAt ?? null,
+    front: editionFace(o.imageId ?? null),
+    back: o.back === true ? editionFace(null) : null,
+  };
+}
+
+function card(name: string, overrides: Partial<Card> = {}): Card {
+  return {
+    id: CardId(randomUUIDv7()),
+    version: 0,
+    front: face(name),
+    back: null,
+    legality: Legality({ STANDARD: 3 }),
+    rulings: [],
+    references: [],
+    editions: [edition({ isDefault: true })],
+    withdrawnAt: null,
+    ...overrides,
+  };
+}
+
+function ruling(description: string) {
+  return Ruling({
+    title: null,
+    addedOn: CalendarDate("2026-01-02"),
+    description: RulingDescription(description),
+  });
+}
+
+function reference(kind: string, slug: string) {
+  return CardReference({ kind: ReferenceKind(kind), targetSlug: CardFaceSlug(slug) });
+}
+
+function unique(name: string): string {
+  return `${name}-${randomUUIDv7().slice(-12)}`;
+}
+
+/** id の順に並べる。randomUUIDv7 は同じミリ秒の中では作った順に並ばない。 */
+function byId<T extends { id: string }>(xs: readonly T[]): T[] {
+  return xs.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+/** 保存したカードの、API が返す形。 */
+function view(c: Card, defaultEdition: CardEdition): CardView {
+  return {
+    id: c.id,
+    front: cardFaceView(c.front),
+    back: c.back === null ? null : cardFaceView(c.back),
+    legality: c.legality,
+    rulings: c.rulings,
+    references: c.references,
+    defaultEdition: editionView(defaultEdition),
+    editionIds: byId(c.editions.filter((e) => e.withdrawnAt === null)).map((e) => e.id),
+  };
+}
+
+function cardFaceView(f: Card["front"]) {
+  return { sourceId: f.sourceId, characteristics: f.characteristics };
+}
+
+function editionFaceView(f: CardEdition["front"]) {
+  return {
+    sourceId: f.sourceId,
+    illustrator: f.illustrator,
+    collaborators: f.collaborators,
+    flavor: f.flavor,
+    image:
+      f.imageId === null
+        ? null
+        : {
+            path: `/images/${picture.storageKey}`,
+            width: picture.dimensions.width,
+            height: picture.dimensions.height,
+          },
+  };
+}
+
+function editionView(e: CardEdition) {
+  return {
+    id: e.id,
+    setId: e.setId,
+    collectorNumber: e.collectorNumber,
+    rarity: e.rarity,
+    isDefault: e.isDefault,
+    front: editionFaceView(e.front),
+    back: e.back === null ? null : editionFaceView(e.back),
+  };
+}
+
+describe("DrizzleCatalogQueries", () => {
+  describe("listCards", () => {
+    it("取り下げていないカードを、表の面の名前の順に、同じ名前なら id の順に返す。両面のカードも 1 枚と数える", async () => {
+      const page = await queries.listCards({ limit: 10, offset: 0 });
+
+      expect(page.total).toBe(5);
+      expect(page.items.map((c) => c.id)).toEqual(
+        [alpha, ...byId([beta1, beta2]), delta, gamma].map((c) => c.id),
+      );
+    });
+
+    it("ページのカードそれぞれに、そのカードの面・裁定・参照・エディションだけを組み立てる", async () => {
+      const page = await queries.listCards({ limit: 10, offset: 0 });
+      const defaultOf = (c: Card) =>
+        c.editions.find((e) => e.isDefault) ??
+        byId(c.editions.filter((e) => e.withdrawnAt === null))[0] ??
+        byId(c.editions)[0]!;
+
+      expect(page.items).toEqual(
+        [alpha, ...byId([beta1, beta2]), delta, gamma].map((c) => ({
+          ...view(c, defaultOf(c)),
+          // 参照は種類と参照先の順に並べる。
+          references: c.references.toSorted((a, b) => (a.kind < b.kind ? -1 : 1)),
+        })),
+      );
+    });
+
+    it("limit と offset の分だけを返し、total は全体の数のまま", async () => {
+      const page = await queries.listCards({ limit: 2, offset: 1 });
+
+      expect(page).toMatchObject({ total: 5, limit: 2, offset: 1 });
+      expect(page.items.map((c) => c.id)).toEqual(byId([beta1, beta2]).map((c) => c.id));
+    });
+
+    it("offset が総数を超えたら、空のページを返す", async () => {
+      expect(await queries.listCards({ limit: 10, offset: 5 })).toEqual({
+        items: [],
+        total: 5,
+        limit: 10,
+        offset: 5,
+      });
+    });
+
+    it("裏の面・裁定・参照・画像を含めて返す", async () => {
+      const page = await queries.listCards({ limit: 1, offset: 0 });
+
+      expect(page.items).toEqual([
+        {
+          ...view(alpha, alpha.editions[0]!),
+          // 参照は種類と参照先の順に並べる。
+          references: [alpha.references[1], alpha.references[0]],
+        },
+      ]);
+    });
+  });
+
+  describe("findCard", () => {
+    it("取り下げたカードも返す", async () => {
+      expect(await queries.findCard(aardvark.id)).toEqual(view(aardvark, aardvark.editions[0]!));
+    });
+
+    it("既定がなければ、取り下げていないエディションのうち id の最も小さいものを返す", async () => {
+      const [first] = byId(gamma.editions.filter((e) => e.withdrawnAt === null));
+
+      expect(await queries.findCard(gamma.id)).toEqual(view(gamma, first!));
+    });
+
+    it("既定がなく、すべて取り下げていれば、id の最も小さいものを返し、editionIds は空にする", async () => {
+      const found = await queries.findCard(delta.id);
+
+      expect(found?.defaultEdition.id).toBe(byId(delta.editions)[0]!.id);
+      expect(found?.editionIds).toEqual([]);
+    });
+
+    it("無いカードは null を返す", async () => {
+      expect(await queries.findCard(CardId(randomUUIDv7()))).toBeNull();
+    });
+  });
+
+  describe("findEdition", () => {
+    it("取り下げたエディションも、裏の面とともに返す", async () => {
+      const withdrawn = alpha.editions[1]!;
+
+      expect(await queries.findEdition(withdrawn.id)).toEqual(editionView(withdrawn));
+    });
+
+    it("無いエディションは null を返す", async () => {
+      expect(await queries.findEdition(CardEditionId(randomUUIDv7()))).toBeNull();
+    });
+  });
+
+  describe("listSets", () => {
+    it("発売日の順に返し、発売日が未定のセットは最後に置く", async () => {
+      const unreleased = cardSet({ releaseDate: null });
+      const older = cardSet({ releaseDate: CalendarDate("2025-06-01") });
+      const uow = new DrizzleUnitOfWork(database.db);
+      for (const s of [unreleased, older]) await uow.run((tx) => tx.cardSets.save(s));
+
+      expect(await queries.listSets()).toEqual(
+        [older, set, unreleased].map((s) => ({
+          id: s.id,
+          prefix: s.prefix,
+          name: s.name,
+          language: s.language,
+          releaseDate: s.releaseDate,
+        })),
+      );
+    });
+  });
+});

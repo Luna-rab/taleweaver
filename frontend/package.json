@@ -16,6 +16,7 @@
     "@tanstack/react-query": "^5.108.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "hono": "^4.13.23",
     "ky": "^2.2.0",
     "lucide-react": "^1.79.0",
     "react": "^19.3.1",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@taleweaver/backend": "*",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

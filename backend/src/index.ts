@@ -4,7 +4,7 @@
 import { serve } from "@hono/node-server";
 
 import { processJobs } from "./application/use-cases/process-jobs.js";
-import { app } from "./presentation/http/app.js";
+import { createApp } from "./presentation/http/app.js";
 import { logger, wire } from "./presentation/wiring.js";
 import { startJobWorker } from "./presentation/worker/job-worker.js";
 
@@ -15,6 +15,7 @@ const worker = await startJobWorker({
   intervalMs: 60_000,
   logger,
 });
+const app = createApp(deps.app);
 const server = serve({ fetch: app.fetch, port: 3000 }, (info) => {
   logger.info("API を起動した", { url: `http://localhost:${info.port}` });
 });
