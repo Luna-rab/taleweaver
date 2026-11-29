@@ -1,4 +1,5 @@
 import { imageSize } from "image-size";
+import ky, { type KyInstance } from "ky";
 
 import type {
   SourceImageDownload,
@@ -11,20 +12,23 @@ const TIMEOUT_MS = 15_000;
 
 /** api.gatcg.com の画像を取得する。ETag は付けない。 */
 export class GatcgSourceImageFetcher implements SourceImageFetcher {
-  readonly #baseUrl: string;
-  readonly #fetch: typeof fetch;
+  readonly #api: KyInstance;
 
-  constructor(baseUrl: string, fetchFn: typeof fetch = fetch) {
-    this.#baseUrl = baseUrl;
-    this.#fetch = fetchFn;
+  constructor(baseUrl: string) {
+    this.#api = ky.create({
+      prefix: baseUrl,
+      // 取り直しは仕事の試し直しに任せる。ここでも取り直すと、1 枚のカードの取得が 5 分に収まらない。
+      retry: 0,
+      // ky の timeout は応答が届くまでしか測らない。本文を読み終えるまでを 15 秒に収めるため、signal で打ち切る。
+      timeout: false,
+      throwHttpErrors: (status) => status !== 404,
+    });
   }
 
   async fetch(path: ImageSourcePath): Promise<SourceImageDownload> {
-    const url = `${this.#baseUrl}${path}`;
-    const response = await this.#fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const response = await this.#api.get(path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (response.status === 404) return { result: { kind: "notFound" } };
-    if (!response.ok) throw new Error(`${url} が ${response.status} を返した`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await response.bytes();
     // 形式を読めなければ imageSize が例外を投げ、仕事は試し直しになる。
     const { width, height } = imageSize(bytes);
     return {

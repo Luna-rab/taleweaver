@@ -74,7 +74,7 @@ async function runJob(deps: ProcessJobsDeps, job: Job): Promise<Outcome> {
   return "completed";
 }
 
-/** 組み込みの fetch の失敗は "fetch failed" としか言わないので、cause もたどって載せる。 */
+/** ky の NetworkError は元の失敗を cause に持つので、cause もたどって載せる。 */
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const cause = error.cause === undefined ? "" : ` <- ${describeError(error.cause)}`;
