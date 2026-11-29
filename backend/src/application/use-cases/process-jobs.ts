@@ -1,5 +1,5 @@
-import type { Job, JobQueue } from "./ports/job-queue.js";
-import type { Logger } from "./ports/logger.js";
+import type { Job, JobQueue } from "../ports/job-queue.js";
+import type { Logger } from "../ports/logger.js";
 
 /** 仕事の種類ごとの処理。例外を投げれば失敗として扱い、間を空けて試し直す。何度試しても同じ結果になるように書く。 */
 export type JobHandler = (job: Job) => Promise<void>;

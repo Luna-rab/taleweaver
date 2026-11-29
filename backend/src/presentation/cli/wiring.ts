@@ -1,13 +1,19 @@
 import { attachEditionImages } from "../../application/policies/attach-edition-images.js";
 import type { Logger } from "../../application/ports/logger.js";
-import type { ProcessJobsDeps, ProcessJobsSummary } from "../../application/process-jobs.js";
-import type { SyncCatalogDeps, SyncCatalogSummary } from "../../application/sync-catalog.js";
+import type {
+  ProcessJobsDeps,
+  ProcessJobsSummary,
+} from "../../application/use-cases/process-jobs.js";
+import type {
+  SyncCatalogDeps,
+  SyncCatalogSummary,
+} from "../../application/use-cases/sync-catalog.js";
 import { loadConfig } from "../../infrastructure/config.js";
 import { connect } from "../../infrastructure/db/client.js";
 import { DrizzleJobQueue } from "../../infrastructure/db/job-queue.js";
 import { DrizzleUnitOfWork } from "../../infrastructure/db/unit-of-work.js";
-import { GatcgCatalogSource } from "../../infrastructure/gatcg/catalog-source.js";
-import { fetchAllCards } from "../../infrastructure/gatcg/client.js";
+import { GatcgCatalogSource } from "../../infrastructure/gatcg/catalog/catalog-source.js";
+import { fetchAllCards } from "../../infrastructure/gatcg/catalog/client.js";
 import { GatcgSourceImageFetcher } from "../../infrastructure/gatcg/source-image-fetcher.js";
 import { UuidV7IdGenerator } from "../../infrastructure/id-generator.js";
 import { S3ImageStorage } from "../../infrastructure/storage/s3-image-storage.js";

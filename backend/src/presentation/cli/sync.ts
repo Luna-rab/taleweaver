@@ -2,8 +2,8 @@
 // 同期が例外で止まっても、それまでに積んだ仕事は処理する。
 // 終了コードは、どちらかが失敗を報告するか例外で止まれば 1、それ以外は 0。
 
-import { processJobs } from "../../application/process-jobs.js";
-import { syncCatalog } from "../../application/sync-catalog.js";
+import { processJobs } from "../../application/use-cases/process-jobs.js";
+import { syncCatalog } from "../../application/use-cases/sync-catalog.js";
 import { jobsFailed, logger, syncFailed, wire } from "./wiring.js";
 
 const deps = wire();

@@ -1,17 +1,17 @@
-import { CardSetAggregate } from "../domain/aggregates/card-set/card-set-aggregate.js";
-import type { CardSetSnapshot } from "../domain/aggregates/card-set/commands.js";
-import { CardAggregate } from "../domain/aggregates/card/card-aggregate.js";
-import type { CardSnapshot } from "../domain/aggregates/card/commands.js";
-import type { CardOperations } from "../domain/aggregates/card/operations.js";
-import type { IdGenerator } from "../domain/ports/id-generator.js";
-import { OptimisticLockError } from "../domain/ports/optimistic-lock-error.js";
-import { UniqueKeyConflictError } from "../domain/ports/unique-key-conflict-error.js";
-import { selectCardsToWithdraw } from "../domain/services/select-cards-to-withdraw.js";
-import type { CardId } from "../domain/value-objects/card-id.js";
-import type { CardSetId } from "../domain/value-objects/card-set-id.js";
-import type { CatalogSource } from "./ports/catalog-source.js";
-import type { Logger } from "./ports/logger.js";
-import type { AggregateRef, Transaction, UnitOfWork } from "./ports/unit-of-work.js";
+import { CardSetAggregate } from "../../domain/aggregates/card-set/card-set-aggregate.js";
+import type { CardSetSnapshot } from "../../domain/aggregates/card-set/commands.js";
+import { CardAggregate } from "../../domain/aggregates/card/card-aggregate.js";
+import type { CardSnapshot } from "../../domain/aggregates/card/commands.js";
+import type { CardOperations } from "../../domain/aggregates/card/operations.js";
+import type { IdGenerator } from "../../domain/ports/id-generator.js";
+import { OptimisticLockError } from "../../domain/ports/optimistic-lock-error.js";
+import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
+import { selectCardsToWithdraw } from "../../domain/services/select-cards-to-withdraw.js";
+import type { CardId } from "../../domain/value-objects/card-id.js";
+import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
+import type { CatalogSource } from "../ports/catalog-source.js";
+import type { Logger } from "../ports/logger.js";
+import type { AggregateRef, Transaction, UnitOfWork } from "../ports/unit-of-work.js";
 
 export type SyncCatalogDeps = {
   readonly source: CatalogSource;

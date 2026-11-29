@@ -1,5 +1,42 @@
 import { and, asc, eq, inArray, notInArray, type SQL, sql } from "drizzle-orm";
 
+import type { CardEditionFace } from "../../../domain/aggregates/card/entities/card-edition-face.js";
+import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
+import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
+import type { Card } from "../../../domain/aggregates/card/entities/card.js";
+import type { CardRepository, StoredCardKey } from "../../../domain/ports/card-repository.js";
+import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
+import type { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
+import { CardCharacteristics } from "../../../domain/value-objects/card-characteristics.js";
+import type { CardClass } from "../../../domain/value-objects/card-class.js";
+import type { CardCost } from "../../../domain/value-objects/card-cost.js";
+import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
+import type { CardId } from "../../../domain/value-objects/card-id.js";
+import type { CardName } from "../../../domain/value-objects/card-name.js";
+import type { CardReference } from "../../../domain/value-objects/card-reference.js";
+import type { CardSetId } from "../../../domain/value-objects/card-set-id.js";
+import type { CardSpeed } from "../../../domain/value-objects/card-speed.js";
+import type { CardType } from "../../../domain/value-objects/card-type.js";
+import type { Collaborator } from "../../../domain/value-objects/collaborator.js";
+import type { CollectorNumber } from "../../../domain/value-objects/collector-number.js";
+import type { EffectText } from "../../../domain/value-objects/effect-text.js";
+import type { Element } from "../../../domain/value-objects/element.js";
+import type { FlavorText } from "../../../domain/value-objects/flavor-text.js";
+import type { Illustrator } from "../../../domain/value-objects/illustrator.js";
+import type { ImageId } from "../../../domain/value-objects/image-id.js";
+import type { ImageSourcePath } from "../../../domain/value-objects/image-source-path.js";
+import type { Legality } from "../../../domain/value-objects/legality.js";
+import type { PlainEffectText } from "../../../domain/value-objects/plain-effect-text.js";
+import type { Rarity } from "../../../domain/value-objects/rarity.js";
+import type { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
+import type { RulingDescription } from "../../../domain/value-objects/ruling-description.js";
+import type { RulingTitle } from "../../../domain/value-objects/ruling-title.js";
+import type { Ruling } from "../../../domain/value-objects/ruling.js";
+import type { Slug } from "../../../domain/value-objects/slug.js";
+import type { SourceId } from "../../../domain/value-objects/source-id.js";
+import type { StatValue } from "../../../domain/value-objects/stat-value.js";
+import type { Subtype } from "../../../domain/value-objects/subtype.js";
+import type { Tx } from "../client.js";
 import {
   cardEditionFaces,
   cardEditions,
@@ -7,44 +44,7 @@ import {
   cardReferences,
   cardRulings,
   cards,
-} from "../../db/schema.js";
-import type { CardEditionFace } from "../../domain/aggregates/card/entities/card-edition-face.js";
-import type { CardEdition } from "../../domain/aggregates/card/entities/card-edition.js";
-import type { CardFace } from "../../domain/aggregates/card/entities/card-face.js";
-import type { Card } from "../../domain/aggregates/card/entities/card.js";
-import type { CardRepository, StoredCardKey } from "../../domain/ports/card-repository.js";
-import { OptimisticLockError } from "../../domain/ports/optimistic-lock-error.js";
-import type { CalendarDate } from "../../domain/value-objects/calendar-date.js";
-import { CardCharacteristics } from "../../domain/value-objects/card-characteristics.js";
-import type { CardClass } from "../../domain/value-objects/card-class.js";
-import type { CardCost } from "../../domain/value-objects/card-cost.js";
-import type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
-import type { CardId } from "../../domain/value-objects/card-id.js";
-import type { CardName } from "../../domain/value-objects/card-name.js";
-import type { CardReference } from "../../domain/value-objects/card-reference.js";
-import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
-import type { CardSpeed } from "../../domain/value-objects/card-speed.js";
-import type { CardType } from "../../domain/value-objects/card-type.js";
-import type { Collaborator } from "../../domain/value-objects/collaborator.js";
-import type { CollectorNumber } from "../../domain/value-objects/collector-number.js";
-import type { EffectText } from "../../domain/value-objects/effect-text.js";
-import type { Element } from "../../domain/value-objects/element.js";
-import type { FlavorText } from "../../domain/value-objects/flavor-text.js";
-import type { Illustrator } from "../../domain/value-objects/illustrator.js";
-import type { ImageId } from "../../domain/value-objects/image-id.js";
-import type { ImageSourcePath } from "../../domain/value-objects/image-source-path.js";
-import type { Legality } from "../../domain/value-objects/legality.js";
-import type { PlainEffectText } from "../../domain/value-objects/plain-effect-text.js";
-import type { Rarity } from "../../domain/value-objects/rarity.js";
-import type { ReferenceKind } from "../../domain/value-objects/reference-kind.js";
-import type { RulingDescription } from "../../domain/value-objects/ruling-description.js";
-import type { RulingTitle } from "../../domain/value-objects/ruling-title.js";
-import type { Ruling } from "../../domain/value-objects/ruling.js";
-import type { Slug } from "../../domain/value-objects/slug.js";
-import type { SourceId } from "../../domain/value-objects/source-id.js";
-import type { StatValue } from "../../domain/value-objects/stat-value.js";
-import type { Subtype } from "../../domain/value-objects/subtype.js";
-import type { Tx } from "./client.js";
+} from "../schema.js";
 import { excluded } from "./excluded.js";
 
 type FaceRow = typeof cardFaces.$inferSelect;

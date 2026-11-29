@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Job, JobFailure, JobQueue } from "./ports/job-queue.js";
+import type { Job, JobFailure, JobQueue } from "../ports/job-queue.js";
 import { MAX_ATTEMPTS, processJobs, retryAfterMs } from "./process-jobs.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };

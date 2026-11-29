@@ -1,16 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { cardSets } from "../../db/schema.js";
-import type { CardSet } from "../../domain/aggregates/card-set/entities/card-set.js";
-import type { CardSetRepository } from "../../domain/ports/card-set-repository.js";
-import { OptimisticLockError } from "../../domain/ports/optimistic-lock-error.js";
-import type { CalendarDate } from "../../domain/value-objects/calendar-date.js";
-import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
-import type { CardSetLanguage } from "../../domain/value-objects/card-set-language.js";
-import type { CardSetName } from "../../domain/value-objects/card-set-name.js";
-import type { CardSetPrefix } from "../../domain/value-objects/card-set-prefix.js";
-import type { SourceId } from "../../domain/value-objects/source-id.js";
-import type { Tx } from "./client.js";
+import type { CardSet } from "../../../domain/aggregates/card-set/entities/card-set.js";
+import type { CardSetRepository } from "../../../domain/ports/card-set-repository.js";
+import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
+import type { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
+import type { CardSetId } from "../../../domain/value-objects/card-set-id.js";
+import type { CardSetLanguage } from "../../../domain/value-objects/card-set-language.js";
+import type { CardSetName } from "../../../domain/value-objects/card-set-name.js";
+import type { CardSetPrefix } from "../../../domain/value-objects/card-set-prefix.js";
+import type { SourceId } from "../../../domain/value-objects/source-id.js";
+import type { Tx } from "../client.js";
+import { cardSets } from "../schema.js";
 
 type Row = typeof cardSets.$inferSelect;
 
