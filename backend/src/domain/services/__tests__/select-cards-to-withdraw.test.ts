@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import type { StoredCardKey } from "../ports/card-repository.js";
-import { CardId } from "../value-objects/card-id.js";
-import { Slug } from "../value-objects/slug.js";
-import { SourceId } from "../value-objects/source-id.js";
-import { selectCardsToWithdraw } from "./select-cards-to-withdraw.js";
+import type { StoredCardKey } from "../../ports/card-repository.js";
+import { CardId } from "../../value-objects/card-id.js";
+import { Slug } from "../../value-objects/slug.js";
+import { SourceId } from "../../value-objects/source-id.js";
+import { selectCardsToWithdraw } from "../select-cards-to-withdraw.js";
 
 const key = (sourceId: string, slug: string, withdrawn = false): StoredCardKey => ({
   id: CardId(randomUUID()),

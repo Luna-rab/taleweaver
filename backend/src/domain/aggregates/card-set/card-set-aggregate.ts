@@ -37,6 +37,7 @@ export class CardSetAggregate {
     switch (type) {
       case "SyncCardSet":
         return await CardSetAggregate.#sync(command, ops);
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }

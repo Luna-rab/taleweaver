@@ -2,10 +2,16 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
-import { CardId } from "../../domain/value-objects/card-id.js";
-import type { JobRequest } from "../ports/job-queue.js";
-import { ATTACH_EDITION_IMAGES, jobsFor, publish } from "./subscriptions.js";
+import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
+import { CardId } from "../../../domain/value-objects/card-id.js";
+import type { JobRequest } from "../../ports/job-queue.js";
+import {
+  ATTACH_EDITION_IMAGES,
+  type DomainEvent,
+  jobsFor,
+  publish,
+  saveAndPublish,
+} from "../subscriptions.js";
 
 const cardId = CardId(randomUUID());
 const editionId = CardEditionId(randomUUID());
@@ -50,5 +56,37 @@ describe("publish", () => {
     ]);
     expect(calls.map((jobs) => jobs.length)).toEqual([2]);
     expect(logged).toHaveLength(3);
+  });
+});
+
+describe("saveAndPublish", () => {
+  const silent = { info: () => {}, warn: () => {}, error: () => {} };
+  const ref = { type: "card", id: cardId } as const;
+
+  /** 保存と仕事を積んだ順を記録して、saveAndPublish を呼ぶ。 */
+  async function run(events: readonly DomainEvent[]) {
+    const order: string[] = [];
+    const tx = {
+      jobs: { enqueue: async (jobs: readonly JobRequest[]) => void order.push(jobs[0]!.kind) },
+    };
+    const saved = await saveAndPublish(
+      tx,
+      silent,
+      ref,
+      events,
+      async () => void order.push("save"),
+    );
+    return { saved, order };
+  }
+
+  it("イベントが空なら保存も仕事も積まずに false を返す", async () => {
+    expect(await run([])).toEqual({ saved: false, order: [] });
+  });
+
+  it("イベントがあれば、保存してから仕事を積み、true を返す", async () => {
+    expect(await run([{ type: "CardRegistered", cardId }])).toEqual({
+      saved: true,
+      order: ["save", ATTACH_EDITION_IMAGES],
+    });
   });
 });

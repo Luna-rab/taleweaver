@@ -5,7 +5,7 @@ import type { Logger } from "../../application/ports/logger.js";
 /** 仕事を積んだことを知らせる Postgres の通知のチャンネル。DrizzleJobWriter が送り、ワーカーが受ける。 */
 export const JOB_CHANNEL = "policy_jobs";
 
-const RECONNECT_MS = 5_000;
+export const RECONNECT_MS = 5_000;
 
 export type JobNotifications = {
   /** LISTEN をやめて接続を閉じる。つなぎ直しの待ちも止める。 */

@@ -39,8 +39,11 @@ export function toCardSnapshot(card: GatcgCard): CardSnapshot {
 
 /** カードのエディションに埋め込まれたセットを集める。同じ id のセットは最初のものを使う。 */
 export function collectSets(cards: readonly GatcgCard[]): CardSetSnapshot[] {
-  const sets = new Map(cards.flatMap((c) => c.editions.map((e) => [e.set.id, e.set] as const)));
-  return [...sets.values()].map(toCardSetSnapshot);
+  const sets = Map.groupBy(
+    cards.flatMap((c) => c.editions.map((e) => e.set)),
+    (set) => set.id,
+  );
+  return [...sets.values()].map(([first]) => toCardSetSnapshot(first!));
 }
 
 function toCardSetSnapshot(set: GatcgSet): CardSetSnapshot {

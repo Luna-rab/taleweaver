@@ -10,5 +10,10 @@
     "builtin": true,
     "node": true
   },
-  "ignorePatterns": ["**/dist/**", "**/coverage/**"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "backend/reports/**",
+    "backend/.stryker-tmp/**"
+  ]
 }

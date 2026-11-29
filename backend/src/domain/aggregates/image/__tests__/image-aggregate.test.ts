@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { ImageId } from "../../value-objects/image-id.js";
-import { StorageKey } from "../../value-objects/storage-key.js";
-import type { Decision } from "../decision.js";
-import type { FetchedSourceImage, RefreshSourceImage, RegisterSourceImage } from "./commands.js";
-import type { Image } from "./entities/image.js";
-import type { ImageEvent } from "./events.js";
-import { ImageAggregate } from "./image-aggregate.js";
-import type { ImageOperations } from "./operations.js";
+import { ImageId } from "../../../value-objects/image-id.js";
+import { StorageKey } from "../../../value-objects/storage-key.js";
+import type { Decision } from "../../decision.js";
+import type { FetchedSourceImage, RefreshSourceImage, RegisterSourceImage } from "../commands.js";
+import type { Image } from "../entities/image.js";
+import type { ImageEvent } from "../events.js";
+import { ImageAggregate } from "../image-aggregate.js";
+import type { ImageOperations } from "../operations.js";
 
 function fetched(overrides: Partial<FetchedSourceImage> = {}): FetchedSourceImage {
   return {
@@ -120,6 +120,15 @@ describe("RefreshSourceImage", () => {
     });
     expect(decision).toEqual({ kind: "rejected", reason: "取得元に画像がない" });
     expect(image).toEqual(registered);
+  });
+
+  it("アップロードされた画像は取得元がないので、問い合わせた結果を送ると例外を投げる", async () => {
+    const { images, register, refresh } = store();
+    const uploaded = { ...(await register()).image!, source: null };
+    images.set(uploaded.id, uploaded);
+    await expect(
+      refresh(uploaded.id, { type: "RefreshSourceImage", fetched: { kind: "notModified" } }),
+    ).rejects.toThrow("取得元がない");
   });
 
   it("保存されていない画像を load すると、例外を投げる", async () => {

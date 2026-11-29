@@ -68,3 +68,14 @@ DDD のトリレンマ（[参考](https://zenn.dev/kawasima/articles/souther-ddd
 | 手順の誤り（前提のデータがない、集約の使い方の誤り）、DB の障害 | —                                     | `Error` のまま投げる。業務の結果ではないため                       |
 
 業務の規則は zod に書かない。2 か所に書くとずれるため。取得元の表記の揺れは infrastructure で直してから domain に渡す。
+
+## テスト
+
+- テストは、実装のファイルと同じディレクトリの `__tests__/` に置く（`foo.ts` なら `__tests__/foo.test.ts`）。規則が 1 行ずつしかない value object は、数や文字列ごとに 1 つのファイルにまとめてよい。
+- 分岐を通すだけでなく、規則の境界の値（0、負の数、空の文字列、上限のちょうど上など）を受け付けるか拒否するかを確かめる。境界を確かめないと、比べ方を変えた変化を Stryker で見落とす。
+- 分岐（C1）の網羅率 100% を目指す。`npm run test:coverage` で測り、`node scripts/uncovered-branches.mjs <パスの一部>` で通っていない分岐を行ごとに出す。
+- 型で起きないと分かっている分岐（網羅した switch の `assertNever` など）は、テストを書かずに `/* v8 ignore next -- @preserve <理由> */` で外す。`@preserve` を付けないと、vitest が TypeScript を変換するときにコメントを消して効かない。
+- 振る舞いを確かめないテストは書かない。設定の値をそのまま比べるテストや、ログの文言を一字一句比べるテストは、網羅率が上がっても書かない。
+- DB を使うテストは、`__tests__/helpers/test-database.ts` の `createTestDatabase` で、そのテストだけの DB を作る。テストを並べて動かしても行が混ざらない。TEST_DATABASE_URL の DB を使い、開発用の DATABASE_URL にはつながない。
+- テストを動かすには、DB を使わないテストだけを選んだときも Postgres と TEST_DATABASE_URL（なければ `.env.development` から読む）が要る。マイグレーションを当てたテンプレートの DB を、vitest の globalSetup が毎回用意するため。
+- `npm run test:mutation`（Stryker）で、テストが実装の変化を見落とさないかを確かめる。TypeScript 7 には Stryker が使う compiler API がないので、型検査の checker は使わない。型で起きない変化が生き残ることがある。

@@ -1,9 +1,11 @@
-import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 
 import type { CardEditionFace } from "../../../domain/aggregates/card/entities/card-edition-face.js";
 import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import type { Card } from "../../../domain/aggregates/card/entities/card.js";
+import type { CardFaceKeys } from "../../../domain/aggregates/card/operations.js";
 import type { CardRepository, StoredCardKey } from "../../../domain/ports/card-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
 import type { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
@@ -74,6 +76,31 @@ export class DrizzleCardRepository implements CardRepository {
     return await this.#loadByFront(eq(cardFaces.slug, slug));
   }
 
+  async findIdsByFaceKeys({ cardFaces: card, editionFaces: edition }: CardFaceKeys) {
+    const rows = await union(
+      this.#tx
+        .select({ id: cardFaces.cardId })
+        .from(cardFaces)
+        .where(
+          or(
+            inArray(cardFaces.sourceId, [...card.sourceIds]),
+            inArray(cardFaces.slug, [...card.slugs]),
+          ),
+        ),
+      this.#tx
+        .select({ id: cardEditions.cardId })
+        .from(cardEditionFaces)
+        .innerJoin(cardEditions, eq(cardEditions.id, cardEditionFaces.editionId))
+        .where(
+          or(
+            inArray(cardEditionFaces.sourceId, [...edition.sourceIds]),
+            inArray(cardEditionFaces.slug, [...edition.slugs]),
+          ),
+        ),
+    );
+    return rows.map((r) => r.id as CardId);
+  }
+
   async listSourceKeys(): Promise<readonly StoredCardKey[]> {
     const rows = await this.#tx
       .select({
@@ -141,6 +168,7 @@ export class DrizzleCardRepository implements CardRepository {
       front: toFace(front),
       back: back === undefined ? null : toFace(back),
       // 制限のないカードは {} で書くが、列は NULL を許すので {} にそろえる。
+      /* v8 ignore next -- @preserve cards に書くのは save だけで、save は legality に必ずオブジェクトを書くので、NULL の行はできない */
       legality: (root.legality ?? {}) as Legality,
       rulings: rulings.map(
         (r) =>

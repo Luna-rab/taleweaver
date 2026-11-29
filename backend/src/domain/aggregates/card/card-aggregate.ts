@@ -31,7 +31,7 @@ import type { CardEdition } from "./entities/card-edition.js";
 import { type CardFace, parseCardFace } from "./entities/card-face.js";
 import type { Card } from "./entities/card.js";
 import type { CardEvent, LegalityChange } from "./events.js";
-import type { CardOperations, SyncCardOperations } from "./operations.js";
+import type { CardOperations, FaceKeys, SyncCardOperations } from "./operations.js";
 
 /**
  * ルール上の 1 枚のカードを扱う集約。ルートの Card エンティティから、面・裁定・参照・エディション・
@@ -63,6 +63,7 @@ export class CardAggregate {
           const { next, events } = await syncedState(command, ops);
           return { aggregate: new CardAggregate(next), events };
         });
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }
@@ -85,6 +86,7 @@ export class CardAggregate {
         return accepted(this.#withdraw(command));
       case "AttachEditionImage":
         return accepted(this.#attachImage(command));
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }
@@ -164,6 +166,7 @@ async function syncedState(
       `面の組が保存済みのカード（${sides.join("・")}）から変わった`,
     );
   }
+  await ensureNoFaceOfOtherCards(parsed, existing?.id ?? null, ops);
   const editions = await mergeEditions(parsed.editions, existing, command.syncedAt, ops);
   const next = normalize({
     id: existing?.id ?? ops.newCardId(),
@@ -184,10 +187,35 @@ async function syncedState(
 
   const events = [...diffEvents(existing, next), ...editions.events];
   // 状態の変化はどれもイベントで表す約束なので、イベントのない変化はこの集約の誤り。
+  /* v8 ignore if -- @preserve 集約の誤りを見つけるための検査で、今の集約が組み立てる状態からは来ない */
   if (events.length === 0) {
     throw new Error(`カード ${existing.id} の状態が変わったのにイベントがない`);
   }
   return { next, events };
+}
+
+/**
+ * 面の sourceId と slug が、ほかのカード（取り下げたものも含む）の面と重なれば拒否する。
+ * 移さずに拒否する理由と、保存の一意制約に任せない理由は docs/card-aggregate.md の「照合」。
+ */
+async function ensureNoFaceOfOtherCards(
+  parsed: ReturnType<typeof parseSnapshot>,
+  self: CardId | null,
+  ops: Pick<CardOperations, "findCardIdsByFaceKeys">,
+): Promise<void> {
+  const owners = await ops.findCardIdsByFaceKeys({
+    cardFaces: keysOf(facesOf(parsed)),
+    editionFaces: keysOf(parsed.editions.flatMap(facesOf)),
+  });
+  const others = owners.filter((id) => id !== self);
+  ensure(
+    others.length === 0,
+    `面の sourceId か slug が、ほかのカード（${others.join("・")}）の面と重なっている`,
+  );
+}
+
+function keysOf(faces: readonly { sourceId: SourceId; slug: Slug }[]): FaceKeys {
+  return { sourceIds: faces.map((f) => f.sourceId), slugs: faces.map((f) => f.slug) };
 }
 
 /**
@@ -393,6 +421,10 @@ function facesWithSide<F>(x: {
   ];
 }
 
+function facesOf<F>(x: { readonly front: F; readonly back: F | null }): F[] {
+  return [x.front, ...(x.back === null ? [] : [x.back])];
+}
+
 function rulingEvents(
   cardId: CardId,
   before: readonly Ruling[],
@@ -459,6 +491,11 @@ type ParsedEdition = Omit<CardEdition, "id" | "setId" | "withdrawnAt" | "front" 
 function parseSnapshot(snapshot: CardSnapshot) {
   const front = parseCardFace(snapshot.front);
   const back = snapshot.back === null ? null : parseCardFace(snapshot.back);
+  // カードの面も、sourceId と slug が表裏の区別なく 1 つの面だけを指す。重なると保存のたびに一意制約に当たる。
+  ensure(
+    distinctKeys(facesOf({ front, back })),
+    "カードの表と裏の面の sourceId か slug が重なっている",
+  );
 
   ensure(snapshot.editions.length > 0, "エディションが 1 つもない");
   for (const edition of snapshot.editions) {
@@ -469,6 +506,13 @@ function parseSnapshot(snapshot: CardSnapshot) {
   }
   const editions = snapshot.editions.map(parseEdition);
   ensure(editions.filter((e) => e.isDefault).length <= 1, "既定のエディションが 2 つ以上ある");
+  // 表の sourceId と slug が重なると、2 つが既存の同じエディションに照合され、id の同じエディションが 2 つできる。
+  // 裏も含めるのは、DB が面の sourceId と slug を表裏の区別なく一意にしているため（card_edition_faces）。
+  // 拒否しないと保存のたびに一意制約に当たり、ほかの書き込みとぶつかったと取り違えて報告する。
+  ensure(
+    distinctKeys(editions.flatMap(facesOf)),
+    "エディションの面の sourceId か slug が重なっている",
+  );
 
   const rulings = snapshot.rulings.map((r) =>
     Ruling({
@@ -529,5 +573,16 @@ function normalize(state: Card): Card {
  * 環境が変わると同じデータでも「並びが変わった」と判定してしまうので使わない。
  */
 function compare(a: string, b: string): number {
+  // 比べるのは Map で重複を除いた参照の鍵と、parseSnapshot が重ならないと確かめたエディションの sourceId だけ。
+  /* v8 ignore next -- @preserve 同じ値どうしは比べないので 0 は返らないが、並べ替えの約束として残す */
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function distinct(values: readonly string[]): boolean {
+  return new Set(values).size === values.length;
+}
+
+/** 面どうしで sourceId も slug も重ならないか。 */
+function distinctKeys(faces: readonly { sourceId: SourceId; slug: Slug }[]): boolean {
+  return distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug));
 }

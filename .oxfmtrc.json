@@ -1,5 +1,12 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "sortImports": true,
-  "ignorePatterns": ["**/dist/**", "**/coverage/**", "backend/drizzle/**", "package-lock.json"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "backend/reports/**",
+    "backend/.stryker-tmp/**",
+    "backend/drizzle/**",
+    "package-lock.json"
+  ]
 }

@@ -2,22 +2,23 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { CardEditionId } from "../../value-objects/card-edition-id.js";
-import { CardId } from "../../value-objects/card-id.js";
-import { CardSetId } from "../../value-objects/card-set-id.js";
-import { FaceSide } from "../../value-objects/face-side.js";
-import { ImageId } from "../../value-objects/image-id.js";
-import type { Decision } from "../decision.js";
-import { CardAggregate } from "./card-aggregate.js";
+import { CardEditionId } from "../../../value-objects/card-edition-id.js";
+import { CardId } from "../../../value-objects/card-id.js";
+import { CardSetId } from "../../../value-objects/card-set-id.js";
+import { FaceSide } from "../../../value-objects/face-side.js";
+import { ImageId } from "../../../value-objects/image-id.js";
+import type { Decision } from "../../decision.js";
+import { CardAggregate } from "../card-aggregate.js";
 import type {
   CardEditionFaceSnapshot,
   CardEditionSnapshot,
   CardCommand,
   CardSnapshot,
-} from "./commands.js";
-import type { Card } from "./entities/card.js";
-import type { CardEvent } from "./events.js";
-import type { CardOperations } from "./operations.js";
+} from "../commands.js";
+import type { Card } from "../entities/card.js";
+import type { CardEvent } from "../events.js";
+import type { CardOperations } from "../operations.js";
+import { hasFaceKey } from "./helpers/face-keys.js";
 
 const SET_ID = CardSetId(randomUUID());
 const SYNCED_AT = new Date("2026-11-28T00:00:00Z");
@@ -78,6 +79,19 @@ function snapshot(overrides: Partial<CardSnapshot> = {}): CardSnapshot {
   };
 }
 
+/** 両面のカードで、エディション ed-1 と ed-2 の裏面を backOf で決める。 */
+function withEditionBacks(backOf: (editionId: string) => CardEditionFaceSnapshot): CardSnapshot {
+  const base = snapshot();
+  return {
+    ...base,
+    back: { ...base.front, sourceId: "Back1", slug: "back-slug" },
+    editions: [
+      edition("ed-1", { isDefault: true, back: backOf("ed-1") }),
+      edition("ed-2", { back: backOf("ed-2") }),
+    ],
+  };
+}
+
 function withFront(base: CardSnapshot, front: Partial<CardSnapshot["front"]>): CardSnapshot {
   return { ...base, front: { ...base.front, ...front } };
 }
@@ -91,6 +105,8 @@ function store(currentFetch: ReadonlySet<string> = new Set()) {
       [...cards.values()].find((c) => c.front.sourceId === s) ?? null,
     findByFrontSlug: async (s) => [...cards.values()].find((c) => c.front.slug === s) ?? null,
     isInCurrentFetch: async (s) => currentFetch.has(s),
+    findCardIdsByFaceKeys: async (keys) =>
+      [...cards.values()].filter((c) => hasFaceKey(c, keys)).map((c) => c.id),
     findSetIdBySourceId: async (s) => (s === "set-1" ? SET_ID : null),
     newCardId: () => CardId(randomUUID()),
     newCardEditionId: () => CardEditionId(randomUUID()),
@@ -177,16 +193,31 @@ describe("SyncCard", () => {
     ]);
   });
 
-  it("新しい裁定は CardRulingAdded になり、題に ERRATA を含むものはエラッタとして区別する", async () => {
+  it("新しい裁定は CardRulingAdded になり、題に ERRATA を含むものだけをエラッタとして区別する", async () => {
     const { sync } = store();
     await sync(snapshot());
     const rulings = [
       ...snapshot().rulings,
       { title: "ERRATA, DTR", addedOn: "2026-11-01", description: "Memory cost 2 -> 3" },
+      { title: null, addedOn: "2026-11-02", description: "Untitled." },
     ];
     const { decision } = await sync(snapshot({ rulings }));
     expect(eventsOf(decision)).toMatchObject([
       { type: "CardRulingAdded", isErrata: true, ruling: { title: "ERRATA, DTR" } },
+      { type: "CardRulingAdded", isErrata: false, ruling: { title: null } },
+    ]);
+  });
+
+  it("速さが変わると CardCharacteristicsChanged を出す", async () => {
+    const { sync } = store();
+    await sync(withFront(snapshot(), { speed: "fast" }));
+    const { decision } = await sync(withFront(snapshot(), { speed: "slow" }));
+    expect(eventsOf(decision)).toMatchObject([
+      {
+        type: "CardCharacteristicsChanged",
+        before: { speed: "fast" },
+        after: { speed: "slow" },
+      },
     ]);
   });
 
@@ -229,6 +260,10 @@ describe("SyncCard", () => {
     expect(eventsOf(decision)).toMatchObject([
       { type: "CardLegalityChanged", changes: [{ format: "STANDARD", before: null, after: 0 }] },
     ]);
+    const lifted = await sync(snapshot({ legality: { STANDARD: 0 } }));
+    expect(eventsOf(lifted.decision)).toMatchObject([
+      { type: "CardLegalityChanged", changes: [{ format: "DRAFT", before: 0, after: null }] },
+    ]);
   });
 
   it("エディションの増減・中身の変化・復帰を、それぞれのイベントで表し、消えた行は残す", async () => {
@@ -247,6 +282,10 @@ describe("SyncCard", () => {
     ]);
     const ed1 = removed.state?.editions.find((e) => e.front.sourceId === "ed-1");
     expect(ed1).toMatchObject({ isDefault: false, withdrawnAt: SYNCED_AT });
+
+    // 取り下げたまま消えているエディションは、もう一度取り下げない。
+    const stillGone = await sync(snapshot({ editions: [edition("ed-2", { isDefault: true })] }));
+    expect(eventsOf(stillGone.decision)).toEqual([]);
 
     const back = await sync(
       snapshot({ editions: [edition("ed-1"), edition("ed-2", { isDefault: true })] }),
@@ -286,6 +325,140 @@ describe("SyncCard", () => {
     expect([...cards.values()]).toEqual(saved);
   });
 
+  it.each([
+    [
+      "表の sourceId",
+      snapshot({ editions: [edition("ed-1", { isDefault: true }), edition("ed-1")] }),
+    ],
+    [
+      "表の slug",
+      snapshot({
+        editions: [
+          edition("ed-1", { isDefault: true }),
+          edition("ed-2", { front: { ...editionFace("ed-2"), slug: "ed-1-slug" } }),
+        ],
+      }),
+    ],
+    ["裏どうしの sourceId", withEditionBacks(() => editionFace("shared-back"))],
+    [
+      "表と裏の sourceId",
+      withEditionBacks((id) => (id === "ed-2" ? editionFace("ed-1") : editionFace("b"))),
+    ],
+  ])("エディションの面の%sが重なるカードは rejected にする", async (_, s) => {
+    const { sync } = store();
+    expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
+  });
+
+  it.each([
+    ["sourceId", { slug: "back-slug" }],
+    ["slug", { sourceId: "BaCk01" }],
+  ])("カードの表と裏の面の%sが重なるカードは rejected にする", async (_, differ) => {
+    const { sync } = store();
+    const base = snapshot();
+    const s: CardSnapshot = {
+      ...base,
+      back: { ...base.front, ...differ },
+      editions: [edition("ed-1", { isDefault: true, back: editionFace("ed-1-back") })],
+    };
+
+    expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
+  });
+
+  it("取得元がエディションを別のカードに付け替えたら、取り下げて残る元のカードの id を理由に載せて rejected にする", async () => {
+    const { sync } = store();
+    const { state: a } = await sync(
+      snapshot({ editions: [edition("ed-1", { isDefault: true }), edition("moved")] }),
+    );
+    // カード A から moved が消える。
+    await sync(snapshot());
+    const b = withFront(snapshot({ editions: [edition("moved", { isDefault: true })] }), {
+      sourceId: "B1",
+      slug: "card-b",
+    });
+
+    expect((await sync(b)).decision).toEqual(rejectedWith(a!.id));
+  });
+
+  it.each([
+    [
+      "カードの裏の面の sourceId",
+      (base: CardSnapshot): CardSnapshot => ({
+        ...base,
+        back: { ...base.front, sourceId: "AbC123", slug: "b-back" },
+        editions: [edition("b-ed", { isDefault: true, back: editionFace("b-ed-back") })],
+      }),
+    ],
+    [
+      "エディションの面の slug",
+      (base: CardSnapshot): CardSnapshot => ({
+        ...base,
+        editions: [
+          edition("b-ed", {
+            isDefault: true,
+            front: { ...editionFace("b-ed"), slug: "ed-1-slug" },
+          }),
+        ],
+      }),
+    ],
+  ])("%sがほかのカードの面と重なるカードは rejected にする", async (_, build) => {
+    const { sync } = store();
+    await sync(snapshot());
+    const b = build(withFront(snapshot(), { sourceId: "B1", slug: "card-b" }));
+
+    expect((await sync(b)).decision).toMatchObject({ kind: "rejected" });
+  });
+
+  it("種別が持つべき特性のないカードは rejected にする", async () => {
+    const { sync } = store();
+    const ally = withFront(snapshot(), { types: ["ALLY"], level: null, life: 1, power: null });
+    expect((await sync(ally)).decision).toEqual({
+      kind: "rejected",
+      reason: "ALLY・WEAPON・ATTACK は power を持つ",
+    });
+    const champion = withFront(snapshot(), { cost: { type: "none" } });
+    expect((await sync(champion)).decision).toEqual({
+      kind: "rejected",
+      reason: "CHAMPION と REGALIA はメモリーコストを持つ",
+    });
+  });
+
+  it("コストのないカードは、CHAMPION と REGALIA でなければ受け付ける", async () => {
+    const { sync } = store();
+    const { state } = await sync(
+      withFront(snapshot(), { types: ["ACTION"], level: null, life: null, cost: { type: "none" } }),
+    );
+    expect(state?.front.characteristics.cost).toEqual({ type: "none" });
+  });
+
+  it("エディションの面の協力者やフレーバーテキストが変わると CardEditionRevised を出す", async () => {
+    const { sync } = store();
+    const face = editionFace("ed-1");
+    await sync(
+      snapshot({
+        editions: [
+          edition("ed-1", { isDefault: true, front: { ...face, collaborators: ["someone else"] } }),
+        ],
+      }),
+    );
+    const { decision } = await sync(
+      snapshot({
+        editions: [
+          edition("ed-1", {
+            isDefault: true,
+            front: { ...face, collaborators: ["someone else", "another"], flavor: "A quote." },
+          }),
+        ],
+      }),
+    );
+    expect(eventsOf(decision)).toMatchObject([
+      {
+        type: "CardEditionRevised",
+        before: { front: { collaborators: ["someone else"], flavor: null } },
+        after: { front: { collaborators: ["someone else", "another"], flavor: "A quote." } },
+      },
+    ]);
+  });
+
   it("総合ルールの一覧にない属性・class・type のカードは rejected にする", async () => {
     const { sync } = store();
     for (const [field, value, reason] of [
@@ -302,13 +475,14 @@ describe("SyncCard", () => {
     const { cards, sync } = store();
     await sync(snapshot());
     const saved = structuredClone([...cards.values()]);
-    // ed-2 の slug は保存済みの ed-1 と同じで、ed-1 の sourceId も取得に残っている。
+    // ed-2 の slug は保存済みの ed-1 と同じで、ed-1 の sourceId も取得に残っている（slug は変わった）。
     // この衝突は保存済みのカードのエディションと比べて初めて分かるので、照合の後の拒否になる。
+    const renamed = edition("ed-1", { isDefault: true });
     const clash = edition("ed-2");
     const { state, decision } = await sync(
       snapshot({
         editions: [
-          edition("ed-1", { isDefault: true }),
+          { ...renamed, front: { ...renamed.front, slug: "ed-1-renamed" } },
           { ...clash, front: { ...clash.front, slug: "ed-1-slug" } },
         ],
       }),
@@ -433,17 +607,38 @@ describe("AttachEditionImage", () => {
     expect(resynced.state?.editions[0]?.front.imageId).toBe(imageId);
   });
 
-  it("カードにない面に結び付けようとすると、拒否ではなく例外を投げる", async () => {
+  it("両面のエディションでは、裏面にだけ画像を結び付ける", async () => {
+    const { run, sync } = store();
+    const base = snapshot();
+    const card = (
+      await sync({
+        ...base,
+        back: { ...base.front, sourceId: "Back1", slug: "back-slug" },
+        editions: [edition("ed-1", { isDefault: true, back: editionFace("ed-1-back") })],
+      })
+    ).state!;
+    const imageId = ImageId(randomUUID());
+    const { state, decision } = await run(card.id, {
+      type: "AttachEditionImage",
+      editionId: card.editions[0]!.id,
+      side: FaceSide("back"),
+      imageId,
+    });
+    expect(eventsOf(decision)).toMatchObject([
+      { type: "CardEditionImageAttached", side: "back", imageId },
+    ]);
+    expect(state.editions[0]).toMatchObject({ front: { imageId: null }, back: { imageId } });
+  });
+
+  it("カードにないエディションや面に結び付けようとすると、拒否ではなく例外を投げる", async () => {
     const { run, sync } = store();
     const card = (await sync(snapshot())).state!;
-    await expect(
-      run(card.id, {
-        type: "AttachEditionImage",
-        editionId: card.editions[0]!.id,
-        side: FaceSide("back"),
-        imageId: ImageId(randomUUID()),
-      }),
-    ).rejects.toThrow("面がない");
+    const attach = (editionId: CardEditionId, side: FaceSide) =>
+      run(card.id, { type: "AttachEditionImage", editionId, side, imageId: ImageId(randomUUID()) });
+    await expect(attach(card.editions[0]!.id, FaceSide("back"))).rejects.toThrow("面がない");
+    await expect(attach(CardEditionId(randomUUID()), FaceSide("front"))).rejects.toThrow(
+      "面がない",
+    );
   });
 
   it("保存されていないカードを load すると、例外を投げる", async () => {

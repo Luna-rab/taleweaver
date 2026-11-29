@@ -179,3 +179,7 @@ dist
 
 # Playwright MCP が書き出すスクリーンショット・ページのスナップショット・コンソールログ
 .playwright-mcp/
+
+# Stryker（ミューテーションテスト）の作業ディレクトリと結果
+/backend/.stryker-tmp/
+/backend/reports/

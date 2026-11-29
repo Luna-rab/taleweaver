@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Job, JobFailure, JobQueue } from "../ports/job-queue.js";
-import { MAX_ATTEMPTS, processJobs, retryAfterMs } from "./process-jobs.js";
+import type { Job, JobFailure, JobQueue } from "../../ports/job-queue.js";
+import { MAX_ATTEMPTS, processJobs, retryAfterMs } from "../process-jobs.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 
@@ -43,6 +43,29 @@ describe("processJobs", () => {
       retry: { error: "Error: boom <- Error: ECONNRESET", retryAfterMs: 60_000 },
       unknown: { error: "Error: 処理のない仕事の種類: nobody", retryAfterMs: null },
     });
+  });
+
+  it("Error でない値が投げられても、失敗として文字列にして記録する", async () => {
+    const jobs: Job[] = [{ id: "odd", kind: "work", payload: {}, attempts: 1 }];
+    const failed: JobFailure[] = [];
+    const queue: JobQueue = {
+      claim: async (limit) => jobs.splice(0, limit),
+      complete: async () => {},
+      fail: async (_, failure) => void failed.push(failure),
+    };
+    const handlers = new Map([
+      [
+        "work",
+        async () => {
+          throw "文字列を投げた";
+        },
+      ],
+    ]);
+
+    const summary = await processJobs({ queue, handlers, logger: silent });
+
+    expect(summary).toEqual({ completed: 0, retrying: 1, failed: 0 });
+    expect(failed).toEqual([{ error: "文字列を投げた", retryAfterMs: 60_000 }]);
   });
 
   it("中断されたら新しい仕事を拾わず、処理中の仕事は最後まで処理する", async () => {

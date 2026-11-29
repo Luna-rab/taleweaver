@@ -2,13 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { CardSetId } from "../../value-objects/card-set-id.js";
-import type { Decision } from "../decision.js";
-import { CardSetAggregate } from "./card-set-aggregate.js";
-import type { CardSetSnapshot } from "./commands.js";
-import type { CardSet } from "./entities/card-set.js";
-import type { CardSetEvent } from "./events.js";
-import type { CardSetOperations } from "./operations.js";
+import { CardSetId } from "../../../value-objects/card-set-id.js";
+import type { Decision } from "../../decision.js";
+import { CardSetAggregate } from "../card-set-aggregate.js";
+import type { CardSetSnapshot } from "../commands.js";
+import type { CardSet } from "../entities/card-set.js";
+import type { CardSetEvent } from "../events.js";
+import type { CardSetOperations } from "../operations.js";
 
 function snapshot(overrides: Partial<CardSetSnapshot> = {}): CardSetSnapshot {
   return {
@@ -96,5 +96,26 @@ describe("SyncCardSet", () => {
       kind: "rejected",
       reason: expect.stringContaining("日付が YYYY-MM-DD ではない"),
     });
+  });
+
+  it("発売日が未定のセットは、発売日を null のまま登録する", async () => {
+    const { sync } = store();
+    const { cardSet } = await sync(snapshot({ releaseDate: null }));
+    expect(cardSet?.releaseDate).toBeNull();
+  });
+
+  it("ops が投げた業務の規則でない例外は、rejected にせずそのまま投げる", async () => {
+    const broken = new Error("DB が落ちた");
+    const ops: CardSetOperations = {
+      findBySourceId: async () => {
+        throw broken;
+      },
+      findByPrefix: async () => null,
+      isInCurrentFetch: async () => false,
+      newCardSetId: () => CardSetId(randomUUID()),
+    };
+    await expect(
+      CardSetAggregate.execute({ type: "SyncCardSet", snapshot: snapshot() }, ops),
+    ).rejects.toBe(broken);
   });
 });
