@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { CalendarDate } from "../calendar-date.js";
+import { CardFaceSlug } from "../card-face-slug.js";
 import { CardReference, referenceKey, sameReference } from "../card-reference.js";
 import { ReferenceKind } from "../reference-kind.js";
 import { RulingDescription } from "../ruling-description.js";
 import { RulingTitle } from "../ruling-title.js";
 import { Ruling, isErrata, sameRuling } from "../ruling.js";
-import { Slug } from "../slug.js";
 
 function ruling(title: string | null, addedOn = "2026-01-02", description = "A ruling.") {
   return Ruling({
@@ -37,7 +37,7 @@ describe("isErrata", () => {
 });
 
 function ref(kind: string, slug: string) {
-  return CardReference({ kind: ReferenceKind(kind), targetSlug: Slug(slug) });
+  return CardReference({ kind: ReferenceKind(kind), targetSlug: CardFaceSlug(slug) });
 }
 
 describe("CardReference", () => {

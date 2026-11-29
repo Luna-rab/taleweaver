@@ -1,9 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { CalendarDate } from "../../value-objects/calendar-date.js";
+import type { CardEditionFaceSourceId } from "../../value-objects/card-edition-face-source-id.js";
+import { CardFaceSlug } from "../../value-objects/card-face-slug.js";
 import type { CardId } from "../../value-objects/card-id.js";
 import { CardReference, referenceKey, sameReference } from "../../value-objects/card-reference.js";
 import type { CardSetId } from "../../value-objects/card-set-id.js";
+import { CardSetSourceId } from "../../value-objects/card-set-source-id.js";
 import { CollectorNumber } from "../../value-objects/collector-number.js";
 import { FaceSide } from "../../value-objects/face-side.js";
 import { Legality } from "../../value-objects/legality.js";
@@ -12,8 +15,6 @@ import { ReferenceKind } from "../../value-objects/reference-kind.js";
 import { RulingDescription } from "../../value-objects/ruling-description.js";
 import { RulingTitle } from "../../value-objects/ruling-title.js";
 import { isErrata, Ruling, sameRuling } from "../../value-objects/ruling.js";
-import { Slug } from "../../value-objects/slug.js";
-import { SourceId } from "../../value-objects/source-id.js";
 import { ensure, RuleViolation } from "../../value-objects/utils/rule-violation.js";
 import { assertNever } from "../assert-never.js";
 import { accepted, type BoundDecision, type Decision, decide } from "../decision.js";
@@ -214,7 +215,9 @@ async function ensureNoFaceOfOtherCards(
   );
 }
 
-function keysOf(faces: readonly { sourceId: SourceId; slug: Slug }[]): FaceKeys {
+function keysOf<SourceId extends string, Slug extends string>(
+  faces: readonly { sourceId: SourceId; slug: Slug }[],
+): FaceKeys<SourceId, Slug> {
   return { sourceIds: faces.map((f) => f.sourceId), slugs: faces.map((f) => f.slug) };
 }
 
@@ -315,7 +318,7 @@ type EditionResult = { readonly edition: CardEdition; readonly events: readonly 
 function matchEdition(
   edition: ParsedEdition,
   previous: readonly CardEdition[],
-  incomingSourceIds: ReadonlySet<SourceId>,
+  incomingSourceIds: ReadonlySet<CardEditionFaceSourceId>,
 ): CardEdition | undefined {
   const front = edition.front;
   const bySourceId = previous.find((p) => p.front.sourceId === front.sourceId);
@@ -479,7 +482,7 @@ function diffLegality(before: Legality, after: Legality): LegalityChange[] {
 }
 
 type ParsedEdition = Omit<CardEdition, "id" | "setId" | "withdrawnAt" | "front" | "back"> & {
-  readonly setSourceId: SourceId;
+  readonly setSourceId: CardSetSourceId;
   readonly front: ParsedCardEditionFace;
   readonly back: ParsedCardEditionFace | null;
 };
@@ -533,7 +536,7 @@ function parseSnapshot(snapshot: CardSnapshot) {
     legality: Legality(snapshot.legality),
     rulings,
     references: snapshot.references.map((r) =>
-      CardReference({ kind: ReferenceKind(r.kind), targetSlug: Slug(r.targetSlug) }),
+      CardReference({ kind: ReferenceKind(r.kind), targetSlug: CardFaceSlug(r.targetSlug) }),
     ),
     editions,
   };
@@ -545,7 +548,7 @@ function parseSnapshot(snapshot: CardSnapshot) {
  */
 function parseEdition(edition: CardEditionSnapshot): ParsedEdition {
   return {
-    setSourceId: SourceId(edition.setSourceId),
+    setSourceId: CardSetSourceId(edition.setSourceId),
     collectorNumber: CollectorNumber(edition.collectorNumber),
     rarity: Rarity(edition.rarity),
     isDefault: edition.isDefault,
@@ -583,6 +586,6 @@ function distinct(values: readonly string[]): boolean {
 }
 
 /** 面どうしで sourceId も slug も重ならないか。 */
-function distinctKeys(faces: readonly { sourceId: SourceId; slug: Slug }[]): boolean {
+function distinctKeys(faces: readonly { sourceId: string; slug: string }[]): boolean {
   return distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug));
 }

@@ -1,10 +1,10 @@
+import { CardEditionFaceSlug } from "../../../value-objects/card-edition-face-slug.js";
+import { CardEditionFaceSourceId } from "../../../value-objects/card-edition-face-source-id.js";
 import { Collaborator } from "../../../value-objects/collaborator.js";
 import { FlavorText } from "../../../value-objects/flavor-text.js";
 import { Illustrator } from "../../../value-objects/illustrator.js";
 import type { ImageId } from "../../../value-objects/image-id.js";
 import { ImageSourcePath } from "../../../value-objects/image-source-path.js";
-import { Slug } from "../../../value-objects/slug.js";
-import { SourceId } from "../../../value-objects/source-id.js";
 import type { CardEditionFaceSnapshot } from "../commands.js";
 
 /**
@@ -13,8 +13,8 @@ import type { CardEditionFaceSnapshot } from "../commands.js";
  * 面の組はカードの面の組とそろう。
  */
 export type CardEditionFace = {
-  readonly sourceId: SourceId;
-  readonly slug: Slug;
+  readonly sourceId: CardEditionFaceSourceId;
+  readonly slug: CardEditionFaceSlug;
   readonly illustrator: Illustrator | null;
   readonly collaborators: readonly Collaborator[];
   readonly flavor: FlavorText | null;
@@ -30,8 +30,8 @@ export type ParsedCardEditionFace = Omit<CardEditionFace, "imageId">;
 /** 業務の規則に合わない値があれば RuleViolation を投げる。 */
 export function parseCardEditionFace(face: CardEditionFaceSnapshot): ParsedCardEditionFace {
   return {
-    sourceId: SourceId(face.sourceId),
-    slug: Slug(face.slug),
+    sourceId: CardEditionFaceSourceId(face.sourceId),
+    slug: CardEditionFaceSlug(face.slug),
     illustrator: face.illustrator === null ? null : Illustrator(face.illustrator),
     collaborators: face.collaborators.map((c) => Collaborator(c)),
     flavor: face.flavor === null ? null : FlavorText(face.flavor),

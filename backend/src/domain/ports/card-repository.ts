@@ -1,15 +1,15 @@
 import type { Card } from "../aggregates/card/entities/card.js";
-import type { CardFaceKeys } from "../aggregates/card/operations.js";
+import type { CardAndEditionFaceKeys } from "../aggregates/card/operations.js";
+import type { CardFaceSlug } from "../value-objects/card-face-slug.js";
+import type { CardFaceSourceId } from "../value-objects/card-face-source-id.js";
 import type { CardId } from "../value-objects/card-id.js";
-import type { Slug } from "../value-objects/slug.js";
-import type { SourceId } from "../value-objects/source-id.js";
 
 export interface CardRepository {
   findById(id: CardId): Promise<Card | null>;
-  findByFrontSourceId(sourceId: SourceId): Promise<Card | null>;
-  findByFrontSlug(slug: Slug): Promise<Card | null>;
+  findByFrontSourceId(sourceId: CardFaceSourceId): Promise<Card | null>;
+  findByFrontSlug(slug: CardFaceSlug): Promise<Card | null>;
   /** 約束は CardOperations の findCardIdsByFaceKeys と同じ。 */
-  findIdsByFaceKeys(keys: CardFaceKeys): Promise<readonly CardId[]>;
+  findIdsByFaceKeys(keys: CardAndEditionFaceKeys): Promise<readonly CardId[]>;
   /** 取り下げの判定に使う。取り下げたカードも含む。 */
   listSourceKeys(): Promise<readonly StoredCardKey[]>;
   /**
@@ -23,7 +23,7 @@ export interface CardRepository {
 
 export type StoredCardKey = {
   readonly id: CardId;
-  readonly frontSourceId: SourceId;
-  readonly frontSlug: Slug;
+  readonly frontSourceId: CardFaceSourceId;
+  readonly frontSlug: CardFaceSlug;
   readonly withdrawn: boolean;
 };

@@ -9,21 +9,24 @@ import type {
   CardSnapshot,
 } from "../../../../domain/aggregates/card/commands.js";
 import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
-import type { CardFaceKeys, FaceKeys } from "../../../../domain/aggregates/card/operations.js";
+import type { CardAndEditionFaceKeys } from "../../../../domain/aggregates/card/operations.js";
 import { ImageAggregate } from "../../../../domain/aggregates/image/image-aggregate.js";
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../../domain/ports/unique-key-conflict-error.js";
 import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
+import { CardEditionFaceSlug } from "../../../../domain/value-objects/card-edition-face-slug.js";
+import { CardEditionFaceSourceId } from "../../../../domain/value-objects/card-edition-face-source-id.js";
+import { CardFaceSlug } from "../../../../domain/value-objects/card-face-slug.js";
+import { CardFaceSourceId } from "../../../../domain/value-objects/card-face-source-id.js";
 import { CardId } from "../../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
 import { CardSetLanguage } from "../../../../domain/value-objects/card-set-language.js";
 import { CardSetName } from "../../../../domain/value-objects/card-set-name.js";
 import { CardSetPrefix } from "../../../../domain/value-objects/card-set-prefix.js";
+import { CardSetSourceId } from "../../../../domain/value-objects/card-set-source-id.js";
 import { FaceSide } from "../../../../domain/value-objects/face-side.js";
 import { ImageId } from "../../../../domain/value-objects/image-id.js";
 import { Legality } from "../../../../domain/value-objects/legality.js";
-import { Slug } from "../../../../domain/value-objects/slug.js";
-import { SourceId } from "../../../../domain/value-objects/source-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
 import { UuidV7IdGenerator } from "../../../id-generator.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
@@ -45,7 +48,7 @@ beforeAll(async () => {
     tx.cardSets.save({
       id: CardSetId(randomUUIDv7()),
       version: 0,
-      sourceId: SourceId(SET_SOURCE_ID),
+      sourceId: CardSetSourceId(SET_SOURCE_ID),
       prefix: CardSetPrefix("SET1"),
       name: CardSetName("Test Set"),
       language: CardSetLanguage("EN"),
@@ -122,11 +125,11 @@ function snapshot(overrides: Partial<CardSnapshot> = {}): CardSnapshot {
   };
 }
 
-function find(keys: CardFaceKeys): Promise<readonly CardId[]> {
+function find(keys: CardAndEditionFaceKeys): Promise<readonly CardId[]> {
   return uow.run((tx) => tx.cards.findIdsByFaceKeys(keys));
 }
 
-const NONE: FaceKeys = { sourceIds: [], slugs: [] };
+const NONE = { sourceIds: [], slugs: [] } as const;
 
 /** 同期のユースケースと同じく、DB の repository を ops にして SyncCard を送り、変わっていれば保存する。 */
 async function sync(s: CardSnapshot): Promise<Card> {
@@ -251,13 +254,20 @@ describe("DrizzleCardRepository", () => {
     const card = await sync(snapshot());
     const ed = card.editions[0]!.front;
 
+    // 取得元では、同じ文字列がカードの面とエディションの面で別のものを指すことがある。
     expect(
-      await find({ cardFaces: { sourceIds: [ed.sourceId], slugs: [ed.slug] }, editionFaces: NONE }),
+      await find({
+        cardFaces: { sourceIds: [CardFaceSourceId(ed.sourceId)], slugs: [CardFaceSlug(ed.slug)] },
+        editionFaces: NONE,
+      }),
     ).toEqual([]);
     expect(
       await find({
         cardFaces: NONE,
-        editionFaces: { sourceIds: [card.front.sourceId], slugs: [card.front.slug] },
+        editionFaces: {
+          sourceIds: [CardEditionFaceSourceId(card.front.sourceId)],
+          slugs: [CardEditionFaceSlug(card.front.slug)],
+        },
       }),
     ).toEqual([]);
   });
@@ -293,8 +303,10 @@ describe("DrizzleCardRepository", () => {
 
   it("無いカードは null を返す", async () => {
     expect(await uow.run((tx) => tx.cards.findById(CardId(randomUUIDv7())))).toBeNull();
-    expect(await uow.run((tx) => tx.cards.findByFrontSourceId(SourceId(unique("x"))))).toBeNull();
-    expect(await uow.run((tx) => tx.cards.findByFrontSlug(Slug(unique("x"))))).toBeNull();
+    expect(
+      await uow.run((tx) => tx.cards.findByFrontSourceId(CardFaceSourceId(unique("x")))),
+    ).toBeNull();
+    expect(await uow.run((tx) => tx.cards.findByFrontSlug(CardFaceSlug(unique("x"))))).toBeNull();
   });
 
   it("書き換えると版を 1 上げ、消えた裁定と参照の行を消し、既定のエディションを別のエディションに移せる", async () => {
@@ -411,7 +423,7 @@ describe("DrizzleCardRepository", () => {
       ...card,
       id: CardId(randomUUIDv7()),
       version: 0,
-      front: { ...card.front, sourceId: SourceId(unique("other")) },
+      front: { ...card.front, sourceId: CardFaceSourceId(unique("other")) },
     };
     await expect(uow.run((tx) => tx.cards.save(duplicate))).rejects.toBeInstanceOf(
       UniqueKeyConflictError,

@@ -5,14 +5,18 @@ import type { CardEditionFace } from "../../../domain/aggregates/card/entities/c
 import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import type { Card } from "../../../domain/aggregates/card/entities/card.js";
-import type { CardFaceKeys } from "../../../domain/aggregates/card/operations.js";
+import type { CardAndEditionFaceKeys } from "../../../domain/aggregates/card/operations.js";
 import type { CardRepository, StoredCardKey } from "../../../domain/ports/card-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
 import type { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
 import { CardCharacteristics } from "../../../domain/value-objects/card-characteristics.js";
 import type { CardClass } from "../../../domain/value-objects/card-class.js";
 import type { CardCost } from "../../../domain/value-objects/card-cost.js";
+import type { CardEditionFaceSlug } from "../../../domain/value-objects/card-edition-face-slug.js";
+import type { CardEditionFaceSourceId } from "../../../domain/value-objects/card-edition-face-source-id.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
+import type { CardFaceSlug } from "../../../domain/value-objects/card-face-slug.js";
+import type { CardFaceSourceId } from "../../../domain/value-objects/card-face-source-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
 import type { CardName } from "../../../domain/value-objects/card-name.js";
 import type { CardReference } from "../../../domain/value-objects/card-reference.js";
@@ -34,8 +38,6 @@ import type { ReferenceKind } from "../../../domain/value-objects/reference-kind
 import type { RulingDescription } from "../../../domain/value-objects/ruling-description.js";
 import type { RulingTitle } from "../../../domain/value-objects/ruling-title.js";
 import type { Ruling } from "../../../domain/value-objects/ruling.js";
-import type { Slug } from "../../../domain/value-objects/slug.js";
-import type { SourceId } from "../../../domain/value-objects/source-id.js";
 import type { StatValue } from "../../../domain/value-objects/stat-value.js";
 import type { Subtype } from "../../../domain/value-objects/subtype.js";
 import type { Tx } from "../client.js";
@@ -68,15 +70,15 @@ export class DrizzleCardRepository implements CardRepository {
     return await this.#load(id);
   }
 
-  async findByFrontSourceId(sourceId: SourceId): Promise<Card | null> {
+  async findByFrontSourceId(sourceId: CardFaceSourceId): Promise<Card | null> {
     return await this.#loadByFront(eq(cardFaces.sourceId, sourceId));
   }
 
-  async findByFrontSlug(slug: Slug): Promise<Card | null> {
+  async findByFrontSlug(slug: CardFaceSlug): Promise<Card | null> {
     return await this.#loadByFront(eq(cardFaces.slug, slug));
   }
 
-  async findIdsByFaceKeys({ cardFaces: card, editionFaces: edition }: CardFaceKeys) {
+  async findIdsByFaceKeys({ cardFaces: card, editionFaces: edition }: CardAndEditionFaceKeys) {
     const rows = await union(
       this.#tx
         .select({ id: cardFaces.cardId })
@@ -113,8 +115,8 @@ export class DrizzleCardRepository implements CardRepository {
       .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")));
     return rows.map((r) => ({
       id: r.id as CardId,
-      frontSourceId: r.frontSourceId as SourceId,
-      frontSlug: r.frontSlug as Slug,
+      frontSourceId: r.frontSourceId as CardFaceSourceId,
+      frontSlug: r.frontSlug as CardFaceSlug,
       withdrawn: r.withdrawnAt !== null,
     }));
   }
@@ -179,7 +181,11 @@ export class DrizzleCardRepository implements CardRepository {
           }) as Ruling,
       ),
       references: references.map(
-        (r) => ({ kind: r.kind as ReferenceKind, targetSlug: r.toSlug as Slug }) as CardReference,
+        (r) =>
+          ({
+            kind: r.kind as ReferenceKind,
+            targetSlug: r.toSlug as CardFaceSlug,
+          }) as CardReference,
       ),
       editions: editions.map((e) =>
         toEdition(
@@ -296,8 +302,8 @@ function toFace(row: FaceRow): CardFace {
     effect: row.effect as EffectText | null,
   });
   return {
-    sourceId: row.sourceId as SourceId,
-    slug: row.slug as Slug,
+    sourceId: row.sourceId as CardFaceSourceId,
+    slug: row.slug as CardFaceSlug,
     characteristics,
     effectRaw: row.effectRaw as PlainEffectText | null,
     sourceUpdatedAt: row.sourceUpdatedAt,
@@ -321,8 +327,8 @@ function toEdition(row: EditionRow, faces: readonly EditionFaceRow[]): CardEditi
 
 function toEditionFace(row: EditionFaceRow): CardEditionFace {
   return {
-    sourceId: row.sourceId as SourceId,
-    slug: row.slug as Slug,
+    sourceId: row.sourceId as CardEditionFaceSourceId,
+    slug: row.slug as CardEditionFaceSlug,
     illustrator: row.illustrator as Illustrator | null,
     collaborators: row.collaborators as Collaborator[],
     flavor: row.flavor as FlavorText | null,

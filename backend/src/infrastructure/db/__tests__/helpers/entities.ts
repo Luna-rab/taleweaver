@@ -8,11 +8,11 @@ import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
 import { CardSetLanguage } from "../../../../domain/value-objects/card-set-language.js";
 import { CardSetName } from "../../../../domain/value-objects/card-set-name.js";
 import { CardSetPrefix } from "../../../../domain/value-objects/card-set-prefix.js";
+import { CardSetSourceId } from "../../../../domain/value-objects/card-set-source-id.js";
 import { ETag } from "../../../../domain/value-objects/etag.js";
 import { ImageContentType } from "../../../../domain/value-objects/image-content-type.js";
 import { ImageDimensions } from "../../../../domain/value-objects/image-dimensions.js";
 import { ImageId } from "../../../../domain/value-objects/image-id.js";
-import { SourceId } from "../../../../domain/value-objects/source-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
 
 /** 版 0 のセット。一意制約のある sourceId と略号は、呼ぶたびに変える。 */
@@ -21,7 +21,7 @@ export function cardSet(overrides: Partial<CardSet> = {}): CardSet {
   return {
     id: CardSetId(randomUUIDv7()),
     version: 0,
-    sourceId: SourceId(`set-${suffix}`),
+    sourceId: CardSetSourceId(`set-${suffix}`),
     prefix: CardSetPrefix(`P${suffix}`.toUpperCase()),
     name: CardSetName("Test Set"),
     language: CardSetLanguage("EN"),
