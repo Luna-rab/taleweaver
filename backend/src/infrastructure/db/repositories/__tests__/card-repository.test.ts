@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CardAggregate } from "../../../../domain/aggregates/card/card-aggregate.js";
@@ -30,6 +31,7 @@ import { Legality } from "../../../../domain/value-objects/legality.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
 import { UuidV7IdGenerator } from "../../../id-generator.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
+import { CorruptRowError } from "../../rows/corrupt-row.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
 const SET_SOURCE_ID = "set-1";
@@ -299,6 +301,67 @@ describe("DrizzleCardRepository", () => {
         value: 0,
       },
     );
+  });
+
+  it.each<[string, (card: Card) => SQL]>([
+    [
+      "業務の規則に合わない値（レアリティ 0）",
+      (card) => sql`UPDATE card_editions SET rarity = 0 WHERE card_id = ${card.id}`,
+    ],
+    [
+      "列どうしが食い違う値（X コストなのに数値がある）",
+      (card) =>
+        sql`UPDATE card_faces SET cost_value = 3, cost_is_x = true WHERE card_id = ${card.id}`,
+    ],
+    [
+      "表の面の行がない",
+      (card) => sql`DELETE FROM card_faces WHERE card_id = ${card.id} AND side = 'front'`,
+    ],
+    [
+      "エディションの表の面の行がない",
+      (card) =>
+        sql`DELETE FROM card_edition_faces WHERE edition_id = ${card.editions[0]!.id} AND side = 'front'`,
+    ],
+  ])("%sを読むと CorruptRowError を投げる", async (_, corrupt) => {
+    const card = await sync(snapshot());
+    await database.db.execute(corrupt(card));
+    await expect(uow.run((tx) => tx.cards.findById(card.id))).rejects.toBeInstanceOf(
+      CorruptRowError,
+    );
+  });
+
+  // 集約は読んだカードと取得元の値を isDeepStrictEqual で比べる。読んだ値にキーが余ったり型が違ったりすると、
+  // 同期のたびにすべてのカードを書き直す。
+  it("同じスナップショットで同期し直すと、読んだカードが取得元の値と一致するので保存しない", async () => {
+    const s = snapshot({
+      front: face({
+        types: ["ACTION"],
+        level: null,
+        life: null,
+        cost: { type: "reserve", value: "X" },
+        speed: "fast",
+        effect: null,
+        effectRaw: null,
+      }),
+      back: face(),
+      legality: { STANDARD: 0, LIMITED: 3 },
+      rulings: [
+        { title: "Errata", addedOn: "2026-01-02", description: "first" },
+        { title: null, addedOn: "2026-01-03", description: "second" },
+      ],
+      references: [{ kind: "TOKEN", targetSlug: unique("token") }],
+      editions: [
+        edition({ isDefault: true, back: editionFace() }),
+        edition({
+          collectorNumber: "002",
+          front: { ...editionFace(), illustrator: null, flavor: null, collaborators: [] },
+          back: editionFace(),
+        }),
+      ],
+    });
+    const first = await sync(s);
+    await sync(s);
+    expect((await uow.run((tx) => tx.cards.findById(first.id)))?.version).toBe(1);
   });
 
   it("無いカードは null を返す", async () => {

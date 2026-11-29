@@ -26,7 +26,7 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
 - frontend は hono の RPC（https://hono.dev/docs/guides/rpc ）で呼び、`@taleweaver/backend/api`（`presentation/http/app.ts`）から型を読む。そのため次を守る。
   - ルートはメソッドをつなげて書く。文を分けると型が切れる。
   - 状態コードは `c.json(body, status)` で明示する。`c.notFound()` は応答の型に載らない。
-  - `app.ts` から import するのは hono・zod・domain と application の型だけにする。frontend の tsconfig で backend の型を検査するので、node の型や infrastructure を引くと frontend の型検査が通らない。
+  - `app.ts` から import するのは hono・zod・domain の value object・application の型だけにする。frontend の tsconfig で backend の型を検査するので、node の型や infrastructure を引くと frontend の型検査が通らない。
 - リクエストは `@hono/zod-validator` で確かめ、失敗は `{ error }` の 400 で返す。
 
 ## value object
@@ -70,13 +70,21 @@ DDD のトリレンマ（[参考](https://zenn.dev/kawasima/articles/souther-ddd
 
 ## 検証と失敗の扱い
 
-| 起きたこと                                                      | どこで確かめるか                      | 扱い                                                               |
-| --------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| 外から来た値の形（型・必須項目）が合わない                      | presentation と infrastructure の zod | そのデータを飛ばして報告する                                       |
-| 業務の規則に合わない                                            | value object と集約                   | `RuleViolation` を投げ、集約が rejected を返す。残りの処理は続ける |
-| 手順の誤り（前提のデータがない、集約の使い方の誤り）、DB の障害 | —                                     | `Error` のまま投げる。業務の結果ではないため                       |
+| 起きたこと                                                      | どこで確かめるか                      | 扱い                                                                 |
+| --------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| 外から来た値の形（型・必須項目）が合わない                      | presentation と infrastructure の zod | そのデータを飛ばして報告する                                         |
+| DB から読んだ行が、形か業務の規則に合わない                     | repository と query の zod            | `CorruptRowError`（`infrastructure/db/rows/corrupt-row.ts`）を投げる |
+| 仕事の payload が合わない                                       | 仕事を処理する policy の zod          | 例外を投げ、その仕事だけを失敗させる                                 |
+| 業務の規則に合わない                                            | value object と集約                   | `RuleViolation` を投げ、集約が rejected を返す。残りの処理は続ける   |
+| 手順の誤り（前提のデータがない、集約の使い方の誤り）、DB の障害 | —                                     | `Error` のまま投げる。業務の結果ではないため                         |
 
-業務の規則は zod に書かない。2 か所に書くとずれるため。取得元の表記の揺れは infrastructure で直してから domain に渡す。
+TypeScript の外から来た値（API のリクエスト・取得元の応答・DB の行・仕事の payload）は、自分たちが書いたものでも信用せず、zod で確かめてから value object にする。`as` で型だけを付けない。
+
+- 業務の規則は zod に書かない。2 か所に書くとずれるため。zod は形を確かめ、`.transform(CardName)` のように value object のコンストラクタを呼んで規則を確かめさせる。
+- DB の表の行の schema は `infrastructure/db/rows/` に集約ごとに置き、repository と query が使い回す。1 つの問い合わせだけが選ぶ列の組の schema は、その問い合わせの隣に置く。
+- DB の行が規則に合わないときに `RuleViolation` のままにしないのは、同期の途中で読んだ行が壊れていると、集約がそれを「取得元のデータが規則に合わない」拒否に変えてしまうため。
+- value object の規則を厳しくすると、保存済みの行が読めなくなる。規則を変えるときは、先に DB の行を直す。
+- 取得元の表記の揺れは infrastructure で直してから domain に渡す。
 
 ## テスト
 

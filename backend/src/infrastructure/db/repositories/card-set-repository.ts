@@ -3,16 +3,13 @@ import { and, eq, sql } from "drizzle-orm";
 import type { CardSet } from "../../../domain/aggregates/card-set/entities/card-set.js";
 import type { CardSetRepository } from "../../../domain/ports/card-set-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
-import type { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
 import type { CardSetId } from "../../../domain/value-objects/card-set-id.js";
-import type { CardSetLanguage } from "../../../domain/value-objects/card-set-language.js";
-import type { CardSetName } from "../../../domain/value-objects/card-set-name.js";
 import type { CardSetPrefix } from "../../../domain/value-objects/card-set-prefix.js";
 import type { CardSetSourceId } from "../../../domain/value-objects/card-set-source-id.js";
 import type { Tx } from "../client.js";
+import { cardSetIdRowSchema, cardSetRowSchema } from "../rows/card-set.js";
+import { parseRow } from "../rows/corrupt-row.js";
 import { cardSets } from "../schema.js";
-
-type Row = typeof cardSets.$inferSelect;
 
 export class DrizzleCardSetRepository implements CardSetRepository {
   readonly #tx: Tx;
@@ -23,12 +20,12 @@ export class DrizzleCardSetRepository implements CardSetRepository {
 
   async findBySourceId(sourceId: CardSetSourceId): Promise<CardSet | null> {
     const [row] = await this.#tx.select().from(cardSets).where(eq(cardSets.sourceId, sourceId));
-    return row === undefined ? null : toCardSet(row);
+    return row === undefined ? null : parseRow("card_sets", cardSetRowSchema, row);
   }
 
   async findByPrefix(prefix: CardSetPrefix): Promise<CardSet | null> {
     const [row] = await this.#tx.select().from(cardSets).where(eq(cardSets.prefix, prefix));
-    return row === undefined ? null : toCardSet(row);
+    return row === undefined ? null : parseRow("card_sets", cardSetRowSchema, row);
   }
 
   async findIdBySourceId(sourceId: CardSetSourceId): Promise<CardSetId | null> {
@@ -36,7 +33,7 @@ export class DrizzleCardSetRepository implements CardSetRepository {
       .select({ id: cardSets.id })
       .from(cardSets)
       .where(eq(cardSets.sourceId, sourceId));
-    return row === undefined ? null : (row.id as CardSetId);
+    return row === undefined ? null : parseRow("card_sets", cardSetIdRowSchema, row).id;
   }
 
   async save(cardSet: CardSet): Promise<void> {
@@ -59,18 +56,4 @@ export class DrizzleCardSetRepository implements CardSetRepository {
       .returning({ id: cardSets.id });
     if (updated.length === 0) throw new OptimisticLockError("セット", cardSet.id, cardSet.version);
   }
-}
-
-// DB の値は保存する前に集約が確かめているので、value object の検証を通さずに型だけを付ける。
-function toCardSet(row: Row): CardSet {
-  return {
-    id: row.id as CardSetId,
-    version: row.version,
-    sourceId: row.sourceId as CardSetSourceId,
-    prefix: row.prefix as CardSetPrefix,
-    name: row.name as CardSetName,
-    language: row.language as CardSetLanguage,
-    releaseDate: row.releaseDate as CalendarDate | null,
-    sourceUpdatedAt: row.sourceUpdatedAt,
-  };
 }

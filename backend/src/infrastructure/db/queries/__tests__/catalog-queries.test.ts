@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { CardView } from "../../../../application/queries/catalog-queries.js";
@@ -22,6 +23,7 @@ import { RulingDescription } from "../../../../domain/value-objects/ruling-descr
 import { Ruling } from "../../../../domain/value-objects/ruling.js";
 import { cardSet, image } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
+import { CorruptRowError } from "../../rows/corrupt-row.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 import { DrizzleCatalogQueries } from "../catalog-queries.js";
 
@@ -157,6 +159,13 @@ function card(name: string, overrides: Partial<Card> = {}): Card {
     withdrawnAt: null,
     ...overrides,
   };
+}
+
+/** 壊すテストだけが使う画像。共有の picture を壊すと、ほかのテストが読む画像が変わる。 */
+async function brokenImage(): Promise<Image> {
+  const own = image();
+  await new DrizzleUnitOfWork(database.db).run((tx) => tx.images.save(own));
+  return own;
 }
 
 function ruling(description: string) {
@@ -301,6 +310,29 @@ describe("DrizzleCatalogQueries", () => {
 
     it("無いカードは null を返す", async () => {
       expect(await queries.findCard(CardId(randomUUIDv7()))).toBeNull();
+    });
+
+    // 一覧のテストの数が変わらないよう、取り下げたカードを壊す。
+    it.each<[string, (c: Card) => SQL]>([
+      [
+        "業務の規則に合わない値（レアリティ 0）",
+        (c) => sql`UPDATE card_editions SET rarity = 0 WHERE card_id = ${c.id}`,
+      ],
+      ["エディションの行がない", (c) => sql`DELETE FROM card_editions WHERE card_id = ${c.id}`],
+      [
+        "結び付けた画像の行が規則に合わない（幅 0）",
+        (c) =>
+          sql`UPDATE images SET width = 0 WHERE id = (SELECT image_id FROM card_edition_faces WHERE edition_id = ${c.editions[0]!.id} AND side = 'front')`,
+      ],
+    ])("%sを読むと CorruptRowError を投げる", async (_, corrupt) => {
+      const broken = card("Broken", {
+        editions: [edition({ isDefault: true, imageId: (await brokenImage()).id })],
+        withdrawnAt: WITHDRAWN_AT,
+      });
+      await new DrizzleUnitOfWork(database.db).run((tx) => tx.cards.save(broken));
+      await database.db.execute(corrupt(broken));
+
+      await expect(queries.findCard(broken.id)).rejects.toBeInstanceOf(CorruptRowError);
     });
   });
 

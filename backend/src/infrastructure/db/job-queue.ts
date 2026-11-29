@@ -1,8 +1,18 @@
 import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import type { Job, JobFailure, JobQueue } from "../../application/ports/job-queue.js";
 import type { Database } from "./client.js";
+import { parseRows } from "./rows/corrupt-row.js";
 import { policyJobs } from "./schema.js";
+
+// payload は処理する側が確かめる（Job の JSDoc）。
+const jobRowSchema = z.object({
+  id: z.uuid(),
+  kind: z.string(),
+  payload: z.unknown(),
+  attempts: z.number().int().positive(),
+}) satisfies z.ZodType<Job, unknown>;
 
 // 拾った仕事は、この間ほかから拾えない。取得元への HTTP の間にトランザクションを開いたままにしないため、
 // 行のロックではなく run_after を先へ送って押さえる。プロセスが落ちても、この時間が過ぎればまた拾える。
@@ -18,12 +28,7 @@ export class DrizzleJobQueue implements JobQueue {
 
   async claim(limit: number): Promise<readonly Job[]> {
     // 複数のプロセスが同時に拾っても同じ仕事を取らないよう、SKIP LOCKED でほかが押さえている行を飛ばす。
-    const { rows } = await this.#db.execute<{
-      id: string;
-      kind: string;
-      payload: Record<string, unknown>;
-      attempts: number;
-    }>(sql`
+    const { rows } = await this.#db.execute(sql`
       UPDATE ${policyJobs}
       SET attempts = attempts + 1, run_after = now() + ${LEASE}
       WHERE id IN (
@@ -35,7 +40,7 @@ export class DrizzleJobQueue implements JobQueue {
       )
       RETURNING id, kind, payload, attempts
     `);
-    return rows;
+    return parseRows("policy_jobs", jobRowSchema, rows);
   }
 
   async complete(job: Job): Promise<void> {

@@ -3,8 +3,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import type { CatalogQueries } from "../../application/queries/catalog-queries.js";
-import type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
-import type { CardId } from "../../domain/value-objects/card-id.js";
+import { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
+import { CardId } from "../../domain/value-objects/card-id.js";
 
 export type AppDeps = { readonly catalog: CatalogQueries };
 
@@ -14,7 +14,8 @@ const validate = <T extends "param" | "query", S extends z.ZodType>(target: T, s
     if (!result.success) return c.json({ error: z.prettifyError(result.error) }, 400);
   });
 
-const idParam = z.object({ id: z.uuid() });
+const cardIdParam = z.object({ id: z.uuid().transform(CardId) });
+const editionIdParam = z.object({ id: z.uuid().transform(CardEditionId) });
 
 // クエリの値は文字列で届く。<string> を付けて、RPC のクライアントにも文字列で渡させる。
 const pageQuery = z.object({
@@ -32,12 +33,12 @@ export function createApp({ catalog }: AppDeps) {
     .get("/cards", validate("query", pageQuery), async (c) => {
       return c.json(await catalog.listCards(c.req.valid("query")), 200);
     })
-    .get("/cards/:id", validate("param", idParam), async (c) => {
-      const card = await catalog.findCard(c.req.valid("param").id as CardId);
+    .get("/cards/:id", validate("param", cardIdParam), async (c) => {
+      const card = await catalog.findCard(c.req.valid("param").id);
       return card === null ? c.json({ error: "カードがない" }, 404) : c.json(card, 200);
     })
-    .get("/editions/:id", validate("param", idParam), async (c) => {
-      const edition = await catalog.findEdition(c.req.valid("param").id as CardEditionId);
+    .get("/editions/:id", validate("param", editionIdParam), async (c) => {
+      const edition = await catalog.findEdition(c.req.valid("param").id);
       return edition === null ? c.json({ error: "エディションがない" }, 404) : c.json(edition, 200);
     })
     .get("/sets", async (c) => {

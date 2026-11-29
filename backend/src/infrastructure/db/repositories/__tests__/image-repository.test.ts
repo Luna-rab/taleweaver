@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
@@ -12,6 +13,7 @@ import { ImageId } from "../../../../domain/value-objects/image-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
 import { image } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
+import { CorruptRowError } from "../../rows/corrupt-row.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
 let database: TestDatabase;
@@ -34,6 +36,15 @@ describe("DrizzleImageRepository", () => {
     const saved = image(overrides);
     await uow.run((tx) => tx.images.save(saved));
     expect(await uow.run((tx) => tx.images.findById(saved.id))).toEqual({ ...saved, version: 1 });
+  });
+
+  it("業務の規則に合わない値（幅 0）の行を読むと CorruptRowError を投げる", async () => {
+    const saved = image();
+    await uow.run((tx) => tx.images.save(saved));
+    await database.db.execute(sql`UPDATE images SET width = 0 WHERE id = ${saved.id}`);
+    await expect(uow.run((tx) => tx.images.findById(saved.id))).rejects.toBeInstanceOf(
+      CorruptRowError,
+    );
   });
 
   it("無い画像は null を返す", async () => {

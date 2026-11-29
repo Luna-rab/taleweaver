@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
+import { z } from "zod";
 
 import type { CardEditionFace } from "../../../domain/aggregates/card/entities/card-edition-face.js";
 import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
@@ -8,23 +9,23 @@ import type { Card } from "../../../domain/aggregates/card/entities/card.js";
 import type { CardAndEditionFaceKeys } from "../../../domain/aggregates/card/operations.js";
 import type { CardRepository, StoredCardKey } from "../../../domain/ports/card-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
-import type { CardEditionFaceSlug } from "../../../domain/value-objects/card-edition-face-slug.js";
-import type { CardEditionFaceSourceId } from "../../../domain/value-objects/card-edition-face-source-id.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
-import type { CardFaceSlug } from "../../../domain/value-objects/card-face-slug.js";
-import type { CardFaceSourceId } from "../../../domain/value-objects/card-face-source-id.js";
+import { CardFaceSlug } from "../../../domain/value-objects/card-face-slug.js";
+import { CardFaceSourceId } from "../../../domain/value-objects/card-face-source-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
-import type { CardSetId } from "../../../domain/value-objects/card-set-id.js";
-import type { Collaborator } from "../../../domain/value-objects/collaborator.js";
-import type { CollectorNumber } from "../../../domain/value-objects/collector-number.js";
-import type { FlavorText } from "../../../domain/value-objects/flavor-text.js";
-import type { Illustrator } from "../../../domain/value-objects/illustrator.js";
-import type { ImageId } from "../../../domain/value-objects/image-id.js";
-import type { ImageSourcePath } from "../../../domain/value-objects/image-source-path.js";
-import type { Legality } from "../../../domain/value-objects/legality.js";
-import type { PlainEffectText } from "../../../domain/value-objects/plain-effect-text.js";
-import type { Rarity } from "../../../domain/value-objects/rarity.js";
 import type { Tx } from "../client.js";
+import {
+  cardFaceRowSchema,
+  cardIdRowSchema,
+  cardIdSchema,
+  cardRowSchema,
+  editionFaceRowSchema,
+  editionRowSchema,
+  referenceRowSchema,
+  rulingRowSchema,
+  toEdition,
+} from "../rows/card.js";
+import { parseRow, parseRows, required } from "../rows/corrupt-row.js";
 import {
   cardEditionFaces,
   cardEditions,
@@ -33,15 +34,22 @@ import {
   cardRulings,
   cards,
 } from "../schema.js";
-import { toCharacteristics, toReference, toRuling } from "./card-rows.js";
 import { excluded } from "./excluded.js";
 
-type FaceRow = typeof cardFaces.$inferSelect;
-type EditionRow = typeof cardEditions.$inferSelect;
-type EditionFaceRow = typeof cardEditionFaces.$inferSelect;
-
-// DB の値は保存する前に集約が確かめているので、読むときは型だけを付ける。
 // 読んだ値は集約が isDeepStrictEqual で取得元の値と比べるので、エンティティにないキーを足さない。
+
+/** listSourceKeys が選ぶ列。 */
+const sourceKeyRowSchema = z
+  .object({
+    id: cardIdSchema,
+    frontSourceId: z.string().transform(CardFaceSourceId),
+    frontSlug: z.string().transform(CardFaceSlug),
+    withdrawnAt: z.date().nullable(),
+  })
+  .transform(({ withdrawnAt, ...key }): StoredCardKey => ({
+    ...key,
+    withdrawn: withdrawnAt !== null,
+  }));
 
 export class DrizzleCardRepository implements CardRepository {
   readonly #tx: Tx;
@@ -62,7 +70,10 @@ export class DrizzleCardRepository implements CardRepository {
     return await this.#loadByFront(eq(cardFaces.slug, slug));
   }
 
-  async findIdsByFaceKeys({ cardFaces: card, editionFaces: edition }: CardAndEditionFaceKeys) {
+  async findIdsByFaceKeys({
+    cardFaces: card,
+    editionFaces: edition,
+  }: CardAndEditionFaceKeys): Promise<readonly CardId[]> {
     const rows = await union(
       this.#tx
         .select({ id: cardFaces.cardId })
@@ -84,7 +95,7 @@ export class DrizzleCardRepository implements CardRepository {
           ),
         ),
     );
-    return rows.map((r) => r.id as CardId);
+    return parseRows("card_faces と card_edition_faces", cardIdRowSchema, rows).map((r) => r.id);
   }
 
   async listSourceKeys(): Promise<readonly StoredCardKey[]> {
@@ -97,12 +108,7 @@ export class DrizzleCardRepository implements CardRepository {
       })
       .from(cards)
       .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")));
-    return rows.map((r) => ({
-      id: r.id as CardId,
-      frontSourceId: r.frontSourceId as CardFaceSourceId,
-      frontSlug: r.frontSlug as CardFaceSlug,
-      withdrawn: r.withdrawnAt !== null,
-    }));
+    return parseRows("cards と card_faces", sourceKeyRowSchema, rows);
   }
 
   async save(card: Card): Promise<void> {
@@ -115,56 +121,68 @@ export class DrizzleCardRepository implements CardRepository {
 
   async #loadByFront(where: SQL): Promise<Card | null> {
     const [row] = await this.#tx
-      .select({ cardId: cardFaces.cardId })
+      .select({ id: cardFaces.cardId })
       .from(cardFaces)
       .where(and(where, eq(cardFaces.side, "front")));
-    return row === undefined ? null : await this.#load(row.cardId as CardId);
+    return row === undefined
+      ? null
+      : await this.#load(parseRow("card_faces", cardIdRowSchema, row).id);
   }
 
   async #load(id: CardId): Promise<Card | null> {
-    const [root] = await this.#tx.select().from(cards).where(eq(cards.id, id));
-    if (root === undefined) return null;
+    const [rootRow] = await this.#tx.select().from(cards).where(eq(cards.id, id));
+    if (rootRow === undefined) return null;
+    const root = parseRow("cards", cardRowSchema, rootRow);
 
-    const faces = await this.#tx.select().from(cardFaces).where(eq(cardFaces.cardId, id));
-    const rulings = await this.#tx
-      .select()
-      .from(cardRulings)
-      .where(eq(cardRulings.cardId, id))
-      .orderBy(asc(cardRulings.position));
-    const references = await this.#tx
-      .select()
-      .from(cardReferences)
-      .where(eq(cardReferences.fromCardId, id));
-    const editions = await this.#tx.select().from(cardEditions).where(eq(cardEditions.cardId, id));
-    const editionFaces = await this.#tx
-      .select()
-      .from(cardEditionFaces)
-      .where(
-        inArray(
-          cardEditionFaces.editionId,
-          editions.map((e) => e.id),
+    const faces = parseRows(
+      "card_faces",
+      cardFaceRowSchema,
+      await this.#tx.select().from(cardFaces).where(eq(cardFaces.cardId, id)),
+    );
+    const rulings = parseRows(
+      "card_rulings",
+      rulingRowSchema,
+      await this.#tx
+        .select()
+        .from(cardRulings)
+        .where(eq(cardRulings.cardId, id))
+        .orderBy(asc(cardRulings.position)),
+    );
+    const references = parseRows(
+      "card_references",
+      referenceRowSchema,
+      await this.#tx.select().from(cardReferences).where(eq(cardReferences.fromCardId, id)),
+    );
+    const editions = parseRows(
+      "card_editions",
+      editionRowSchema,
+      await this.#tx.select().from(cardEditions).where(eq(cardEditions.cardId, id)),
+    );
+    const editionFaces = parseRows(
+      "card_edition_faces",
+      editionFaceRowSchema,
+      await this.#tx
+        .select()
+        .from(cardEditionFaces)
+        .where(
+          inArray(
+            cardEditionFaces.editionId,
+            editions.map((e) => e.id),
+          ),
         ),
-      );
+    );
 
-    const front = faces.find((f) => f.side === "front")!;
-    const back = faces.find((f) => f.side === "back");
     return {
-      id: root.id as CardId,
-      version: root.version,
-      front: toFace(front),
-      back: back === undefined ? null : toFace(back),
-      // 制限のないカードは {} で書くが、列は NULL を許すので {} にそろえる。
-      /* v8 ignore next -- @preserve cards に書くのは save だけで、save は legality に必ずオブジェクトを書くので、NULL の行はできない */
-      legality: (root.legality ?? {}) as Legality,
-      rulings: rulings.map(toRuling),
-      references: references.map(toReference),
-      editions: editions.map((e) =>
-        toEdition(
-          e,
-          editionFaces.filter((f) => f.editionId === e.id),
-        ),
-      ),
-      withdrawnAt: root.withdrawnAt,
+      ...root,
+      front: required(
+        faces.find((f) => f.side === "front"),
+        "card_faces",
+        `カード ${id} の表の面`,
+      ).face,
+      back: faces.find((f) => f.side === "back")?.face ?? null,
+      rulings: rulings.map((r) => r.ruling),
+      references: references.map((r) => r.reference),
+      editions: editions.map((e) => toEdition(e, editionFaces)),
     };
   }
 
@@ -250,44 +268,6 @@ export class DrizzleCardRepository implements CardRepository {
       });
     // エディションの面の組はカードの面の組とそろい、カードの面の組は変わらないので、消す行はない。
   }
-}
-
-function toFace(row: FaceRow): CardFace {
-  return {
-    sourceId: row.sourceId as CardFaceSourceId,
-    slug: row.slug as CardFaceSlug,
-    characteristics: toCharacteristics(row),
-    effectRaw: row.effectRaw as PlainEffectText | null,
-    sourceUpdatedAt: row.sourceUpdatedAt,
-  };
-}
-
-function toEdition(row: EditionRow, faces: readonly EditionFaceRow[]): CardEdition {
-  const front = faces.find((f) => f.side === "front")!;
-  const back = faces.find((f) => f.side === "back");
-  return {
-    id: row.id as CardEditionId,
-    setId: row.setId as CardSetId,
-    collectorNumber: row.collectorNumber as CollectorNumber,
-    rarity: row.rarity as Rarity,
-    isDefault: row.isDefault,
-    withdrawnAt: row.withdrawnAt,
-    front: toEditionFace(front),
-    back: back === undefined ? null : toEditionFace(back),
-  };
-}
-
-function toEditionFace(row: EditionFaceRow): CardEditionFace {
-  return {
-    sourceId: row.sourceId as CardEditionFaceSourceId,
-    slug: row.slug as CardEditionFaceSlug,
-    illustrator: row.illustrator as Illustrator | null,
-    collaborators: row.collaborators as Collaborator[],
-    flavor: row.flavor as FlavorText | null,
-    imageSourcePath: row.imageSourcePath as ImageSourcePath,
-    imageId: row.imageId as ImageId | null,
-    sourceUpdatedAt: row.sourceUpdatedAt,
-  };
 }
 
 function faceRow(cardId: CardId, side: "front" | "back", face: CardFace) {

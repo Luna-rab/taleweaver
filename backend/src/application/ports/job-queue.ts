@@ -7,8 +7,13 @@ export type JobRequest = {
   readonly payload: Readonly<Record<string, unknown>>;
 };
 
-/** policy_jobs から拾った仕事。 */
-export type Job = JobRequest & {
+/**
+ * policy_jobs から拾った仕事。payload は DB から読んだままなので、処理する側が kind ごとの schema で確かめる。
+ * キューで確かめないのは、合わない仕事を 1 件だけ失敗させ、ほかの仕事を拾い続けるため。
+ */
+export type Job = {
+  readonly kind: string;
+  readonly payload: unknown;
   readonly id: string;
   /** 今回の試行を含めた試行の回数。拾った時点で 1 増えている。 */
   readonly attempts: number;
