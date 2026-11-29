@@ -3,14 +3,23 @@ import { Server } from "@hocuspocus/server";
 
 import type { DocumentStore } from "./document-store.js";
 
-/** Yjs の変更を WebSocket で中継し、store に保存するサーバーを作る。listen を呼ぶまで接続を受けない。 */
-export function createServer({ store, port }: { store: DocumentStore; port: number }): Server {
+/**
+ * Yjs の変更を WebSocket で中継し、store に保存するサーバーを作る。listen を呼ぶまで接続を受けない。
+ * シグナルを受けると、保存を待っている変更を書き終えてから onDestroy を呼び、プロセスを終える。
+ */
+export function createServer({
+  store,
+  port,
+  onDestroy,
+}: {
+  store: DocumentStore;
+  port: number;
+  onDestroy?: () => Promise<void>;
+}): Server {
   return new Server({
     port,
     quiet: true,
-    // 既定ではシグナルを受けると保存を待って process.exit するので、DB の接続を閉じる機会がない。
-    // 止める手順は index.ts が持つ。
-    stopOnSignals: false,
+    onDestroy,
     extensions: [
       new Database({
         fetch: ({ documentName }) => store.fetch(documentName),

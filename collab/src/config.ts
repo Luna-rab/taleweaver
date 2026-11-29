@@ -7,7 +7,6 @@ const schema = z.object({
 
 export type Config = z.infer<typeof schema>;
 
-/** 環境変数を読む。足りなければ、どの変数かを載せて例外を投げる。 */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return schema.parse(env);
+export function loadConfig(): Config {
+  return schema.parse(process.env);
 }

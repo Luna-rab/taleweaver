@@ -1,11 +1,8 @@
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import type { DocumentStore } from "../../document-store.js";
 import type { Database } from "./client.js";
 import { documents } from "./schema.js";
-
-const rowSchema = z.object({ state: z.instanceof(Uint8Array) });
 
 export class PostgresDocumentStore implements DocumentStore {
   readonly #db: Database;
@@ -19,7 +16,7 @@ export class PostgresDocumentStore implements DocumentStore {
       .select({ state: documents.state })
       .from(documents)
       .where(eq(documents.name, name));
-    return row === undefined ? null : rowSchema.parse(row).state;
+    return row?.state ?? null;
   }
 
   async store(name: string, state: Uint8Array): Promise<void> {

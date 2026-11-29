@@ -21,6 +21,6 @@
 | ----------------- | -------------------------------------------------------- |
 | `server.ts`       | Hocuspocus の組み立て。保存先は `DocumentStore` で受ける |
 | `infrastructure/` | データベースなど、外とのやり取り。`DocumentStore` の実装 |
-| `index.ts`        | 設定を読み、組み立てて起動する。止める手順               |
+| `index.ts`        | 設定を読み、組み立てて起動する                           |
 
 backend の層の分け方（domain・application）は使わない。業務の規則を持たないため。テストの置き方と import の書き方は backend と同じ（`__tests__/`、相対パスに `.js`）。
