@@ -60,7 +60,11 @@ export async function processJobs(
   );
   const failure = settled.find((s) => s.status === "rejected");
   if (failure !== undefined) throw failure.reason;
-  const outcomes = settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
+  const outcomes = settled.flatMap((s) =>
+    s.status === "fulfilled"
+      ? s.value
+      : /* v8 ignore next -- @preserve rejected があればすぐ上で投げているので、ここには来ない */ [],
+  );
   const of = (o: Outcome) => outcomes.filter((x) => x === o).length;
   return { completed: of("completed"), retrying: of("retrying"), failed: of("failed") };
 }

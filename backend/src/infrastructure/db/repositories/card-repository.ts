@@ -141,6 +141,7 @@ export class DrizzleCardRepository implements CardRepository {
       front: toFace(front),
       back: back === undefined ? null : toFace(back),
       // 制限のないカードは {} で書くが、列は NULL を許すので {} にそろえる。
+      /* v8 ignore next -- @preserve cards に書くのは save だけで、save は legality に必ずオブジェクトを書くので、NULL の行はできない */
       legality: (root.legality ?? {}) as Legality,
       rulings: rulings.map(
         (r) =>

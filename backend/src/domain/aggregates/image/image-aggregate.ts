@@ -47,6 +47,7 @@ export class ImageAggregate {
     switch (type) {
       case "RegisterSourceImage":
         return await ImageAggregate.#register(command, ops);
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }
@@ -64,6 +65,7 @@ export class ImageAggregate {
     switch (type) {
       case "RefreshSourceImage":
         return await this.#refresh(command);
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }

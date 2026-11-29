@@ -2,20 +2,21 @@ import { randomUUID } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { CardAggregate } from "../../domain/aggregates/card/card-aggregate.js";
-import type { CardEditionSnapshot } from "../../domain/aggregates/card/commands.js";
-import type { Card } from "../../domain/aggregates/card/entities/card.js";
-import type { Image } from "../../domain/aggregates/image/entities/image.js";
-import { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
-import { CardId } from "../../domain/value-objects/card-id.js";
-import { CardSetId } from "../../domain/value-objects/card-set-id.js";
-import { ImageId } from "../../domain/value-objects/image-id.js";
-import { StorageKey } from "../../domain/value-objects/storage-key.js";
-import type { Job, JobRequest } from "../ports/job-queue.js";
-import type { SourceImageDownload } from "../ports/source-image-fetcher.js";
-import type { Transaction } from "../ports/unit-of-work.js";
-import { type AttachEditionImagesPayload, attachEditionImages } from "./attach-edition-images.js";
-import { ATTACH_EDITION_IMAGES } from "./subscriptions.js";
+import { CardAggregate } from "../../../domain/aggregates/card/card-aggregate.js";
+import type { CardEditionSnapshot } from "../../../domain/aggregates/card/commands.js";
+import type { Card } from "../../../domain/aggregates/card/entities/card.js";
+import type { Image } from "../../../domain/aggregates/image/entities/image.js";
+import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
+import { CardId } from "../../../domain/value-objects/card-id.js";
+import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
+import { ImageId } from "../../../domain/value-objects/image-id.js";
+import { ImageSourcePath } from "../../../domain/value-objects/image-source-path.js";
+import { StorageKey } from "../../../domain/value-objects/storage-key.js";
+import type { Job, JobRequest } from "../../ports/job-queue.js";
+import type { SourceImageDownload } from "../../ports/source-image-fetcher.js";
+import type { Transaction } from "../../ports/unit-of-work.js";
+import { type AttachEditionImagesPayload, attachEditionImages } from "../attach-edition-images.js";
+import { ATTACH_EDITION_IMAGES } from "../subscriptions.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const ids = {
@@ -220,6 +221,39 @@ describe("attachEditionImages", () => {
     expect(attached.map((e) => e.front.imageId).toSorted()).toEqual(
       r.images.map((i) => i.id).toSorted(),
     );
+  });
+
+  it("両面のエディションでは、表と裏のうち画像のない面をそれぞれ取得して結び付ける", async () => {
+    const r = await run(
+      (c) => ({ cardId: c.id, editionId: null }),
+      ok,
+      (c) => ({
+        ...c,
+        back: c.front,
+        editions: c.editions.map((e) => ({
+          ...e,
+          back: {
+            ...e.front,
+            imageSourcePath: ImageSourcePath(`/cards/images/${e.front.sourceId}-back.jpg`),
+            imageId: null,
+          },
+        })),
+      }),
+    );
+    expect(r.fetched.toSorted()).toEqual([
+      "/cards/images/ed-1-back.jpg",
+      "/cards/images/ed-1.jpg",
+      "/cards/images/ed-3-back.jpg",
+    ]);
+    const bySource = (s: string) => r.card.editions.find((e) => e.front.sourceId === s)!;
+    const attached = [bySource("ed-1").front, bySource("ed-1").back!, bySource("ed-3").back!];
+    expect(attached.map((f) => f.imageId).toSorted()).toEqual(r.images.map((i) => i.id).toSorted());
+  });
+
+  it("仕事が指すカードがなければ、例外を投げて後で試し直させる", async () => {
+    await expect(
+      run(() => ({ cardId: CardId(randomUUID()), editionId: null }), ok),
+    ).rejects.toThrow("カードがない");
   });
 
   it("取得している間に別の仕事が先に結び付けていれば、画像も結び付けも保存しない", async () => {

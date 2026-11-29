@@ -63,6 +63,7 @@ export class CardAggregate {
           const { next, events } = await syncedState(command, ops);
           return { aggregate: new CardAggregate(next), events };
         });
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }
@@ -85,6 +86,7 @@ export class CardAggregate {
         return accepted(this.#withdraw(command));
       case "AttachEditionImage":
         return accepted(this.#attachImage(command));
+      /* v8 ignore next -- @preserve 網羅は型検査で確かめるので、実行時には来ない */
       default:
         return assertNever(type);
     }
@@ -184,6 +186,7 @@ async function syncedState(
 
   const events = [...diffEvents(existing, next), ...editions.events];
   // 状態の変化はどれもイベントで表す約束なので、イベントのない変化はこの集約の誤り。
+  /* v8 ignore if -- @preserve 集約の誤りを見つけるための検査で、今の集約が組み立てる状態からは来ない */
   if (events.length === 0) {
     throw new Error(`カード ${existing.id} の状態が変わったのにイベントがない`);
   }

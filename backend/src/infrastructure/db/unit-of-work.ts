@@ -43,6 +43,7 @@ export class DrizzleUnitOfWork implements UnitOfWork {
 function uniqueViolation(error: unknown): string | null {
   const cause = error instanceof DrizzleQueryError ? error.cause : error;
   if (!(cause instanceof DatabaseError) || cause.code !== "23505") return null;
+  /* v8 ignore next -- @preserve 一意制約や一意索引の違反なら Postgres は必ず制約の名前を返す。名前がないのは関数で RAISE unique_violation したときだけで、その関数はない */
   return cause.constraint ?? "（名前なし）";
 }
 

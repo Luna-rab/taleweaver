@@ -117,6 +117,7 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
       imageId: state.id,
     });
     // AttachEditionImage は拒否しない。
+    /* v8 ignore else -- @preserve AttachEditionImage は rejected を返さない */
     if (attached.kind === "accepted") {
       await saveAndPublish(tx, deps.logger, { type: "card", id: cardId }, attached.events, () =>
         tx.cards.save(card.state),
