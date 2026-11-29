@@ -14,7 +14,7 @@ import { RulingTitle } from "../../value-objects/ruling-title.js";
 import { isErrata, Ruling, sameRuling } from "../../value-objects/ruling.js";
 import { Slug } from "../../value-objects/slug.js";
 import { SourceId } from "../../value-objects/source-id.js";
-import { ensure } from "../../value-objects/utils/rule-violation.js";
+import { ensure, RuleViolation } from "../../value-objects/utils/rule-violation.js";
 import { assertNever } from "../assert-never.js";
 import { accepted, type BoundDecision, type Decision, decide } from "../decision.js";
 import type {
@@ -244,8 +244,9 @@ async function mergeEditions(
 
 async function setIdOf(edition: ParsedEdition, ops: CardOperations): Promise<CardSetId> {
   const setId = await ops.findSetIdBySourceId(edition.setSourceId);
-  // セットはジョブが先に同期する。無いのは手順の誤りなので、拒否ではなく例外にする。
-  if (setId === null) throw new Error(`セットが同期されていない: ${edition.setSourceId}`);
+  // セットはジョブが先に同期する。無いのはそのセットが業務の規則に合わず拒否されたときなので、
+  // カードも拒否する。例外にすると、ほかのセットのカードまで同期が止まる。
+  if (setId === null) throw new RuleViolation(`セット ${edition.setSourceId} が保存されていない`);
   return setId;
 }
 
@@ -340,7 +341,7 @@ function diffEvents(before: Card, after: Card): CardEvent[] {
   return [
     ...(before.withdrawnAt === null ? [] : [{ type: "CardReinstated" as const, cardId }]),
     ...faceEvents(cardId, FaceSide("front"), before.front, after.front),
-    // #sync が面の組が変わらないことを確かめているので、裏面は前後の両方にあるか、両方にない。
+    // syncedState が面の組が変わらないことを確かめているので、裏面は前後の両方にあるか、両方にない。
     ...(before.back !== null && after.back !== null
       ? faceEvents(cardId, FaceSide("back"), before.back, after.back)
       : []),

@@ -1,14 +1,16 @@
 import type { StoredCardKey } from "../ports/card-repository.js";
 import type { CardId } from "../value-objects/card-id.js";
-import type { Slug } from "../value-objects/slug.js";
-import type { SourceId } from "../value-objects/source-id.js";
 
 export type FetchOutcome =
   /** 取得元の全ページを取り終えた。 */
   | {
       readonly kind: "complete";
-      readonly frontSourceIds: ReadonlySet<SourceId>;
-      readonly frontSlugs: ReadonlySet<Slug>;
+      /**
+       * 取得元が返した生の値。value object の規則に合わない値も入る。保存済みのカードの値は規則に
+       * 合うので、合わない値は保存済みのどのカードとも一致しない。
+       */
+      readonly frontSourceIds: ReadonlySet<string>;
+      readonly frontSlugs: ReadonlySet<string>;
     }
   | { readonly kind: "incomplete" };
 
