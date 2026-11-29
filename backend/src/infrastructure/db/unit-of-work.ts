@@ -1,11 +1,14 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { sql } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
 
 import type { JobRequest } from "../../application/ports/job-queue.js";
 import type { JobWriter, Transaction, UnitOfWork } from "../../application/ports/unit-of-work.js";
 import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
-import type { UuidV7IdGenerator } from "../id-generator.js";
 import type { Database, Tx } from "./client.js";
+import { JOB_CHANNEL } from "./job-notifications.js";
 import { DrizzleCardRepository } from "./repositories/card-repository.js";
 import { DrizzleCardSetRepository } from "./repositories/card-set-repository.js";
 import { DrizzleImageRepository } from "./repositories/image-repository.js";
@@ -13,11 +16,9 @@ import { policyJobs } from "./schema.js";
 
 export class DrizzleUnitOfWork implements UnitOfWork {
   readonly #db: Database;
-  readonly #ids: UuidV7IdGenerator;
 
-  constructor(db: Database, ids: UuidV7IdGenerator) {
+  constructor(db: Database) {
     this.#db = db;
-    this.#ids = ids;
   }
 
   async run<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
@@ -27,7 +28,7 @@ export class DrizzleUnitOfWork implements UnitOfWork {
           cards: new DrizzleCardRepository(tx),
           cardSets: new DrizzleCardSetRepository(tx),
           images: new DrizzleImageRepository(tx),
-          jobs: new DrizzleJobWriter(tx, this.#ids),
+          jobs: new DrizzleJobWriter(tx),
         }),
       );
     } catch (error) {
@@ -47,16 +48,14 @@ function uniqueViolation(error: unknown): string | null {
 
 class DrizzleJobWriter implements JobWriter {
   readonly #tx: Tx;
-  readonly #ids: UuidV7IdGenerator;
 
-  constructor(tx: Tx, ids: UuidV7IdGenerator) {
+  constructor(tx: Tx) {
     this.#tx = tx;
-    this.#ids = ids;
   }
 
   async enqueue(jobs: readonly JobRequest[]): Promise<void> {
-    await this.#tx
-      .insert(policyJobs)
-      .values(jobs.map((job) => ({ id: this.#ids.newRowId(), ...job })));
+    await this.#tx.insert(policyJobs).values(jobs.map((job) => ({ id: randomUUIDv7(), ...job })));
+    // 通知はコミットしたときだけ届き、ロールバックすれば消える。中身は claim で読むので、合図だけを送る。
+    await this.#tx.execute(sql`SELECT pg_notify(${JOB_CHANNEL}, '')`);
   }
 }

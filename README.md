@@ -17,7 +17,7 @@ devcontainer で開くと、DB・テスト用の DB・画像のストレージ�
 
 取得元のカードを開発用の DB に取り込むには、`backend` で `npm run db:migrate` の後に `npm run sync:catalog` を実行する。
 
-`npm run sync` は `sync:catalog` と、同期で出たイベントから積んだ仕事（画像の取得など）を処理する `events:process` を続けて動かす。仕事だけを処理し直すときは `npm run events:process` を実行する。
+`sync:catalog` は、同期で出たイベントから仕事（画像の取得など）を積んだところで終わる。積んだ仕事は、`npm run dev` で起動した API のプロセスの中のワーカーが、通知を受けてすぐ処理する。API を起動せずに仕事だけを処理するときは `npm run jobs:process` を実行する。
 
 - 開発の規約: [AGENTS.md](AGENTS.md)、[backend/AGENTS.md](backend/AGENTS.md)
 - 取得元のデータ: [backend/docs/gatcg-source.md](backend/docs/gatcg-source.md)

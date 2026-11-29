@@ -44,4 +44,27 @@ describe("processJobs", () => {
       unknown: { error: "Error: 処理のない仕事の種類: nobody", retryAfterMs: null },
     });
   });
+
+  it("中断されたら新しい仕事を拾わず、処理中の仕事は最後まで処理する", async () => {
+    const abort = new AbortController();
+    const jobs: Job[] = Array.from({ length: 10 }, (_, i) => ({
+      id: `j${i}`,
+      kind: "work",
+      payload: {},
+      attempts: 1,
+    }));
+    const completed: string[] = [];
+    const queue: JobQueue = {
+      claim: async (limit) => jobs.splice(0, limit),
+      complete: async (job) => void completed.push(job.id),
+      fail: async () => {},
+    };
+    // 最初の仕事を処理している間に中断する。並べて拾った残りの 3 件も最後まで処理する。
+    const handlers = new Map([["work", async () => abort.abort()]]);
+
+    const summary = await processJobs({ queue, handlers, logger: silent }, abort.signal);
+
+    expect(summary.completed).toBe(4);
+    expect(jobs).toHaveLength(6);
+  });
 });

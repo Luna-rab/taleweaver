@@ -12,7 +12,8 @@ import type { Logger } from "../ports/logger.js";
 import type { SourceImageFetcher } from "../ports/source-image-fetcher.js";
 import type { UnitOfWork } from "../ports/unit-of-work.js";
 import type { JobHandler } from "../use-cases/process-jobs.js";
-import { publish } from "./subscriptions.js";
+import { sequential } from "../utils/sequential.js";
+import { saveAndPublish } from "./subscriptions.js";
 
 export type AttachEditionImagesDeps = {
   readonly unitOfWork: UnitOfWork;
@@ -46,10 +47,7 @@ export function attachEditionImages(deps: AttachEditionImagesDeps): JobHandler {
     const { cardId, editionId } = job.payload as AttachEditionImagesPayload;
     const card = await deps.unitOfWork.run((tx) => tx.cards.findById(cardId));
     if (card === null) throw new Error(`カードがない: ${cardId}`);
-    await facesToAttach(card, editionId).reduce(async (done, face) => {
-      await done;
-      await attachFace(deps, card.id, face);
-    }, Promise.resolve());
+    await sequential(facesToAttach(card, editionId), (face) => attachFace(deps, card.id, face));
   };
 }
 
@@ -99,8 +97,9 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
   await deps.storage.put(state.storageKey, bytes, state.contentType);
 
   await deps.unitOfWork.run(async (tx) => {
-    await tx.images.save(state);
-    await publish(tx, deps.logger, { type: "image", id: state.id }, decision.events);
+    await saveAndPublish(tx, deps.logger, { type: "image", id: state.id }, decision.events, () =>
+      tx.images.save(state),
+    );
 
     // 前の面を結び付けると版が上がるので、面ごとにこのトランザクションで読み直す。
     const card = await CardAggregate.load(cardId, { findById: (id) => tx.cards.findById(id) });
@@ -111,9 +110,10 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
       imageId: state.id,
     });
     // AttachEditionImage は拒否しない。
-    if (attached.kind === "accepted" && attached.events.length > 0) {
-      await tx.cards.save(card.state);
-      await publish(tx, deps.logger, { type: "card", id: cardId }, attached.events);
+    if (attached.kind === "accepted") {
+      await saveAndPublish(tx, deps.logger, { type: "card", id: cardId }, attached.events, () =>
+        tx.cards.save(card.state),
+      );
     }
   });
 }

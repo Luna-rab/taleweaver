@@ -19,16 +19,33 @@ export const ATTACH_EDITION_IMAGES = "attach-edition-images";
 export function jobsFor(event: DomainEvent): readonly JobRequest[] {
   switch (event.type) {
     case "CardRegistered":
-      return [attachEditionImages({ cardId: event.cardId, editionId: null })];
+      return [attachImagesJob({ cardId: event.cardId, editionId: null })];
     case "CardEditionAdded":
-      return [attachEditionImages({ cardId: event.cardId, editionId: event.editionId })];
+      return [attachImagesJob({ cardId: event.cardId, editionId: event.editionId })];
     default:
       return [];
   }
 }
 
-function attachEditionImages(payload: AttachEditionImagesPayload): JobRequest {
+function attachImagesJob(payload: AttachEditionImagesPayload): JobRequest {
   return { kind: ATTACH_EDITION_IMAGES, payload };
+}
+
+/**
+ * events が空でなければ、save で集約の状態を書いてから publish する。書いたら true を返す。
+ * 状態を書いたのに仕事を積み忘れることがないよう、保存はこれを通す。
+ */
+export async function saveAndPublish(
+  tx: Pick<Transaction, "jobs">,
+  logger: Logger,
+  aggregate: AggregateRef,
+  events: readonly DomainEvent[],
+  save: () => Promise<void>,
+): Promise<boolean> {
+  if (events.length === 0) return false;
+  await save();
+  await publish(tx, logger, aggregate, events);
+  return true;
 }
 
 /**
@@ -38,7 +55,7 @@ function attachEditionImages(payload: AttachEditionImagesPayload): JobRequest {
  * 続けて保存しなかったことを知らせるログが出る。
  */
 export async function publish(
-  tx: Transaction,
+  tx: Pick<Transaction, "jobs">,
   logger: Logger,
   aggregate: AggregateRef,
   events: readonly DomainEvent[],

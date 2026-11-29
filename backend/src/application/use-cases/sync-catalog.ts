@@ -2,17 +2,17 @@ import { CardSetAggregate } from "../../domain/aggregates/card-set/card-set-aggr
 import type { CardSetSnapshot } from "../../domain/aggregates/card-set/commands.js";
 import { CardAggregate } from "../../domain/aggregates/card/card-aggregate.js";
 import type { CardSnapshot } from "../../domain/aggregates/card/commands.js";
-import type { CardOperations } from "../../domain/aggregates/card/operations.js";
+import type { SyncCardOperations } from "../../domain/aggregates/card/operations.js";
 import type { IdGenerator } from "../../domain/ports/id-generator.js";
-import { OptimisticLockError } from "../../domain/ports/optimistic-lock-error.js";
-import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
+import { SaveConflictError } from "../../domain/ports/save-conflict-error.js";
 import { selectCardsToWithdraw } from "../../domain/services/select-cards-to-withdraw.js";
 import type { CardId } from "../../domain/value-objects/card-id.js";
 import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
-import { type AggregateRef, type DomainEvent, publish } from "../policies/subscriptions.js";
+import { type AggregateRef, type DomainEvent, saveAndPublish } from "../policies/subscriptions.js";
 import type { CatalogSource } from "../ports/catalog-source.js";
 import type { Logger } from "../ports/logger.js";
 import type { Transaction, UnitOfWork } from "../ports/unit-of-work.js";
+import { sequential } from "../utils/sequential.js";
 
 export type SyncCatalogDeps = {
   readonly source: CatalogSource;
@@ -69,7 +69,7 @@ export async function syncCatalog(deps: SyncCatalogDeps): Promise<SyncCatalogSum
   );
 
   const withdrawResults = fetched.canDecideWithdrawals
-    ? await withdrawCards(deps, syncedAt, frontSourceIds, setIds, fetched.includedCards)
+    ? await withdrawCards(deps, syncedAt, frontSourceIds, fetched.includedCards)
     : [];
   if (!fetched.canDecideWithdrawals) {
     logger.warn("sourceId と slug も読めないカードがあったので、取り下げを決めなかった");
@@ -84,7 +84,7 @@ export async function syncCatalog(deps: SyncCatalogDeps): Promise<SyncCatalogSum
 }
 
 async function syncSet(
-  deps: SyncCatalogDeps,
+  deps: Pick<SyncCatalogDeps, "ids" | "logger" | "unitOfWork">,
   snapshot: CardSetSnapshot,
   setSourceIds: ReadonlySet<string>,
 ): Promise<{ outcome: Outcome; saved: { sourceId: string; id: CardSetId } | null }> {
@@ -101,18 +101,17 @@ async function syncSet(
     );
     const outcome = await apply(deps, tx, label, decision, ({ aggregate: { state } }) => ({
       ref: { type: "card_set", id: state.id },
+      isNew: state.version === 0,
       save: () => tx.cardSets.save(state),
     }));
-    return { outcome, state: decision.kind === "accepted" ? decision.aggregate.state : null };
+    const { state } = decision.kind === "accepted" ? decision.aggregate : { state: null };
+    return { outcome, saved: state && { sourceId: state.sourceId, id: state.id } };
   });
-  if (result === "conflicted") return { outcome: "conflicted", saved: null };
-  const saved =
-    result.state === null ? null : { sourceId: result.state.sourceId, id: result.state.id };
-  return { outcome: result.outcome, saved };
+  return result === "conflicted" ? { outcome: "conflicted", saved: null } : result;
 }
 
 async function syncCard(
-  deps: SyncCatalogDeps,
+  deps: Pick<SyncCatalogDeps, "ids" | "logger" | "unitOfWork">,
   snapshot: CardSnapshot,
   syncedAt: Date,
   frontSourceIds: ReadonlySet<string>,
@@ -129,13 +128,12 @@ async function syncCard(
 }
 
 function cardOperations(
-  deps: SyncCatalogDeps,
-  tx: Transaction,
+  deps: Pick<SyncCatalogDeps, "ids">,
+  tx: Pick<Transaction, "cards" | "cardSets">,
   frontSourceIds: ReadonlySet<string>,
   setIds: ReadonlyMap<string, CardSetId>,
-): CardOperations {
+): SyncCardOperations {
   return {
-    findById: (id) => tx.cards.findById(id),
     findByFrontSourceId: (s) => tx.cards.findByFrontSourceId(s),
     findByFrontSlug: (s) => tx.cards.findByFrontSlug(s),
     isInCurrentFetch: async (s) => frontSourceIds.has(s),
@@ -148,10 +146,9 @@ function cardOperations(
 
 /** 取得元から消えたカードを選び、1 枚ずつ取り下げる。 */
 async function withdrawCards(
-  deps: SyncCatalogDeps,
+  deps: Pick<SyncCatalogDeps, "logger" | "unitOfWork">,
   withdrawnAt: Date,
   frontSourceIds: ReadonlySet<string>,
-  setIds: ReadonlyMap<string, CardSetId>,
   includedCards: readonly { readonly slug: string }[],
 ): Promise<Outcome[]> {
   const stored = await deps.unitOfWork.run((tx) => tx.cards.listSourceKeys());
@@ -166,31 +163,36 @@ async function withdrawCards(
   return await sequential(cardIds, (cardId: CardId) => {
     const label = `カード ${cardId}`;
     return inUnit(deps, label, async (tx) => {
-      const card = await CardAggregate.load(
-        cardId,
-        cardOperations(deps, tx, frontSourceIds, setIds),
-      );
+      const card = await CardAggregate.load(cardId, { findById: (id) => tx.cards.findById(id) });
       const decision = card.execute({ type: "WithdrawCard", withdrawnAt });
-      return await apply(deps, tx, label, decision, () => cardTarget(tx, card));
+      const outcome = await apply(deps, tx, label, decision, () => cardTarget(tx, card));
+      return outcome === "changed" ? "withdrawn" : outcome;
     });
   });
 }
 
-type Target = { readonly ref: AggregateRef; readonly save: () => Promise<void> };
+/** isNew は、保存する前の版が 0 で、新しく登録するとき。 */
+type Target = {
+  readonly ref: AggregateRef;
+  readonly isNew: boolean;
+  readonly save: () => Promise<void>;
+};
 
-function cardTarget(tx: Transaction, card: CardAggregate): Target {
-  return { ref: { type: "card", id: card.state.id }, save: () => tx.cards.save(card.state) };
+function cardTarget(tx: Pick<Transaction, "cards">, card: CardAggregate): Target {
+  const { state } = card;
+  return {
+    ref: { type: "card", id: state.id },
+    isNew: state.version === 0,
+    save: () => tx.cards.save(state),
+  };
 }
 
-/**
- * 集約の判断を保存する。拒否なら理由を残して保存せず、イベントがあれば状態を書き、イベントから仕事を積む。
- * target は accepted でイベントがあるときだけ呼ぶ。
- */
+/** 集約の判断を保存する。拒否なら理由を残して保存せず、イベントがあれば状態を書き、イベントから仕事を積む。 */
 async function apply<
   A extends { readonly kind: "accepted"; readonly events: readonly DomainEvent[] },
 >(
-  deps: SyncCatalogDeps,
-  tx: Transaction,
+  deps: Pick<SyncCatalogDeps, "logger">,
+  tx: Pick<Transaction, "jobs">,
   label: string,
   decision: A | { readonly kind: "rejected"; readonly reason: string },
   target: (accepted: A) => Target,
@@ -199,14 +201,10 @@ async function apply<
     deps.logger.warn(`${label} を拒否した`, { reason: decision.reason });
     return "rejected";
   }
-  if (decision.events.length === 0) return "unchanged";
-  const { ref, save } = target(decision);
-  await save();
-  await publish(tx, deps.logger, ref, decision.events);
-  const types = decision.events.map((e) => e.type);
-  if (types.some((t) => t.endsWith("Registered"))) return "registered";
-  if (types.includes("CardWithdrawn")) return "withdrawn";
-  return "changed";
+  const { ref, isNew, save } = target(decision);
+  const saved = await saveAndPublish(tx, deps.logger, ref, decision.events, save);
+  if (!saved) return "unchanged";
+  return isNew ? "registered" : "changed";
 }
 
 /**
@@ -214,27 +212,17 @@ async function apply<
  * "conflicted" を返し、次の同期に任せる。
  */
 async function inUnit<T>(
-  deps: SyncCatalogDeps,
+  deps: Pick<SyncCatalogDeps, "logger" | "unitOfWork">,
   label: string,
   work: (tx: Transaction) => Promise<T>,
 ): Promise<T | "conflicted"> {
   try {
     return await deps.unitOfWork.run(work);
   } catch (error) {
-    if (!(error instanceof OptimisticLockError || error instanceof UniqueKeyConflictError)) {
-      throw error;
-    }
+    if (!(error instanceof SaveConflictError)) throw error;
     deps.logger.warn(`${label} を保存せずに飛ばした`, { error: error.message });
     return "conflicted";
   }
-}
-
-/** items を 1 つずつ、前の f が終わってから f に通す。 */
-async function sequential<T, R>(items: readonly T[], f: (item: T) => Promise<R>): Promise<R[]> {
-  return await items.reduce<Promise<R[]>>(
-    async (done, item) => [...(await done), await f(item)],
-    Promise.resolve([]),
-  );
 }
 
 function count(outcomes: readonly Outcome[]): OutcomeCounts {

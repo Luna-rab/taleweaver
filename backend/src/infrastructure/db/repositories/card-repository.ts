@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, notInArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 
 import type { CardEditionFace } from "../../../domain/aggregates/card/entities/card-edition-face.js";
 import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
@@ -190,15 +190,7 @@ export class DrizzleCardRepository implements CardRepository {
         target: [cardFaces.cardId, cardFaces.side],
         set: excluded(cardFaces, rows[0]!),
       });
-    await this.#tx.delete(cardFaces).where(
-      and(
-        eq(cardFaces.cardId, card.id),
-        notInArray(
-          cardFaces.side,
-          rows.map((r) => r.side),
-        ),
-      ),
-    );
+    // 面の組は集約が変えさせないので、消す面の行はない。
   }
 
   async #replaceRulings(card: Card): Promise<void> {
@@ -251,14 +243,7 @@ export class DrizzleCardRepository implements CardRepository {
         target: [cardEditionFaces.editionId, cardEditionFaces.side],
         set: excluded(cardEditionFaces, faceRows[0]!),
       });
-    const singleSided = card.editions.filter((e) => e.back === null).map((e) => e.id);
-    if (singleSided.length > 0) {
-      await this.#tx
-        .delete(cardEditionFaces)
-        .where(
-          and(inArray(cardEditionFaces.editionId, singleSided), eq(cardEditionFaces.side, "back")),
-        );
-    }
+    // エディションの面の組はカードの面の組とそろい、カードの面の組は変わらないので、消す行はない。
   }
 }
 

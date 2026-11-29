@@ -31,7 +31,7 @@ import type { CardEdition } from "./entities/card-edition.js";
 import { type CardFace, parseCardFace } from "./entities/card-face.js";
 import type { Card } from "./entities/card.js";
 import type { CardEvent, LegalityChange } from "./events.js";
-import type { CardOperations } from "./operations.js";
+import type { CardOperations, SyncCardOperations } from "./operations.js";
 
 /**
  * ルール上の 1 枚のカードを扱う集約。ルートの Card エンティティから、面・裁定・参照・エディション・
@@ -54,7 +54,7 @@ export class CardAggregate {
 
   static async execute(
     command: CardFactoryCommand,
-    ops: CardOperations,
+    ops: SyncCardOperations,
   ): Promise<BoundDecision<CardAggregate, CardEvent>> {
     const { type } = command;
     switch (type) {
@@ -150,7 +150,7 @@ export class CardAggregate {
  */
 async function syncedState(
   command: SyncCard,
-  ops: CardOperations,
+  ops: SyncCardOperations,
 ): Promise<{ next: Card; events: readonly CardEvent[] }> {
   const parsed = parseSnapshot(command.snapshot);
   const found = await findExisting(parsed.front, ops);
@@ -194,7 +194,10 @@ async function syncedState(
  * 表の面の sourceId で探し、見つからなければ slug で探す（取得元が id を振り直したとき）。slug で見つけた
  * カードの元の sourceId が今回の取得にも残っていれば、slug が重なった別のカードなので拒否する。
  */
-async function findExisting(front: CardFace, ops: CardOperations): Promise<Card | null> {
+async function findExisting(
+  front: CardFace,
+  ops: Pick<CardOperations, "findByFrontSourceId" | "findByFrontSlug" | "isInCurrentFetch">,
+): Promise<Card | null> {
   const bySourceId = await ops.findByFrontSourceId(front.sourceId);
   if (bySourceId !== null) return bySourceId;
 
@@ -217,7 +220,7 @@ async function mergeEditions(
   parsed: readonly ParsedEdition[],
   existing: Card | null,
   syncedAt: Date,
-  ops: CardOperations,
+  ops: Pick<CardOperations, "findSetIdBySourceId" | "newCardEditionId">,
 ): Promise<{ state: CardEdition[]; events: CardEvent[] }> {
   const cardId = existing?.id ?? null;
   const previous = existing?.editions ?? [];
@@ -242,7 +245,10 @@ async function mergeEditions(
   return { state: results.map((r) => r.edition), events: results.flatMap((r) => r.events) };
 }
 
-async function setIdOf(edition: ParsedEdition, ops: CardOperations): Promise<CardSetId> {
+async function setIdOf(
+  edition: ParsedEdition,
+  ops: Pick<CardOperations, "findSetIdBySourceId">,
+): Promise<CardSetId> {
   const setId = await ops.findSetIdBySourceId(edition.setSourceId);
   // セットはジョブが先に同期する。無いのはそのセットが業務の規則に合わず拒否されたときなので、
   // カードも拒否する。例外にすると、ほかのセットのカードまで同期が止まる。
@@ -256,7 +262,7 @@ function mergeEdition(
   match: CardEdition | undefined,
   setId: CardSetId,
   cardId: CardId | null,
-  ops: CardOperations,
+  ops: Pick<CardOperations, "newCardEditionId">,
 ): EditionResult {
   const merged: CardEdition = {
     id: match?.id ?? ops.newCardEditionId(),

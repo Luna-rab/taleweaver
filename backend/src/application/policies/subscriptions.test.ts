@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../domain/value-objects/card-id.js";
 import type { JobRequest } from "../ports/job-queue.js";
-import type { Transaction } from "../ports/unit-of-work.js";
 import { ATTACH_EDITION_IMAGES, jobsFor, publish } from "./subscriptions.js";
 
 const cardId = CardId(randomUUID());
@@ -32,7 +31,7 @@ describe("publish", () => {
     const logged: unknown[] = [];
     const tx = {
       jobs: { enqueue: async (jobs: readonly JobRequest[]) => void calls.push(jobs) },
-    } as unknown as Transaction;
+    };
     const logger = {
       info: (_: string, details?: Record<string, unknown>) => void logged.push(details!.event),
       warn: () => {},

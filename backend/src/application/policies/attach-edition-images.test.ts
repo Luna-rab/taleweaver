@@ -47,7 +47,6 @@ function edition(sourceId: string): CardEditionSnapshot {
 /** エディション ed-1・ed-2・ed-3 を持つカード。ed-2 は取り下げ、ed-3 の面には画像がある。 */
 async function card(): Promise<Card> {
   const ops = {
-    findById: async () => null,
     findByFrontSourceId: async () => null,
     findByFrontSlug: async () => null,
     isInCurrentFetch: async () => false,

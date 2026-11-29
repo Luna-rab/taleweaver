@@ -32,10 +32,15 @@ export function retryAfterMs(attempts: number): number | null {
 /**
  * 拾える仕事がなくなるまで、CONCURRENCY 件ずつ並べて処理する。
  * 失敗して後に回した仕事が、終わるまでの間に拾える時刻になれば、この実行の中で試し直す。
+ * signal が中断されたら新しい仕事を拾わず、処理中の仕事が終わるのを待って返す。
  */
-export async function processJobs(deps: ProcessJobsDeps): Promise<ProcessJobsSummary> {
+export async function processJobs(
+  deps: ProcessJobsDeps,
+  signal?: AbortSignal,
+): Promise<ProcessJobsSummary> {
   // 拾った時点で押さえる時間が始まるので、すぐ始める分だけを 1 件ずつ拾う。
   const worker = async (): Promise<readonly Outcome[]> => {
+    if (signal?.aborted) return [];
     const [job] = await deps.queue.claim(1);
     if (job === undefined) return [];
     const outcome = await runJob(deps, job);

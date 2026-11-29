@@ -40,6 +40,8 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
 - 状態の変化はどれもイベントで表し、購読する処理がまだないイベントも出す。イベントのない変化が起きたら、集約の誤りとして例外を投げる。
 - イベントは DB に残さない。application は集約を保存したのと同じトランザクションで `policies/subscriptions.ts` の `publish` を呼び、イベントをログに出して、ポリシーが求める仕事だけを `policy_jobs` に積む。コミットの後に積むと、その間に落ちたとき仕事が失われる。仕事の payload には id だけを載せ、処理するときに今の状態を読む。
   - 残さない理由: 仕事を流すのはキューが担い、イベントを読み返す処理がない。厳密な変更履歴や、後から足したポリシーへの埋め戻しが要るなら、イベントを状態の正本にするイベントソーシングを選び直す。
+- 積んだ仕事は、API と同じプロセスの中のワーカー（`presentation/worker/`）が処理する。コンテナを 1 つにするため。きっかけは、仕事を積んだトランザクションが送る Postgres の NOTIFY と、60 秒ごとの見回り。試し直しを待つ仕事と、押さえる時間が切れた仕事には通知が来ないので、見回りは省けない。
+  - コンテナでは node を PID 1 として直接起動する。`npm run` を挟むと、`docker stop` の SIGTERM が node に届かないことがある。
 - application は、accepted の events が空でなければ集約の `state` を `repository.save` に渡す。static な `execute` の結果なら `decision.aggregate.state`、インスタンスの `execute` なら送った集約の `state`。repository は upsert する。
 - ルートのエンティティは楽観ロックの `version` を持つ。集約は読んだ値を引き継ぐだけで、repository の save が読んだときの版と比べて 1 上げ、合わなければ例外を投げる。version が 0 のエンティティは新しい行として版 1 で追加するので、同じエンティティを同時に登録すると、後から保存した方が一意制約（セットは sourceId と略号、カードは面の sourceId と slug）に当たる。unit of work はこれを `UniqueKeyConflictError` に変え、同期はその集約だけを飛ばして warn に記録する。
 - 1 つのトランザクションでは 1 つの集約だけを変え、保存したらインスタンスは捨てる。続けて変えるときは `load` し直す。インスタンスの版は保存しても上がらないので、使い回すと次の保存が版の不一致で例外になる。

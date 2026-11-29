@@ -10,7 +10,12 @@ export class S3ImageStorage implements ImageStorage {
   readonly #client: S3Client;
   readonly #bucket: string;
 
-  constructor(config: Config) {
+  constructor(
+    config: Pick<
+      Config,
+      "S3_REGION" | "S3_FORCE_PATH_STYLE" | "S3_ENDPOINT" | "s3Credentials" | "IMAGES_BUCKET"
+    >,
+  ) {
     this.#client = new S3Client({
       region: config.S3_REGION,
       forcePathStyle: config.S3_FORCE_PATH_STYLE,
