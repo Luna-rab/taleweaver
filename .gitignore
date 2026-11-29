@@ -181,5 +181,5 @@ dist
 .playwright-mcp/
 
 # Stryker（ミューテーションテスト）の作業ディレクトリと結果
-.stryker-tmp/
-reports/
+/backend/.stryker-tmp/
+/backend/reports/

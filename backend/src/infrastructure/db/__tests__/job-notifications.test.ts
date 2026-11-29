@@ -1,5 +1,5 @@
 import { Client } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { Logger } from "../../../application/ports/logger.js";
 import {
@@ -16,8 +16,6 @@ let uow: DrizzleUnitOfWork;
 let name: string;
 /** 接続を切ったり、DB への接続を止めたりする管理用の接続。テスト用の DB の外につなぐ。 */
 let admin: Client;
-/** close していない listener。テストが途中で失敗しても、afterEach で閉じる。 */
-let open: JobNotifications[] = [];
 
 beforeAll(async () => {
   database = await createTestDatabase();
@@ -36,10 +34,6 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   await allowConnections(true);
-  await Promise.all(open.map((n) => n.close()));
-  open = [];
-  // 閉じた接続のバックエンドが消えるのを待つ。残っていると、次のテストが切る接続を 1 つに決められない。
-  while ((await listeners()) > 0);
 });
 
 /** LISTEN している接続のバックエンドの数。 */
@@ -59,33 +53,34 @@ async function until(check: () => boolean): Promise<void> {
   while (!check()) await new Promise((resolve) => setImmediate(resolve));
 }
 
-/** onNotify と logger.warn の呼ばれた回数を数えながら、仕事の通知を受け始める。 */
+/**
+ * onNotify と logger.warn の呼ばれた回数を数えながら、仕事の通知を受け始める。
+ * テストが close しないまま終わっても（途中で失敗しても）、テストの後に閉じる。
+ */
 async function listen(): Promise<{
   notifications: JobNotifications;
   notified: () => number;
   warned: () => number;
 }> {
-  const counts = { notified: 0, warned: 0 };
-  const logger: Logger = {
-    info: () => {},
-    warn: () => {
-      counts.warned += 1;
-    },
-    error: () => {},
+  const onNotify = vi.fn();
+  const warn = vi.fn();
+  const logger: Logger = { info: () => {}, warn, error: () => {} };
+  const notifications = await listenForJobs(database.url, onNotify, logger);
+  // close を 2 回呼ぶと接続の end も 2 回呼ぶので、テストとテストの後の両方から呼んでも閉じるのは 1 回にする。
+  const { promise: requested, resolve: request } = Promise.withResolvers<void>();
+  const closed = requested.then(() => notifications.close());
+  const close = () => (request(), closed);
+  // onTestFinished は afterEach の後に動くので、偽のタイマーは戻り、DB への接続も許されている。
+  onTestFinished(async () => {
+    await close();
+    // 閉じた接続のバックエンドが消えるのを待つ。残っていると、次のテストが切る接続を 1 つに決められない。
+    await vi.waitFor(async () => expect(await listeners()).toBe(0), { interval: 5 });
+  });
+  return {
+    notifications: { close },
+    notified: () => onNotify.mock.calls.length,
+    warned: () => warn.mock.calls.length,
   };
-  const notifications = await listenForJobs(
-    database.url,
-    () => {
-      counts.notified += 1;
-    },
-    logger,
-  );
-  open = [...open, notifications];
-  const close = async () => {
-    open = open.filter((n) => n !== notifications);
-    await notifications.close();
-  };
-  return { notifications: { close }, notified: () => counts.notified, warned: () => counts.warned };
 }
 
 async function enqueue(): Promise<void> {

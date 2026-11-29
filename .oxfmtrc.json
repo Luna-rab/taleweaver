@@ -4,8 +4,8 @@
   "ignorePatterns": [
     "**/dist/**",
     "**/coverage/**",
-    "**/reports/**",
-    "**/.stryker-tmp/**",
+    "backend/reports/**",
+    "backend/.stryker-tmp/**",
     "backend/drizzle/**",
     "package-lock.json"
   ]

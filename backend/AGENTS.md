@@ -77,4 +77,5 @@ DDD のトリレンマ（[参考](https://zenn.dev/kawasima/articles/souther-ddd
 - 型で起きないと分かっている分岐（網羅した switch の `assertNever` など）は、テストを書かずに `/* v8 ignore next -- @preserve <理由> */` で外す。`@preserve` を付けないと、vitest が TypeScript を変換するときにコメントを消して効かない。
 - 振る舞いを確かめないテストは書かない。設定の値をそのまま比べるテストや、ログの文言を一字一句比べるテストは、網羅率が上がっても書かない。
 - DB を使うテストは、`__tests__/helpers/test-database.ts` の `createTestDatabase` で、そのテストだけの DB を作る。テストを並べて動かしても行が混ざらない。TEST_DATABASE_URL の DB を使い、開発用の DATABASE_URL にはつながない。
+- テストを動かすには、DB を使わないテストだけを選んだときも Postgres と TEST_DATABASE_URL（なければ `.env.development` から読む）が要る。マイグレーションを当てたテンプレートの DB を、vitest の globalSetup が毎回用意するため。
 - `npm run test:mutation`（Stryker）で、テストが実装の変化を見落とさないかを確かめる。TypeScript 7 には Stryker が使う compiler API がないので、型検査の checker は使わない。型で起きない変化が生き残ることがある。

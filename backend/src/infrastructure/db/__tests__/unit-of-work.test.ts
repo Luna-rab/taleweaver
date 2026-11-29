@@ -1,5 +1,5 @@
 import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { UniqueKeyConflictError } from "../../../domain/ports/unique-key-conflict-error.js";
 import { ImageDimensions } from "../../../domain/value-objects/image-dimensions.js";
@@ -71,34 +71,23 @@ describe("DrizzleUnitOfWork", () => {
 
   describe("仕事の積み先", () => {
     let listener: Client;
-    let received: number;
-    let onNotification: () => void;
+    const notification = vi.fn();
+    const received = () => notification.mock.calls.length;
 
     beforeAll(async () => {
       listener = new Client({ connectionString: database.url });
       await listener.connect();
       await listener.query(`LISTEN ${JOB_CHANNEL}`);
-      received = 0;
-      onNotification = () => {};
-      listener.on("notification", () => {
-        received += 1;
-        onNotification();
-      });
+      listener.on("notification", notification);
     });
 
     afterAll(async () => {
       await listener.end();
     });
 
-    function nextNotification(): Promise<void> {
-      return new Promise((resolve) => {
-        onNotification = resolve;
-      });
-    }
-
     it("積んだ仕事はコミットするとすぐ拾え、コミットしたときだけ通知が届く", async () => {
       const queue = new DrizzleJobQueue(database.db);
-      const before = received;
+      const before = received();
 
       await expect(
         uow.run(async (tx) => {
@@ -106,17 +95,16 @@ describe("DrizzleUnitOfWork", () => {
           throw new Error("ロールバックさせる");
         }),
       ).rejects.toThrow();
-      const notified = nextNotification();
       await uow.run((tx) =>
         tx.jobs.enqueue([
           { kind: "committed", payload: { id: "a" } },
           { kind: "committed", payload: { id: "b" } },
         ]),
       );
-      await notified;
+      await vi.waitFor(() => expect(received()).toBeGreaterThan(before), { interval: 1 });
 
       // 通知はコミットした順に届くので、ロールバックした分が送られていれば先に届いている。
-      expect(received - before).toBe(1);
+      expect(received() - before).toBe(1);
       const claimed = await queue.claim(10);
       expect(claimed).toHaveLength(2);
       expect(claimed).toEqual(
