@@ -1,12 +1,8 @@
-import type { Slug } from "../../../../value-objects/slug.js";
-import type { SourceId } from "../../../../value-objects/source-id.js";
 import type { Card } from "../../entities/card.js";
-import type { CardFaceKeys, FaceKeys } from "../../operations.js";
-
-type Face = { readonly sourceId: SourceId; readonly slug: Slug };
+import type { CardAndEditionFaceKeys, FaceKeys } from "../../operations.js";
 
 /** メモリ上の repository 用に、findCardIdsByFaceKeys と同じ比べ方で、カードがどれかの面を持つかを返す。 */
-export function hasFaceKey(card: Card, keys: CardFaceKeys): boolean {
+export function hasFaceKey(card: Card, keys: CardAndEditionFaceKeys): boolean {
   const editionFaces = card.editions.flatMap((e) => [
     e.front,
     ...(e.back === null ? [] : [e.back]),
@@ -17,6 +13,9 @@ export function hasFaceKey(card: Card, keys: CardFaceKeys): boolean {
   );
 }
 
-function matches(faces: readonly Face[], keys: FaceKeys): boolean {
+function matches<SourceId extends string, Slug extends string>(
+  faces: readonly { readonly sourceId: SourceId; readonly slug: Slug }[],
+  keys: FaceKeys<SourceId, Slug>,
+): boolean {
   return faces.some((f) => keys.sourceIds.includes(f.sourceId) || keys.slugs.includes(f.slug));
 }

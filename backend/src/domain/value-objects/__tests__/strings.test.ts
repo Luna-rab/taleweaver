@@ -2,19 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import { CalendarDate } from "../calendar-date.js";
 import { CardClass } from "../card-class.js";
+import { CardEditionFaceSlug } from "../card-edition-face-slug.js";
+import { CardEditionFaceSourceId } from "../card-edition-face-source-id.js";
+import { CardFaceSlug } from "../card-face-slug.js";
+import { CardFaceSourceId } from "../card-face-source-id.js";
+import { CardSetSourceId } from "../card-set-source-id.js";
 import { CardType } from "../card-type.js";
 import { Element } from "../element.js";
 import { ImageContentType } from "../image-content-type.js";
 import { ImageSourcePath } from "../image-source-path.js";
 import { RulingTitle } from "../ruling-title.js";
-import { Slug } from "../slug.js";
-import { SourceId } from "../source-id.js";
 import { RuleViolation } from "../utils/rule-violation.js";
 
 // 文字列を持つ value object の規則を、境界の値で確かめる。受け付ける値はそのまま返し、受け付けない値は
 // RuleViolation を投げる（集約が rejected に変える）。
 
-describe("SourceId", () => {
+describe.each([
+  ["CardFaceSourceId", CardFaceSourceId],
+  ["CardEditionFaceSourceId", CardEditionFaceSourceId],
+  ["CardSetSourceId", CardSetSourceId],
+] as const)("%s", (_, SourceId) => {
   it("大文字小文字を区別したまま受け付ける", () => {
     expect(SourceId("Wa5g8PP0Q1")).toBe("Wa5g8PP0Q1");
   });
@@ -24,7 +31,10 @@ describe("SourceId", () => {
   });
 });
 
-describe("Slug", () => {
+describe.each([
+  ["CardFaceSlug", CardFaceSlug],
+  ["CardEditionFaceSlug", CardEditionFaceSlug],
+] as const)("%s", (_, Slug) => {
   it("空白のない文字列を受け付ける", () => {
     expect(Slug("lorraine-blademaster")).toBe("lorraine-blademaster");
   });

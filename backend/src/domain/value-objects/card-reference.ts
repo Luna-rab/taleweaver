@@ -1,5 +1,5 @@
+import type { CardFaceSlug } from "./card-face-slug.js";
 import type { ReferenceKind } from "./reference-kind.js";
-import type { Slug } from "./slug.js";
 import { type Brand, createBrand } from "./utils/brand.js";
 
 /**
@@ -10,7 +10,7 @@ import { type Brand, createBrand } from "./utils/brand.js";
 export type CardReference = Brand<
   {
     readonly kind: ReferenceKind;
-    readonly targetSlug: Slug;
+    readonly targetSlug: CardFaceSlug;
   },
   "CardReference"
 >;

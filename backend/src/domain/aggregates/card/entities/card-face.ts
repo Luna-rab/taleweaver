@@ -1,14 +1,14 @@
 import { CardCharacteristics } from "../../../value-objects/card-characteristics.js";
 import { CardClass } from "../../../value-objects/card-class.js";
 import { CardCost } from "../../../value-objects/card-cost.js";
+import { CardFaceSlug } from "../../../value-objects/card-face-slug.js";
+import { CardFaceSourceId } from "../../../value-objects/card-face-source-id.js";
 import { CardName } from "../../../value-objects/card-name.js";
 import { CardSpeed } from "../../../value-objects/card-speed.js";
 import { CardType } from "../../../value-objects/card-type.js";
 import { EffectText } from "../../../value-objects/effect-text.js";
 import { Element } from "../../../value-objects/element.js";
 import { PlainEffectText } from "../../../value-objects/plain-effect-text.js";
-import { Slug } from "../../../value-objects/slug.js";
-import { SourceId } from "../../../value-objects/source-id.js";
 import { StatValue } from "../../../value-objects/stat-value.js";
 import { Subtype } from "../../../value-objects/subtype.js";
 import type { CardFaceSnapshot } from "../commands.js";
@@ -18,8 +18,8 @@ import type { CardFaceSnapshot } from "../commands.js";
  * 同じ側の面として追う。照合には表の面の sourceId と slug を使う。
  */
 export type CardFace = {
-  readonly sourceId: SourceId;
-  readonly slug: Slug;
+  readonly sourceId: CardFaceSourceId;
+  readonly slug: CardFaceSlug;
   readonly characteristics: CardCharacteristics;
   readonly effectRaw: PlainEffectText | null;
   readonly sourceUpdatedAt: Date;
@@ -28,8 +28,8 @@ export type CardFace = {
 /** 業務の規則に合わない値があれば RuleViolation を投げる。 */
 export function parseCardFace(face: CardFaceSnapshot): CardFace {
   return {
-    sourceId: SourceId(face.sourceId),
-    slug: Slug(face.slug),
+    sourceId: CardFaceSourceId(face.sourceId),
+    slug: CardFaceSlug(face.slug),
     characteristics: CardCharacteristics({
       name: CardName(face.name),
       elements: face.elements.map((e) => Element(e)),

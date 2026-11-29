@@ -8,7 +8,7 @@ import type { CardSetId } from "../../../domain/value-objects/card-set-id.js";
 import type { CardSetLanguage } from "../../../domain/value-objects/card-set-language.js";
 import type { CardSetName } from "../../../domain/value-objects/card-set-name.js";
 import type { CardSetPrefix } from "../../../domain/value-objects/card-set-prefix.js";
-import type { SourceId } from "../../../domain/value-objects/source-id.js";
+import type { CardSetSourceId } from "../../../domain/value-objects/card-set-source-id.js";
 import type { Tx } from "../client.js";
 import { cardSets } from "../schema.js";
 
@@ -21,7 +21,7 @@ export class DrizzleCardSetRepository implements CardSetRepository {
     this.#tx = tx;
   }
 
-  async findBySourceId(sourceId: SourceId): Promise<CardSet | null> {
+  async findBySourceId(sourceId: CardSetSourceId): Promise<CardSet | null> {
     const [row] = await this.#tx.select().from(cardSets).where(eq(cardSets.sourceId, sourceId));
     return row === undefined ? null : toCardSet(row);
   }
@@ -31,7 +31,7 @@ export class DrizzleCardSetRepository implements CardSetRepository {
     return row === undefined ? null : toCardSet(row);
   }
 
-  async findIdBySourceId(sourceId: SourceId): Promise<CardSetId | null> {
+  async findIdBySourceId(sourceId: CardSetSourceId): Promise<CardSetId | null> {
     const [row] = await this.#tx
       .select({ id: cardSets.id })
       .from(cardSets)
@@ -66,7 +66,7 @@ function toCardSet(row: Row): CardSet {
   return {
     id: row.id as CardSetId,
     version: row.version,
-    sourceId: row.sourceId as SourceId,
+    sourceId: row.sourceId as CardSetSourceId,
     prefix: row.prefix as CardSetPrefix,
     name: row.name as CardSetName,
     language: row.language as CardSetLanguage,

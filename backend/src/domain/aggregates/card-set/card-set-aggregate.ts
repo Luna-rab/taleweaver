@@ -4,7 +4,7 @@ import { CalendarDate } from "../../value-objects/calendar-date.js";
 import { CardSetLanguage } from "../../value-objects/card-set-language.js";
 import { CardSetName } from "../../value-objects/card-set-name.js";
 import { CardSetPrefix } from "../../value-objects/card-set-prefix.js";
-import { SourceId } from "../../value-objects/source-id.js";
+import { CardSetSourceId } from "../../value-objects/card-set-source-id.js";
 import { ensure } from "../../value-objects/utils/rule-violation.js";
 import { assertNever } from "../assert-never.js";
 import { type BoundDecision, decide } from "../decision.js";
@@ -102,7 +102,7 @@ type ParsedCardSet = Omit<CardSet, "id" | "version">;
 /** 取得元のセット 1 つ分を value object に変える。規則に合わなければ RuleViolation を投げる。 */
 function parseSnapshot(snapshot: CardSetSnapshot): ParsedCardSet {
   return {
-    sourceId: SourceId(snapshot.sourceId),
+    sourceId: CardSetSourceId(snapshot.sourceId),
     prefix: CardSetPrefix(snapshot.prefix),
     name: CardSetName(snapshot.name),
     language: CardSetLanguage(snapshot.language),
