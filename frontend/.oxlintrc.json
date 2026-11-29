@@ -15,7 +15,64 @@
     {
       "files": ["src/**"],
       "rules": {
-        "import/no-relative-parent-imports": "error"
+        "import/no-relative-parent-imports": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@tanstack/*"],
+                "message": "TanStack Query は features の use-*.ts の hook から使う（frontend/AGENTS.md）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/app/**", "src/features/*/use-*.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": ["src/features/*/domain/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "react",
+                  "react-dom",
+                  "react/*",
+                  "@xyflow/*",
+                  "yjs",
+                  "@tanstack/*",
+                  "@/infrastructure/**"
+                ],
+                "message": "domain は純粋な TypeScript に保つ（frontend/AGENTS.md）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/infrastructure/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react-dom", "react/*", "@tanstack/*", "@/features/**"],
+                "message": "infrastructure は React と features に依存しない（frontend/AGENTS.md）"
+              }
+            ]
+          }
+        ]
       }
     },
     {

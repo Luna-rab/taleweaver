@@ -1,6 +1,6 @@
 # AGENTS.md
 
-backend の規約は `backend/AGENTS.md`、ドメインの知識は `backend/docs/` にある。
+backend の規約は `backend/AGENTS.md`、ドメインの知識は `backend/docs/` にある。frontend の規約は `frontend/AGENTS.md` にある。
 
 ## 変更を確かめる
 
