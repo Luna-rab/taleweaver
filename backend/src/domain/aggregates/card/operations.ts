@@ -26,3 +26,14 @@ export type CardOperations = {
   newCardId(): CardId;
   newCardEditionId(): CardEditionId;
 };
+
+/** SyncCard の照合と作成に要る操作。findById は load だけが使う。 */
+export type SyncCardOperations = Pick<
+  CardOperations,
+  | "findByFrontSourceId"
+  | "findByFrontSlug"
+  | "isInCurrentFetch"
+  | "findSetIdBySourceId"
+  | "newCardId"
+  | "newCardEditionId"
+>;
