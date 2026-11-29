@@ -1,15 +1,21 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
+import { inject } from "vitest";
+import type { TestProject } from "vitest/node";
 
 import { type Database, connect } from "../../client.js";
 
-// テストはどれもこのデータベースを使い、ドキュメントの名前を randomUUID で分ける。
-const DATABASE = "taleweaver_collab_test";
+declare module "vitest" {
+  export interface ProvidedContext {
+    testDatabaseUrl: string;
+  }
+}
 
-/** TEST_DATABASE_URL の Postgres の、テスト用のデータベースの URL を返す。開発用の DATABASE_URL には決してつながない。 */
-function testDatabaseUrl(database?: string): string {
+/** TEST_DATABASE_URL の Postgres の URL を返す。開発用の DATABASE_URL には決してつながない。 */
+function testServerUrl(database?: string): string {
   // vitest は .env.development を読まないので、ここで読む。すでにある環境変数は上書きされない。
   if (process.env.TEST_DATABASE_URL === undefined && existsSync(".env.development")) {
     process.loadEnvFile(".env.development");
@@ -21,25 +27,35 @@ function testDatabaseUrl(database?: string): string {
   return parsed.toString();
 }
 
-/** テスト用のデータベースを作り直し、マイグレーションを当てる。vitest の globalSetup から呼ぶ。 */
-export async function prepareTestDatabase(): Promise<void> {
-  const admin = new Client({ connectionString: testDatabaseUrl() });
-  await admin.connect();
+async function admin(sql: string): Promise<void> {
+  const client = new Client({ connectionString: testServerUrl() });
+  await client.connect();
   try {
-    await admin.query(`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
-    await admin.query(`CREATE DATABASE ${DATABASE}`);
+    await client.query(sql);
   } finally {
-    await admin.end();
+    await client.end();
   }
-  const { db, close } = connect(testDatabaseUrl(DATABASE));
+}
+
+/**
+ * テストの実行ごとにデータベースを作ってマイグレーションを当て、終わったら消す。vitest の globalSetup から呼ぶ。
+ * 実行ごとに名前を変えるのは、VS Code の Vitest の watch とターミナルの実行が重なっても、互いのデータベースを消さないため。
+ * テストはどれもこのデータベースを使い、ドキュメントの名前を randomUUID で分ける。
+ */
+export async function setupTestDatabase(project: TestProject): Promise<() => Promise<void>> {
+  const name = `taleweaver_collab_test_${randomUUID().replaceAll("-", "")}`;
+  await admin(`CREATE DATABASE ${name}`);
+  const { db, close } = connect(testServerUrl(name));
   try {
     await migrate(db, { migrationsFolder: "drizzle" });
   } finally {
     await close();
   }
+  project.provide("testDatabaseUrl", testServerUrl(name));
+  return () => admin(`DROP DATABASE ${name} WITH (FORCE)`);
 }
 
-/** テスト用のデータベースにつなぐ。 */
+/** この実行のテスト用のデータベースにつなぐ。 */
 export function connectTestDatabase(): { db: Database; close: () => Promise<void> } {
-  return connect(testDatabaseUrl(DATABASE));
+  return connect(inject("testDatabaseUrl"));
 }

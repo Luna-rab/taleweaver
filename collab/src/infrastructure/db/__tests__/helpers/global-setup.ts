@@ -1,1 +1,1 @@
-export { prepareTestDatabase as default } from "./test-database.js";
+export { setupTestDatabase as default } from "./test-database.js";
