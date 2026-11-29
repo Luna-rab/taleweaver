@@ -52,18 +52,27 @@ beforeAll(async () => {
   await uow.run((tx) => tx.cardSets.save(set));
   await uow.run((tx) => tx.images.save(picture));
 
-  aardvark = card("Aardvark", { withdrawnAt: WITHDRAWN_AT });
+  aardvark = card("Aardvark", {
+    back: face("Aardvark Back"),
+    editions: [edition({ isDefault: true, back: true })],
+    withdrawnAt: WITHDRAWN_AT,
+  });
+  beta1 = card("Beta");
+  beta2 = card("Beta");
   alpha = card("Alpha", {
     back: face("Alpha Back"),
     rulings: [ruling("first"), ruling("second")],
-    references: [reference("TOKEN", "ash"), reference("SUMMON", "baby-slime")],
+    // 裏の面の slug・取り下げたカード・行き先のない slug（取得元に実在する）を指す参照。
+    references: [
+      reference("TOKEN", "crystal-mastery"),
+      reference("SUMMON", aardvark.back!.slug),
+      reference("MASTERY", beta1.front.slug),
+    ],
     editions: [
       edition({ isDefault: true, imageId: picture.id, back: true }),
       edition({ withdrawnAt: WITHDRAWN_AT, back: true }),
     ],
   });
-  beta1 = card("Beta");
-  beta2 = card("Beta");
   // 既定がなく、先に登録したエディションを取り下げている。
   gamma = card("Gamma", {
     editions: [edition({ withdrawnAt: WITHDRAWN_AT }), edition({}), edition({})],
@@ -171,7 +180,7 @@ function byId<T extends { id: string }>(xs: readonly T[]): T[] {
   return xs.toSorted((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** 保存したカードの、API が返す形。 */
+/** 保存したカードの、API が返す形。参照を持つのは alpha だけ。 */
 function view(c: Card, defaultEdition: CardEdition): CardView {
   return {
     id: c.id,
@@ -179,7 +188,15 @@ function view(c: Card, defaultEdition: CardEdition): CardView {
     back: c.back === null ? null : cardFaceView(c.back),
     legality: c.legality,
     rulings: c.rulings,
-    references: c.references,
+    // 種類と参照先の slug の順に並べ、slug をカードの id に直す。
+    references:
+      c === alpha
+        ? [
+            { kind: ReferenceKind("MASTERY"), targetCardId: beta1.id },
+            { kind: ReferenceKind("SUMMON"), targetCardId: aardvark.id },
+            { kind: ReferenceKind("TOKEN"), targetCardId: null },
+          ]
+        : [],
     defaultEdition: editionView(defaultEdition),
     editionIds: byId(c.editions.filter((e) => e.withdrawnAt === null)).map((e) => e.id),
   };
@@ -237,11 +254,7 @@ describe("DrizzleCatalogQueries", () => {
         byId(c.editions)[0]!;
 
       expect(page.items).toEqual(
-        [alpha, ...byId([beta1, beta2]), delta, gamma].map((c) => ({
-          ...view(c, defaultOf(c)),
-          // 参照は種類と参照先の順に並べる。
-          references: c.references.toSorted((a, b) => (a.kind < b.kind ? -1 : 1)),
-        })),
+        [alpha, ...byId([beta1, beta2]), delta, gamma].map((c) => view(c, defaultOf(c))),
       );
     });
 
@@ -261,16 +274,10 @@ describe("DrizzleCatalogQueries", () => {
       });
     });
 
-    it("裏の面・裁定・参照・画像を含めて返す", async () => {
+    it("参照先の slug を、どちらかの面がその slug のカードの id に直す。行き先のない参照は null にする", async () => {
       const page = await queries.listCards({ limit: 1, offset: 0 });
 
-      expect(page.items).toEqual([
-        {
-          ...view(alpha, alpha.editions[0]!),
-          // 参照は種類と参照先の順に並べる。
-          references: [alpha.references[1], alpha.references[0]],
-        },
-      ]);
+      expect(page.items).toEqual([view(alpha, alpha.editions[0]!)]);
     });
   });
 

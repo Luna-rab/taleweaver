@@ -4,7 +4,6 @@ import type { CardEditionFaceSourceId } from "../../domain/value-objects/card-ed
 import type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
 import type { CardFaceSourceId } from "../../domain/value-objects/card-face-source-id.js";
 import type { CardId } from "../../domain/value-objects/card-id.js";
-import type { CardReference } from "../../domain/value-objects/card-reference.js";
 import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
 import type { CardSetLanguage } from "../../domain/value-objects/card-set-language.js";
 import type { CardSetName } from "../../domain/value-objects/card-set-name.js";
@@ -15,6 +14,7 @@ import type { FlavorText } from "../../domain/value-objects/flavor-text.js";
 import type { Illustrator } from "../../domain/value-objects/illustrator.js";
 import type { Legality } from "../../domain/value-objects/legality.js";
 import type { Rarity } from "../../domain/value-objects/rarity.js";
+import type { ReferenceKind } from "../../domain/value-objects/reference-kind.js";
 import type { Ruling } from "../../domain/value-objects/ruling.js";
 
 // API が返すカタログの形。集約の状態ではなく、画面が読む形にした読み取り専用のモデル。
@@ -27,7 +27,7 @@ export type CardView = {
   readonly back: CardFaceView | null;
   readonly legality: Legality;
   readonly rulings: readonly Ruling[];
-  readonly references: readonly CardReference[];
+  readonly references: readonly CardReferenceView[];
   /**
    * 既定のエディション。既定のないカードが取得元に実在するので、そのときは取り下げていないエディションのうち
    * id の最も小さいものを返す。すべて取り下げていれば、取り下げたものから選ぶ。
@@ -36,6 +36,16 @@ export type CardView = {
   readonly defaultEdition: CardEditionView;
   /** 取り下げていないエディションの id を、id の順に並べる。 */
   readonly editionIds: readonly CardEditionId[];
+};
+
+/**
+ * このカードが生成・参照する別のカード。DB は取得元の slug のまま持ち（docs/card-aggregate.md の「参照」）、
+ * 読むときにカードの id に直す。
+ */
+export type CardReferenceView = {
+  readonly kind: ReferenceKind;
+  /** 参照先のカード。取り下げたカードも指す。null は参照先のカードがまだない（取得元に無いものも実在する）。 */
+  readonly targetCardId: CardId | null;
 };
 
 export type CardFaceView = {

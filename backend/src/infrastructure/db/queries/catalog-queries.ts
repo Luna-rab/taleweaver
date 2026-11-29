@@ -23,10 +23,11 @@ import type { FlavorText } from "../../../domain/value-objects/flavor-text.js";
 import type { Illustrator } from "../../../domain/value-objects/illustrator.js";
 import type { Legality } from "../../../domain/value-objects/legality.js";
 import type { Rarity } from "../../../domain/value-objects/rarity.js";
+import type { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
 import type { StorageKey } from "../../../domain/value-objects/storage-key.js";
 import { imagePath } from "../../storage/storage-key.js";
 import type { Database, Tx } from "../client.js";
-import { toCharacteristics, toReference, toRuling } from "../repositories/card-rows.js";
+import { toCharacteristics, toRuling } from "../repositories/card-rows.js";
 import {
   cardEditionFaces,
   cardEditions,
@@ -123,9 +124,16 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       .from(cardRulings)
       .where(inArray(cardRulings.cardId, [...ids]))
       .orderBy(asc(cardRulings.position));
+    // 参照先は slug で持つので、どちらかの面がその slug のカードに直す。面の slug は表裏を通して一意なので、
+    // 1 つの参照に 2 枚は当たらない。
     const references = await tx
-      .select()
+      .select({
+        fromCardId: cardReferences.fromCardId,
+        kind: cardReferences.kind,
+        targetCardId: cardFaces.cardId,
+      })
       .from(cardReferences)
+      .leftJoin(cardFaces, eq(cardFaces.slug, cardReferences.toSlug))
       .where(inArray(cardReferences.fromCardId, [...ids]))
       .orderBy(asc(cardReferences.kind), asc(cardReferences.toSlug));
     const editions = await tx
@@ -154,7 +162,12 @@ export class DrizzleCatalogQueries implements CatalogQueries {
           /* v8 ignore next -- @preserve save は legality に必ずオブジェクトを書くので、NULL の行はできない */
           legality: (root.legality ?? {}) as Legality,
           rulings: rulings.filter((r) => r.cardId === root.id).map(toRuling),
-          references: references.filter((r) => r.fromCardId === root.id).map(toReference),
+          references: references
+            .filter((r) => r.fromCardId === root.id)
+            .map((r) => ({
+              kind: r.kind as ReferenceKind,
+              targetCardId: r.targetCardId as CardId | null,
+            })),
           defaultEdition: this.#editionView(chosen, faceRows),
           editionIds: active.map((e) => e.id as CardEditionId),
         };
