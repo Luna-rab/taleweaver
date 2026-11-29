@@ -1,6 +1,6 @@
 # AGENTS.md
 
-backend の規約は `backend/AGENTS.md`、ドメインの知識は `backend/docs/` にある。
+backend の規約は `backend/AGENTS.md`、ドメインの知識は `backend/docs/` にある。共同編集のサーバーの規約は `collab/AGENTS.md` にある。
 
 ## 変更を確かめる
 
@@ -11,6 +11,8 @@ npm run format:check
 npm run lint
 npm run typecheck -w backend
 npm run test -w backend -- --run
+npm run typecheck -w collab
+npm run test -w collab -- --run
 ```
 
 ## コミット

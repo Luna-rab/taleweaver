@@ -27,6 +27,11 @@ services:
     # postgres:18 はデータを /var/lib/postgresql/18/docker に書く。/var/lib/postgresql/data にマウントするとデータがボリュームの外に出る
     volumes:
       - db-data:/var/lib/postgresql
+    # POSTGRES_DB は 1 つしか作れないので、collab のデータベースは初期化の SQL で作る。
+    # 初期化の SQL は、ボリュームが空のときにしか動かない。
+    configs:
+      - source: db-create-collab
+        target: /docker-entrypoint-initdb.d/create-collab.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d taleweaver"]
       interval: 5s
@@ -86,6 +91,9 @@ services:
 # リポジトリを Docker のボリュームにクローンした devcontainer では、bind マウントの元のパスが Docker ホストに無い。
 # Docker はそこに空のディレクトリを作ってマウントし、SeaweedFS は設定を読めずに終了する。
 configs:
+  db-create-collab:
+    content: |
+      CREATE DATABASE taleweaver_collab;
   # 書き込みには鍵を求め、taleweaver-images の読み取りだけは署名なしで通す。
   # Vite の /images のプロキシは署名を付けずに中継するので、署名なしの読み取りが要る。
   storage-s3-identities:
