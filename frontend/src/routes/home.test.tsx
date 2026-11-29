@@ -5,13 +5,12 @@ import { expect, test } from "vitest";
 
 import { routes } from "@/app/router";
 
-test("/ を開くと、ヘッダーとフッターの間に見出しとボタンが表示される", () => {
+test("/ を開くと、ヘッダーの下に見出しとボタンが表示される", () => {
   const router = createMemoryRouter(routes, { initialEntries: ["/"] });
 
   render(<RouterProvider router={router} />);
 
   expect(screen.getByRole("banner")).toBeInTheDocument();
-  expect(screen.getByRole("contentinfo")).toBeInTheDocument();
 
   const main = within(screen.getByRole("main"));
   expect(main.getByRole("heading", { name: "Taleweaver" })).toBeInTheDocument();
