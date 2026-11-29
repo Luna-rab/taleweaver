@@ -30,7 +30,11 @@ export type JobFailure = {
  * 呼ばれなければ（プロセスが落ちたなど）また拾える。
  */
 export interface JobQueue {
-  /** 実行してよい仕事を limit 件まで拾う。なければ空の配列を返す。 */
+  /**
+   * 実行してよい仕事を limit 件まで拾う。なければ空の配列を返す。
+   * 行の形（id・kind・attempts）が合わない仕事は返さず、試し直さない失敗として記録する。1 件の壊れた行で
+   * ほかの仕事が止まらないようにするため。
+   */
   claim(limit: number): Promise<readonly Job[]>;
   /** 終わった仕事を消す。 */
   complete(job: Job): Promise<void>;

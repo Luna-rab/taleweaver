@@ -130,4 +130,20 @@ describe("DrizzleJobQueue", () => {
     await expire(job);
     expect(await queue.claim(10)).toEqual([]);
   });
+
+  it("形の合わない行は返さずに試し直さない失敗として記録し、ほかの仕事は返す", async () => {
+    await enqueue(request("broken"), request("ok"));
+    // 拾うと 1 増えるので、-5 は拾った後も試行の回数として合わない。
+    await database.db.execute(sql`UPDATE ${policyJobs} SET attempts = -5 WHERE kind = 'broken'`);
+
+    expect((await queue.claim(10)).map((j) => j.kind)).toEqual(["ok"]);
+    const [broken] = await database.db
+      .select()
+      .from(policyJobs)
+      .where(eq(policyJobs.kind, "broken"));
+    expect(broken).toMatchObject({
+      lastError: expect.stringContaining("CorruptRowError"),
+      failedAt: expect.any(Date),
+    });
+  });
 });

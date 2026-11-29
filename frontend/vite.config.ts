@@ -22,16 +22,17 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       proxy: {
         // backend の API を同じオリジンに中継し、CORS の設定なしに呼べるようにする。localhost は ::1 に解決されるので IPv4 で指す。
-        "/api": { target: "http://127.0.0.1:3000" },
+        // キーは前方一致なので、末尾の / まで書き、/api-keys のような画面のパスを中継しないようにする。
+        "/api/": { target: "http://127.0.0.1:3000" },
         // 本番では配信側（CDN やリバースプロキシ）が /images/* を画像のバケットに振り分ける。
         // 開発でも同じパスをストレージに中継し、frontend が環境ごとに画像の URL を変えずに済むようにする。
         ...(env.S3_ENDPOINT && env.IMAGES_BUCKET
           ? {
-              "/images": {
+              "/images/": {
                 target: env.S3_ENDPOINT,
                 changeOrigin: true,
                 rewrite: (requestPath: string) =>
-                  requestPath.replace(/^\/images/, `/${env.IMAGES_BUCKET}`),
+                  requestPath.replace(/^\/images\//, `/${env.IMAGES_BUCKET}/`),
               },
             }
           : {}),

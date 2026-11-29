@@ -3,8 +3,10 @@ import { z } from "zod";
 
 import type { Job, JobFailure, JobQueue } from "../../application/ports/job-queue.js";
 import type { Database } from "./client.js";
-import { parseRows } from "./rows/corrupt-row.js";
+import { parseRow } from "./rows/corrupt-row.js";
 import { policyJobs } from "./schema.js";
+
+const jobIdRowSchema = z.object({ id: z.uuid() });
 
 // payload は処理する側が確かめる（Job の JSDoc）。
 const jobRowSchema = z.object({
@@ -40,7 +42,26 @@ export class DrizzleJobQueue implements JobQueue {
       )
       RETURNING id, kind, payload, attempts
     `);
-    return parseRows("policy_jobs", jobRowSchema, rows);
+    const parsed = rows.map((row) => ({
+      // id は uuid の NOT NULL の列なので、ほかの列が壊れていても失敗を記録する先は分かる。
+      id: parseRow("policy_jobs", jobIdRowSchema, row).id,
+      result: jobRowSchema.safeParse(row),
+    }));
+    await Promise.all(
+      parsed.flatMap(({ id, result }) =>
+        result.success
+          ? []
+          : [this.#markCorrupt(id, `CorruptRowError: ${z.prettifyError(result.error)}`)],
+      ),
+    );
+    return parsed.flatMap(({ result }) => (result.success ? [result.data] : []));
+  }
+
+  async #markCorrupt(id: string, error: string): Promise<void> {
+    await this.#db
+      .update(policyJobs)
+      .set({ lastError: error, failedAt: sql`now()` })
+      .where(eq(policyJobs.id, id));
   }
 
   async complete(job: Job): Promise<void> {

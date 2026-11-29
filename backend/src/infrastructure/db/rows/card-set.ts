@@ -10,10 +10,8 @@ import { CardSetSourceId } from "../../../domain/value-objects/card-set-source-i
 
 const cardSetIdSchema = z.uuid().transform(CardSetId);
 
-/** セットの id の列だけを選んだ行。 */
 export const cardSetIdRowSchema = z.object({ id: cardSetIdSchema });
 
-/** card_sets の行。 */
 export const cardSetRowSchema = z.object({
   id: cardSetIdSchema,
   version: z.number().int().positive(),

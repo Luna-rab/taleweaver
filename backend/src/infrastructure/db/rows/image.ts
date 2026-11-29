@@ -8,7 +8,6 @@ import { ImageDimensions } from "../../../domain/value-objects/image-dimensions.
 import { ImageId } from "../../../domain/value-objects/image-id.js";
 import { StorageKey } from "../../../domain/value-objects/storage-key.js";
 
-/** images の行。 */
 export const imageRowSchema = z
   .object({
     id: z.uuid().transform(ImageId),

@@ -8,6 +8,13 @@
       "when": 1795938567250,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795954736925,
+      "tag": "0001_cards_legality_not_null",
+      "breakpoints": true
     }
   ]
 }

@@ -27,13 +27,11 @@ export const cardIdSchema = z.uuid().transform(CardId);
 export const editionIdSchema = z.uuid().transform(CardEditionId);
 const sideSchema = z.enum(["front", "back"]);
 
-/** カードの id の列だけを選んだ行。 */
 export const cardIdRowSchema = z.object({ id: cardIdSchema });
 
 export const cardRowSchema = z.object({
   id: cardIdSchema,
   version: z.number().int().positive(),
-  // 列は NULL を許すが、save は必ずオブジェクトを書く。
   legality: z.record(z.string(), z.number()).transform(Legality),
   withdrawnAt: z.date().nullable(),
 });
