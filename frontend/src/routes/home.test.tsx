@@ -3,7 +3,7 @@ import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { expect, test } from "vitest";
 
-import { routes } from "@/router";
+import { routes } from "@/app/router";
 
 test("/ を開くと、ヘッダーとフッターの間に見出しとボタンが表示される", () => {
   const router = createMemoryRouter(routes, { initialEntries: ["/"] });
