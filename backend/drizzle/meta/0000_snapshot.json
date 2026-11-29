@@ -1,5 +1,5 @@
 {
-  "id": "a358e568-ccaa-4dab-a228-5cd8415dfae3",
+  "id": "74e98289-3959-4f0e-b5df-7c2fab108692",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -204,6 +204,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -490,9 +496,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "to_card_id": {
-          "name": "to_card_id",
-          "type": "uuid",
+        "to_slug": {
+          "name": "to_slug",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -504,11 +510,11 @@
         }
       },
       "indexes": {
-        "card_references_to_card_id_idx": {
-          "name": "card_references_to_card_id_idx",
+        "card_references_to_slug_idx": {
+          "name": "card_references_to_slug_idx",
           "columns": [
             {
-              "expression": "to_card_id",
+              "expression": "to_slug",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -533,27 +539,14 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "card_references_to_card_id_cards_id_fk": {
-          "name": "card_references_to_card_id_cards_id_fk",
-          "tableFrom": "card_references",
-          "tableTo": "cards",
-          "columnsFrom": [
-            "to_card_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
-        "card_references_from_card_id_to_card_id_kind_pk": {
-          "name": "card_references_from_card_id_to_card_id_kind_pk",
+        "card_references_from_card_id_to_slug_kind_pk": {
+          "name": "card_references_from_card_id_to_slug_kind_pk",
           "columns": [
             "from_card_id",
-            "to_card_id",
+            "to_slug",
             "kind"
           ]
         }
@@ -639,6 +632,13 @@
           "notNull": true,
           "default": "uuidv7()"
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "source_id": {
           "name": "source_id",
           "type": "text",
@@ -710,18 +710,24 @@
           "notNull": true,
           "default": "uuidv7()"
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "legality": {
           "name": "legality",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "synced_at": {
-          "name": "synced_at",
+        "withdrawn_at": {
+          "name": "withdrawn_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": false
         }
       },
       "indexes": {},
@@ -742,6 +748,13 @@
           "primaryKey": true,
           "notNull": true,
           "default": "uuidv7()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "storage_key": {
           "name": "storage_key",
@@ -773,12 +786,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "source_url": {
-          "name": "source_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source_etag": {
           "name": "source_etag",
           "type": "text",
@@ -805,6 +812,87 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.policy_jobs": {
+      "name": "policy_jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "run_after": {
+          "name": "run_after",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_at": {
+          "name": "failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "policy_jobs_run_after_idx": {
+          "name": "policy_jobs_run_after_idx",
+          "columns": [
+            {
+              "expression": "run_after",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"policy_jobs\".\"failed_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

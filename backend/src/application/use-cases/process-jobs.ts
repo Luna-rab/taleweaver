@@ -33,20 +33,34 @@ export function retryAfterMs(attempts: number): number | null {
  * 拾える仕事がなくなるまで、CONCURRENCY 件ずつ並べて処理する。
  * 失敗して後に回した仕事が、終わるまでの間に拾える時刻になれば、この実行の中で試し直す。
  * signal が中断されたら新しい仕事を拾わず、処理中の仕事が終わるのを待って返す。
+ * キューの操作が例外を投げたら、ほかの処理も新しい仕事を拾うのをやめ、全部が止まってから例外を投げる。
+ * 止まるのを待たずに返すと、呼んだ側が次の処理を始めたり DB の接続を閉じたりする間も、残りが動き続ける。
  */
 export async function processJobs(
   deps: ProcessJobsDeps,
   signal?: AbortSignal,
 ): Promise<ProcessJobsSummary> {
+  const halt = new AbortController();
+  const stopped = signal === undefined ? halt.signal : AbortSignal.any([signal, halt.signal]);
   // 拾った時点で押さえる時間が始まるので、すぐ始める分だけを 1 件ずつ拾う。
   const worker = async (): Promise<readonly Outcome[]> => {
-    if (signal?.aborted) return [];
+    if (stopped.aborted) return [];
     const [job] = await deps.queue.claim(1);
     if (job === undefined) return [];
     const outcome = await runJob(deps, job);
     return [outcome, ...(await worker())];
   };
-  const outcomes = (await Promise.all(Array.from({ length: CONCURRENCY }, worker))).flat();
+  const settled = await Promise.allSettled(
+    Array.from({ length: CONCURRENCY }, () =>
+      worker().catch((error: unknown) => {
+        halt.abort();
+        throw error;
+      }),
+    ),
+  );
+  const failure = settled.find((s) => s.status === "rejected");
+  if (failure !== undefined) throw failure.reason;
+  const outcomes = settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
   const of = (o: Outcome) => outcomes.filter((x) => x === o).length;
   return { completed: of("completed"), retrying: of("retrying"), failed: of("failed") };
 }

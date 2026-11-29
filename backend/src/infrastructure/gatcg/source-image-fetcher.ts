@@ -7,8 +7,9 @@ import type {
 } from "../../application/ports/source-image-fetcher.js";
 import type { ImageSourcePath } from "../../domain/value-objects/image-source-path.js";
 
-// 1 枚のカードの面は最も多くて 17 あり、全部が打ち切られても仕事を押さえる 5 分に収まる長さにする。
-const TIMEOUT_MS = 15_000;
+// 画像の仕事は 1 枚のカードの面（最も多くて 17）を順に取得して置き、仕事を押さえる 5 分に収める。
+// 1 面あたり、ここの 10 秒と置く（s3-image-storage.ts）の 5 秒で 15 秒、17 面で 255 秒にする。
+const TIMEOUT_MS = 10_000;
 
 /** api.gatcg.com の画像を取得する。ETag は付けない。 */
 export class GatcgSourceImageFetcher implements SourceImageFetcher {
@@ -19,7 +20,7 @@ export class GatcgSourceImageFetcher implements SourceImageFetcher {
       prefix: baseUrl,
       // 取り直しは仕事の試し直しに任せる。ここでも取り直すと、1 枚のカードの取得が 5 分に収まらない。
       retry: 0,
-      // ky の timeout は応答が届くまでしか測らない。本文を読み終えるまでを 15 秒に収めるため、signal で打ち切る。
+      // ky の timeout は応答が届くまでしか測らない。本文を読み終えるまでを TIMEOUT_MS に収めるため、signal で打ち切る。
       timeout: false,
       throwHttpErrors: (status) => status !== 404,
     });

@@ -6,6 +6,7 @@ import type { IdGenerator } from "../../domain/ports/id-generator.js";
 import type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../domain/value-objects/card-id.js";
 import { FaceSide } from "../../domain/value-objects/face-side.js";
+import type { ImageId } from "../../domain/value-objects/image-id.js";
 import type { ImageSourcePath } from "../../domain/value-objects/image-source-path.js";
 import type { ImageStorage } from "../ports/image-storage.js";
 import type { Logger } from "../ports/logger.js";
@@ -97,12 +98,18 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
   await deps.storage.put(state.storageKey, bytes, state.contentType);
 
   await deps.unitOfWork.run(async (tx) => {
+    // 前の面を結び付けると版が上がるので、面ごとにこのトランザクションで読み直す。
+    const card = await CardAggregate.load(cardId, { findById: (id) => tx.cards.findById(id) });
+    // 同じカードの別の仕事（全エディションの仕事と、足したエディションの仕事など）が、取得している間に
+    // 先に結び付けていれば、済んだものとして画像を保存しない。置いたファイルは、どこからも参照されずに残る。
+    if (imageIdOf(card.state, face) !== null) {
+      deps.logger.info("別の仕事が先に画像を結び付けていた", { cardId, ...face });
+      return;
+    }
     await saveAndPublish(tx, deps.logger, { type: "image", id: state.id }, decision.events, () =>
       tx.images.save(state),
     );
 
-    // 前の面を結び付けると版が上がるので、面ごとにこのトランザクションで読み直す。
-    const card = await CardAggregate.load(cardId, { findById: (id) => tx.cards.findById(id) });
     const attached = card.execute({
       type: "AttachEditionImage",
       editionId: face.editionId,
@@ -116,4 +123,10 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
       );
     }
   });
+}
+
+function imageIdOf(card: Card, face: TargetFace): ImageId | null {
+  const edition = card.editions.find((e) => e.id === face.editionId);
+  const target = face.side === "front" ? edition?.front : edition?.back;
+  return target?.imageId ?? null;
 }

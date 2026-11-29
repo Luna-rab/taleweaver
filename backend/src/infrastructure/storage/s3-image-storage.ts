@@ -5,6 +5,10 @@ import type { ImageContentType } from "../../domain/value-objects/image-content-
 import type { StorageKey } from "../../domain/value-objects/storage-key.js";
 import type { Config } from "../config.js";
 
+// 画像の仕事は 1 枚のカードの面（最も多くて 17）を順に取得して置き、仕事を押さえる 5 分に収める。
+// 1 面あたり、取得（source-image-fetcher.ts）の 10 秒とここの 5 秒で 15 秒、17 面で 255 秒にする。
+const PUT_TIMEOUT_MS = 5_000;
+
 /** S3 互換のストレージ。開発では SeaweedFS、本番では AWS の S3 に置く。 */
 export class S3ImageStorage implements ImageStorage {
   readonly #client: S3Client;
@@ -33,6 +37,7 @@ export class S3ImageStorage implements ImageStorage {
         Body: bytes,
         ContentType: contentType,
       }),
+      { abortSignal: AbortSignal.timeout(PUT_TIMEOUT_MS) },
     );
   }
 

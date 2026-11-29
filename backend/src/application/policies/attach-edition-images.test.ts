@@ -107,6 +107,8 @@ async function run(
   payload: (c: Card) => AttachEditionImagesPayload,
   download: SourceImageDownload,
   prepare: (c: Card) => Card = (c) => c,
+  /** 取得している間に、別の仕事がカードを書き換えたことにする。 */
+  whileFetching: (c: Card) => Card = (c) => c,
 ) {
   const initial = prepare(await card());
   const cards = new Map([[initial.id, initial]]);
@@ -134,7 +136,16 @@ async function run(
   };
   const handler = attachEditionImages({
     unitOfWork: { run: (work) => work(tx) },
-    fetcher: { fetch: async (path) => (fetched.push(path), download) },
+    fetcher: {
+      fetch: async (path) => {
+        fetched.push(path);
+        const current = cards.get(initial.id)!;
+        const changed = whileFetching(current);
+        if (changed !== current)
+          cards.set(initial.id, { ...changed, version: current.version + 1 });
+        return download;
+      },
+    },
     storage: { put: async (key) => void stored.push(key), delete: async () => {} },
     ids,
     newStorageKey: (id) => StorageKey(`${id}/${randomUUID()}.jpg`),
@@ -209,5 +220,23 @@ describe("attachEditionImages", () => {
     expect(attached.map((e) => e.front.imageId).toSorted()).toEqual(
       r.images.map((i) => i.id).toSorted(),
     );
+  });
+
+  it("取得している間に別の仕事が先に結び付けていれば、画像も結び付けも保存しない", async () => {
+    const other = ImageId(randomUUID());
+    const r = await run(
+      (c) => ({ cardId: c.id, editionId: null }),
+      ok,
+      undefined,
+      (c) => ({
+        ...c,
+        editions: c.editions.map((e) =>
+          e.front.sourceId === "ed-1" ? { ...e, front: { ...e.front, imageId: other } } : e,
+        ),
+      }),
+    );
+    expect(r.fetched).toEqual(["/cards/images/ed-1.jpg"]);
+    expect([r.images, r.published]).toEqual([[], []]);
+    expect(r.card.editions.find((e) => e.front.sourceId === "ed-1")!.front.imageId).toBe(other);
   });
 });

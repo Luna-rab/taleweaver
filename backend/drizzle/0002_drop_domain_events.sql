@@ -1,1 +1,0 @@
-DROP TABLE "domain_events" CASCADE;

@@ -67,4 +67,35 @@ describe("processJobs", () => {
     expect(summary.completed).toBe(4);
     expect(jobs).toHaveLength(6);
   });
+
+  it("キューの操作が例外を投げたら、ほかも新しい仕事を拾わず、全部が止まってから例外を投げる", async () => {
+    const jobs: Job[] = Array.from({ length: 10 }, (_, i) => ({
+      id: `j${i}`,
+      kind: "work",
+      payload: {},
+      attempts: 1,
+    }));
+    const completed: string[] = [];
+    const broken = Promise.withResolvers<void>();
+    const queue: JobQueue = {
+      claim: async (limit) => jobs.splice(0, limit),
+      complete: async (job) => {
+        if (job.id === "j0") {
+          broken.resolve();
+          throw new Error("接続が切れた");
+        }
+        completed.push(job.id);
+      },
+      fail: async () => {},
+    };
+    // 並べて拾った j1〜j3 は、j0 の complete が例外を投げるまで終わらない。
+    const handlers = new Map([
+      ["work", async (job: Job) => (job.id === "j0" ? undefined : await broken.promise)],
+    ]);
+
+    await expect(processJobs({ queue, handlers, logger: silent })).rejects.toThrow("接続が切れた");
+
+    expect(completed).toEqual(["j1", "j2", "j3"]);
+    expect(jobs).toHaveLength(6);
+  });
 });

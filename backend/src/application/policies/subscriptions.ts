@@ -20,7 +20,10 @@ export function jobsFor(event: DomainEvent): readonly JobRequest[] {
   switch (event.type) {
     case "CardRegistered":
       return [attachImagesJob({ cardId: event.cardId, editionId: null })];
+    // 取り下げたエディションは画像の仕事が選ばないので、取り下げている間に積まれた仕事では画像が付かない。
+    // 戻ったときにもう一度積む。カードの取り下げはエディションを取り下げないので、CardReinstated では積まない。
     case "CardEditionAdded":
+    case "CardEditionReinstated":
       return [attachImagesJob({ cardId: event.cardId, editionId: event.editionId })];
     default:
       return [];

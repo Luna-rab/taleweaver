@@ -11,17 +11,21 @@ const cardId = CardId(randomUUID());
 const editionId = CardEditionId(randomUUID());
 
 describe("jobsFor", () => {
-  it("CardRegistered はカードの全エディション、CardEditionAdded はそのエディションの画像の仕事を積む", () => {
+  it("CardRegistered はカードの全エディション、CardEditionAdded と CardEditionReinstated はそのエディションの画像の仕事を積む", () => {
     expect(jobsFor({ type: "CardRegistered", cardId })).toEqual([
       { kind: ATTACH_EDITION_IMAGES, payload: { cardId, editionId: null } },
     ]);
     expect(jobsFor({ type: "CardEditionAdded", cardId, editionId })).toEqual([
       { kind: ATTACH_EDITION_IMAGES, payload: { cardId, editionId } },
     ]);
+    expect(jobsFor({ type: "CardEditionReinstated", cardId, editionId })).toEqual([
+      { kind: ATTACH_EDITION_IMAGES, payload: { cardId, editionId } },
+    ]);
   });
 
   it("ポリシーを結んでいないイベントは何も積まない", () => {
     expect(jobsFor({ type: "CardWithdrawn", cardId })).toEqual([]);
+    expect(jobsFor({ type: "CardReinstated", cardId })).toEqual([]);
   });
 });
 
