@@ -1,16 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import { images } from "../../db/schema.js";
-import type { Image } from "../../domain/aggregates/image/entities/image.js";
-import type { ImageRepository } from "../../domain/ports/image-repository.js";
-import { OptimisticLockError } from "../../domain/ports/optimistic-lock-error.js";
-import type { ByteSize } from "../../domain/value-objects/byte-size.js";
-import type { ETag } from "../../domain/value-objects/etag.js";
-import type { ImageContentType } from "../../domain/value-objects/image-content-type.js";
-import type { ImageDimensions } from "../../domain/value-objects/image-dimensions.js";
-import type { ImageId } from "../../domain/value-objects/image-id.js";
-import type { StorageKey } from "../../domain/value-objects/storage-key.js";
-import type { Tx } from "./client.js";
+import type { Image } from "../../../domain/aggregates/image/entities/image.js";
+import type { ImageRepository } from "../../../domain/ports/image-repository.js";
+import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
+import type { ByteSize } from "../../../domain/value-objects/byte-size.js";
+import type { ETag } from "../../../domain/value-objects/etag.js";
+import type { ImageContentType } from "../../../domain/value-objects/image-content-type.js";
+import type { ImageDimensions } from "../../../domain/value-objects/image-dimensions.js";
+import type { ImageId } from "../../../domain/value-objects/image-id.js";
+import type { StorageKey } from "../../../domain/value-objects/storage-key.js";
+import type { Tx } from "../client.js";
+import { images } from "../schema.js";
 
 export class DrizzleImageRepository implements ImageRepository {
   readonly #tx: Tx;

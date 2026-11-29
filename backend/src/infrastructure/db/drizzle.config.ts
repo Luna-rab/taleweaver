@@ -13,7 +13,7 @@ const url = process.env.DATABASE_URL;
 // schema と out のパスは、このファイルの場所ではなく drizzle-kit を実行する backend からの相対で書く。
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./src/db/schema.ts",
+  schema: "./src/infrastructure/db/schema.ts",
   out: "./drizzle",
   ...(url ? { dbCredentials: { url } } : {}),
 });

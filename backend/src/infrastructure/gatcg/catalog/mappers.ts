@@ -1,9 +1,9 @@
-import type { CardSetSnapshot } from "../../domain/aggregates/card-set/commands.js";
+import type { CardSetSnapshot } from "../../../domain/aggregates/card-set/commands.js";
 import type {
   CardEditionFaceSnapshot,
   CardFaceSnapshot,
   CardSnapshot,
-} from "../../domain/aggregates/card/commands.js";
+} from "../../../domain/aggregates/card/commands.js";
 import type { GatcgCard, GatcgEditionFace, GatcgFace, GatcgSet } from "./schemas.js";
 
 // 取得元の表記の揺れは、ここで直してから domain に渡す（docs/gatcg-source.md の「表記の揺れ」）。

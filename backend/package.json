@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "start": "node dist/index.js",
-    "db:generate": "drizzle-kit generate --config src/db/drizzle.config.ts",
-    "db:migrate": "drizzle-kit migrate --config src/db/drizzle.config.ts",
-    "db:check": "drizzle-kit check --config src/db/drizzle.config.ts",
+    "db:generate": "drizzle-kit generate --config src/infrastructure/db/drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config src/infrastructure/db/drizzle.config.ts",
+    "db:check": "drizzle-kit check --config src/infrastructure/db/drizzle.config.ts",
     "sync:catalog": "tsx --env-file-if-exists=.env.development src/presentation/cli/sync-catalog.ts",
     "events:process": "tsx --env-file-if-exists=.env.development src/presentation/cli/process-events.ts",
     "sync": "tsx --env-file-if-exists=.env.development src/presentation/cli/sync.ts"

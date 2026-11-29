@@ -9,13 +9,13 @@ import type {
   Transaction,
   UnitOfWork,
 } from "../../application/ports/unit-of-work.js";
-import { domainEvents, policyJobs } from "../../db/schema.js";
 import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
 import type { UuidV7IdGenerator } from "../id-generator.js";
-import { DrizzleCardRepository } from "./card-repository.js";
-import { DrizzleCardSetRepository } from "./card-set-repository.js";
 import type { Database, Tx } from "./client.js";
-import { DrizzleImageRepository } from "./image-repository.js";
+import { DrizzleCardRepository } from "./repositories/card-repository.js";
+import { DrizzleCardSetRepository } from "./repositories/card-set-repository.js";
+import { DrizzleImageRepository } from "./repositories/image-repository.js";
+import { domainEvents, policyJobs } from "./schema.js";
 
 export class DrizzleUnitOfWork implements UnitOfWork {
   readonly #db: Database;

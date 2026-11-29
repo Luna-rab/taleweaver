@@ -1,8 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 
 import type { Job, JobFailure, JobQueue } from "../../application/ports/job-queue.js";
-import { policyJobs } from "../../db/schema.js";
 import type { Database } from "./client.js";
+import { policyJobs } from "./schema.js";
 
 // 拾った仕事は、この間ほかから拾えない。取得元への HTTP の間にトランザクションを開いたままにしないため、
 // 行のロックではなく run_after を先へ送って押さえる。プロセスが落ちても、この時間が過ぎればまた拾える。

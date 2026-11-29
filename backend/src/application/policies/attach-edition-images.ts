@@ -12,7 +12,7 @@ import type { ImageStorage } from "../ports/image-storage.js";
 import type { Logger } from "../ports/logger.js";
 import type { SourceImageFetcher } from "../ports/source-image-fetcher.js";
 import type { UnitOfWork } from "../ports/unit-of-work.js";
-import type { JobHandler } from "../process-jobs.js";
+import type { JobHandler } from "../use-cases/process-jobs.js";
 
 export type AttachEditionImagesDeps = {
   readonly unitOfWork: UnitOfWork;
