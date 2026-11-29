@@ -9,7 +9,28 @@ import {
 } from "../../infrastructure/db/__tests__/helpers/test-database.js";
 import { startTestServer } from "../../infrastructure/gatcg/__tests__/helpers/test-server.js";
 import { card } from "../../infrastructure/gatcg/catalog/__tests__/helpers/gatcg-card.js";
-import { runCli, wire } from "../wiring.js";
+import { logger, runCli, wire } from "../wiring.js";
+
+describe("logger", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Logger の details は省いてよく、省く呼び出しが本番にもある（sync-catalog.ts の、取り下げを決めなかったときの warn）。
+  it("details を渡さなければ、console に undefined を渡さない", () => {
+    const consoles = [
+      vi.spyOn(console, "log").mockImplementation(() => {}),
+      vi.spyOn(console, "warn").mockImplementation(() => {}),
+      vi.spyOn(console, "error").mockImplementation(() => {}),
+    ];
+
+    logger.info("m");
+    logger.warn("m");
+    logger.error("m");
+
+    consoles.forEach((c) => expect(c.mock.calls[0]).not.toContain(undefined));
+  });
+});
 
 // wire は process.env を読む。DATABASE_URL には、TEST_DATABASE_URL のサーバーにテストごとに作る DB を渡し、
 // 開発用の DB にはつながない。.env.development を読むと DATABASE_URL に開発用の DB が入るので、各テストの前に差し替える。
