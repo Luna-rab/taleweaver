@@ -10,13 +10,17 @@ const ALLOWED: Record<string, readonly string[]> = {
   catalog: [],
 };
 
-const sources = import.meta.glob<string>("./*/**/*.{ts,tsx}", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const sources = import.meta.glob<string>(
+  ["/src/features/*/**/*.{ts,tsx}", "!/src/features/__tests__/**"],
+  {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  },
+);
 
-const featureOf = (path: string) => path.split("/")[1];
+// path は /src/features/<feature>/... の形
+const featureOf = (path: string) => path.split("/")[3];
 
 test("どの feature にも、import してよい feature を決めている", () => {
   const features = [...new Set(Object.keys(sources).map(featureOf))];

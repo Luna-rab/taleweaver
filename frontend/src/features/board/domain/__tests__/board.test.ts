@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { moveCard, type Board } from "./board";
+import { moveCard, type Board } from "@/features/board/domain/board";
 
 test("動かすと、指したものの位置だけが変わる", () => {
   const board: Board = {
