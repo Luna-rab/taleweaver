@@ -349,12 +349,27 @@ describe("SyncCard", () => {
     expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
   });
 
+  it.each([
+    ["sourceId", { slug: "back-slug" }],
+    ["slug", { sourceId: "BaCk01" }],
+  ])("カードの表と裏の面の%sが重なるカードは rejected にする", async (_, differ) => {
+    const { sync } = store();
+    const base = snapshot();
+    const s: CardSnapshot = {
+      ...base,
+      back: { ...base.front, ...differ },
+      editions: [edition("ed-1", { isDefault: true, back: editionFace("ed-1-back") })],
+    };
+
+    expect((await sync(s)).decision).toMatchObject({ kind: "rejected" });
+  });
+
   it("取得元がエディションを別のカードに付け替えたら、取り下げて残る元のカードの id を理由に載せて rejected にする", async () => {
     const { sync } = store();
     const { state: a } = await sync(
       snapshot({ editions: [edition("ed-1", { isDefault: true }), edition("moved")] }),
     );
-    // カード A から moved が消える。取り下げても行は残る。
+    // カード A から moved が消える。
     await sync(snapshot());
     const b = withFront(snapshot({ editions: [edition("moved", { isDefault: true })] }), {
       sourceId: "B1",
@@ -365,25 +380,30 @@ describe("SyncCard", () => {
   });
 
   it.each([
-    ["カードの裏の面の sourceId", { back: { sourceId: "AbC123", slug: "b-back" } }],
-    ["エディションの面の slug", { editionSlug: "ed-1-slug" }],
-  ])("%sがほかのカードの面と重なるカードは rejected にする", async (_, overlap) => {
+    [
+      "カードの裏の面の sourceId",
+      (base: CardSnapshot): CardSnapshot => ({
+        ...base,
+        back: { ...base.front, sourceId: "AbC123", slug: "b-back" },
+        editions: [edition("b-ed", { isDefault: true, back: editionFace("b-ed-back") })],
+      }),
+    ],
+    [
+      "エディションの面の slug",
+      (base: CardSnapshot): CardSnapshot => ({
+        ...base,
+        editions: [
+          edition("b-ed", {
+            isDefault: true,
+            front: { ...editionFace("b-ed"), slug: "ed-1-slug" },
+          }),
+        ],
+      }),
+    ],
+  ])("%sがほかのカードの面と重なるカードは rejected にする", async (_, build) => {
     const { sync } = store();
     await sync(snapshot());
-    const base = withFront(snapshot(), { sourceId: "B1", slug: "card-b" });
-    const back = "back" in overlap ? { ...base.front, ...overlap.back } : null;
-    const face = editionFace("b-ed");
-    const b: CardSnapshot = {
-      ...base,
-      back,
-      editions: [
-        edition("b-ed", {
-          isDefault: true,
-          front: "editionSlug" in overlap ? { ...face, slug: overlap.editionSlug } : face,
-          back: back === null ? null : editionFace("b-ed-back"),
-        }),
-      ],
-    };
+    const b = build(withFront(snapshot(), { sourceId: "B1", slug: "card-b" }));
 
     expect((await sync(b)).decision).toMatchObject({ kind: "rejected" });
   });

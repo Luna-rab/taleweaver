@@ -8,7 +8,7 @@ export interface CardRepository {
   findById(id: CardId): Promise<Card | null>;
   findByFrontSourceId(sourceId: SourceId): Promise<Card | null>;
   findByFrontSlug(slug: Slug): Promise<Card | null>;
-  /** どれかの sourceId か slug を面に持つカードの id。取り下げたカードとエディションも含む。 */
+  /** 約束は CardOperations の findCardIdsByFaceKeys と同じ。 */
   findIdsByFaceKeys(keys: CardFaceKeys): Promise<readonly CardId[]>;
   /** 取り下げの判定に使う。取り下げたカードも含む。 */
   listSourceKeys(): Promise<readonly StoredCardKey[]>;

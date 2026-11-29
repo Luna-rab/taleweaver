@@ -5,7 +5,10 @@ import type { Slug } from "../../value-objects/slug.js";
 import type { SourceId } from "../../value-objects/source-id.js";
 import type { Card } from "./entities/card.js";
 
-/** 面を見分ける値。DB は、カードの面とエディションの面のそれぞれで、sourceId と slug を一意にしている。 */
+/**
+ * 面を見分ける値。sourceId と slug は、カードの面ならすべてのカードの面の中で、エディションの面なら
+ * すべてのエディションの面の中で、1 つの面だけを指す。
+ */
 export type FaceKeys = { readonly sourceIds: readonly SourceId[]; readonly slugs: readonly Slug[] };
 
 export type CardFaceKeys = { readonly cardFaces: FaceKeys; readonly editionFaces: FaceKeys };

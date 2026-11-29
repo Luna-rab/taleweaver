@@ -195,10 +195,8 @@ async function syncedState(
 }
 
 /**
- * 面の sourceId と slug が、ほかのカードの面と重なれば拒否する。取得元がエディションを別のカードに付け替えた
- * ときなどに起きる。DB は面の sourceId と slug をすべてのカードをまたいで一意にしているので、拒否しないと
- * 保存のたびに一意制約に当たり、ほかの書き込みとぶつかったと取り違えて報告し続ける。取り下げたカードと
- * エディションも行が残るので、重なりに数える。
+ * 面の sourceId と slug が、ほかのカード（取り下げたものも含む）の面と重なれば拒否する。
+ * 移さずに拒否する理由と、保存の一意制約に任せない理由は docs/card-aggregate.md の「照合」。
  */
 async function ensureNoFaceOfOtherCards(
   parsed: ReturnType<typeof parseSnapshot>,
@@ -206,10 +204,8 @@ async function ensureNoFaceOfOtherCards(
   ops: Pick<CardOperations, "findCardIdsByFaceKeys">,
 ): Promise<void> {
   const owners = await ops.findCardIdsByFaceKeys({
-    cardFaces: keysOf([parsed.front, ...(parsed.back === null ? [] : [parsed.back])]),
-    editionFaces: keysOf(
-      parsed.editions.flatMap((e) => [e.front, ...(e.back === null ? [] : [e.back])]),
-    ),
+    cardFaces: keysOf(facesOf(parsed)),
+    editionFaces: keysOf(parsed.editions.flatMap(facesOf)),
   });
   const others = owners.filter((id) => id !== self);
   ensure(
@@ -425,6 +421,10 @@ function facesWithSide<F>(x: {
   ];
 }
 
+function facesOf<F>(x: { readonly front: F; readonly back: F | null }): F[] {
+  return [x.front, ...(x.back === null ? [] : [x.back])];
+}
+
 function rulingEvents(
   cardId: CardId,
   before: readonly Ruling[],
@@ -491,6 +491,11 @@ type ParsedEdition = Omit<CardEdition, "id" | "setId" | "withdrawnAt" | "front" 
 function parseSnapshot(snapshot: CardSnapshot) {
   const front = parseCardFace(snapshot.front);
   const back = snapshot.back === null ? null : parseCardFace(snapshot.back);
+  // カードの面も、sourceId と slug が表裏の区別なく 1 つの面だけを指す。重なると保存のたびに一意制約に当たる。
+  ensure(
+    distinctKeys(facesOf({ front, back })),
+    "カードの表と裏の面の sourceId か slug が重なっている",
+  );
 
   ensure(snapshot.editions.length > 0, "エディションが 1 つもない");
   for (const edition of snapshot.editions) {
@@ -504,9 +509,8 @@ function parseSnapshot(snapshot: CardSnapshot) {
   // 表の sourceId と slug が重なると、2 つが既存の同じエディションに照合され、id の同じエディションが 2 つできる。
   // 裏も含めるのは、DB が面の sourceId と slug を表裏の区別なく一意にしているため（card_edition_faces）。
   // 拒否しないと保存のたびに一意制約に当たり、ほかの書き込みとぶつかったと取り違えて報告する。
-  const faces = editions.flatMap((e) => [e.front, ...(e.back === null ? [] : [e.back])]);
   ensure(
-    distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug)),
+    distinctKeys(editions.flatMap(facesOf)),
     "エディションの面の sourceId か slug が重なっている",
   );
 
@@ -576,4 +580,9 @@ function compare(a: string, b: string): number {
 
 function distinct(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
+}
+
+/** 面どうしで sourceId も slug も重ならないか。 */
+function distinctKeys(faces: readonly { sourceId: SourceId; slug: Slug }[]): boolean {
+  return distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug));
 }

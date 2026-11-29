@@ -9,7 +9,7 @@ import type {
   CardSnapshot,
 } from "../../../../domain/aggregates/card/commands.js";
 import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
-import type { CardFaceKeys } from "../../../../domain/aggregates/card/operations.js";
+import type { CardFaceKeys, FaceKeys } from "../../../../domain/aggregates/card/operations.js";
 import { ImageAggregate } from "../../../../domain/aggregates/image/image-aggregate.js";
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../../domain/ports/unique-key-conflict-error.js";
@@ -126,10 +126,7 @@ function find(keys: CardFaceKeys): Promise<readonly CardId[]> {
   return uow.run((tx) => tx.cards.findIdsByFaceKeys(keys));
 }
 
-/** どのカードの面にもない sourceId と slug。 */
-function noFaceKeys() {
-  return { sourceIds: [SourceId(unique("x"))], slugs: [Slug(unique("x"))] };
-}
+const NONE: FaceKeys = { sourceIds: [], slugs: [] };
 
 /** 同期のユースケースと同じく、DB の repository を ops にして SyncCard を送り、変わっていれば保存する。 */
 async function sync(s: CardSnapshot): Promise<Card> {
@@ -230,39 +227,36 @@ describe("DrizzleCardRepository", () => {
     );
     const other = await sync(snapshot());
     const ed = card.editions[0]!;
-    const none = noFaceKeys();
 
     expect(
       await find({
         cardFaces: { sourceIds: [card.back!.sourceId], slugs: [] },
-        editionFaces: none,
+        editionFaces: NONE,
       }),
     ).toEqual([card.id]);
     expect(
-      await find({ cardFaces: none, editionFaces: { sourceIds: [], slugs: [ed.back!.slug] } }),
+      await find({ cardFaces: NONE, editionFaces: { sourceIds: [], slugs: [ed.back!.slug] } }),
     ).toEqual([card.id]);
     expect(
       (
         await find({
           cardFaces: { sourceIds: [other.front.sourceId], slugs: [card.front.slug] },
-          editionFaces: none,
+          editionFaces: NONE,
         })
       ).toSorted(),
     ).toEqual([card.id, other.id].toSorted());
-    expect(await find({ cardFaces: none, editionFaces: none })).toEqual([]);
   });
 
   it("findIdsByFaceKeys は、カードの面の値をエディションの面と比べず、エディションの面の値をカードの面と比べない", async () => {
     const card = await sync(snapshot());
     const ed = card.editions[0]!.front;
-    const none = noFaceKeys();
 
     expect(
-      await find({ cardFaces: { sourceIds: [ed.sourceId], slugs: [ed.slug] }, editionFaces: none }),
+      await find({ cardFaces: { sourceIds: [ed.sourceId], slugs: [ed.slug] }, editionFaces: NONE }),
     ).toEqual([]);
     expect(
       await find({
-        cardFaces: none,
+        cardFaces: NONE,
         editionFaces: { sourceIds: [card.front.sourceId], slugs: [card.front.slug] },
       }),
     ).toEqual([]);
