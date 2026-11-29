@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type TestServer, startTestServer } from "../../__tests__/helpers/test-server.js";
 import { fetchAllCards } from "../client.js";
@@ -10,13 +10,33 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body));
 }
 
+/** 偽にするのは ky のタイマーだけ。ソケットの読み書きは本物のまま動かす。 */
+function useFakeTimers(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
 describe("fetchAllCards", () => {
   let server: TestServer | undefined;
 
   afterEach(async () => {
+    vi.useRealTimers();
     await server?.close();
     server = undefined;
   });
+
+  /**
+   * ky が取り直す前の待ち時間（既定で 300ms → 600ms）を、偽のタイマーで進める。取り直しのリクエストが
+   * 届くまで 300ms ずつ進める。vi.waitFor は 1 秒の間に 50ms おきに確かめるので、1 回の取り直しで進めるのは
+   * 6 秒まで。応答を待つ打ち切り（10 秒）には届かず、時間切れの取り直しと取り違えない。
+   */
+  async function elapseRetryWaits(retries: number): Promise<void> {
+    for (const attempt of Array.from({ length: retries }, (_, i) => i + 2)) {
+      await vi.waitFor(() => {
+        vi.advanceTimersByTime(300);
+        expect(server?.requests).toHaveLength(attempt);
+      });
+    }
+  }
 
   it("has_more が false になるまでページを順に取得し、カードをページの順につなぐ", async () => {
     const pages = [
@@ -39,8 +59,13 @@ describe("fetchAllCards", () => {
 
   it("5xx が続けば 2 回まで取り直し、それでも失敗すれば例外を投げる", async () => {
     server = await startTestServer((_, response) => sendJson(response, 500, {}));
+    useFakeTimers();
 
-    await expect(fetchAllCards(server.baseUrl)).rejects.toThrow();
+    const fetching = fetchAllCards(server.baseUrl);
+    fetching.catch(() => undefined);
+    await elapseRetryWaits(2);
+
+    await expect(fetching).rejects.toThrow();
     expect(server.requests).toHaveLength(3);
   });
 
@@ -50,8 +75,12 @@ describe("fetchAllCards", () => {
         ? sendJson(response, 500, {})
         : sendJson(response, 200, { data: [{ uuid: "a" }], total_cards: 1, has_more: false }),
     );
+    useFakeTimers();
 
-    await expect(fetchAllCards(server.baseUrl)).resolves.toEqual({
+    const fetching = fetchAllCards(server.baseUrl);
+    await elapseRetryWaits(1);
+
+    await expect(fetching).resolves.toEqual({
       cards: [{ uuid: "a" }],
       totalCards: 1,
     });

@@ -20,16 +20,20 @@ export class GatcgSourceImageFetcher implements SourceImageFetcher {
       prefix: baseUrl,
       // 取り直しは仕事の試し直しに任せる。ここでも取り直すと、1 枚のカードの取得が 5 分に収まらない。
       retry: 0,
-      // ky の timeout は応答が届くまでしか測らない。本文を読み終えるまでを TIMEOUT_MS に収めるため、signal で打ち切る。
+      // timeout は応答を待つところと本文を読むところで別々に数え、最長でその 2 倍かかる。
+      // totalTimeout なら両方を合わせて TIMEOUT_MS に収まる。
       timeout: false,
+      totalTimeout: TIMEOUT_MS,
       throwHttpErrors: (status) => status !== 404,
     });
   }
 
   async fetch(path: ImageSourcePath): Promise<SourceImageDownload> {
-    const response = await this.#api.get(path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const request = this.#api.get(path);
+    const response = await request;
     if (response.status === 404) return { result: { kind: "notFound" } };
-    const bytes = await response.bytes();
+    // response.bytes() で読むと ky の外で読むことになり、totalTimeout が効かない。
+    const bytes = await request.bytes();
     // 形式を読めなければ imageSize が例外を投げ、仕事は試し直しになる。
     const { width, height } = imageSize(bytes);
     return {

@@ -1,6 +1,8 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { TimeoutError } from "ky";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ImageSourcePath } from "../../../domain/value-objects/image-source-path.js";
 import { GatcgSourceImageFetcher } from "../source-image-fetcher.js";
@@ -36,6 +38,7 @@ describe("GatcgSourceImageFetcher", () => {
   let server: TestServer | undefined;
 
   afterEach(async () => {
+    vi.useRealTimers();
     await server?.close();
     server = undefined;
   });
@@ -102,19 +105,27 @@ describe("GatcgSourceImageFetcher", () => {
     await expect(new GatcgSourceImageFetcher(server.baseUrl).fetch(path)).rejects.toThrow();
   });
 
-  // 打ち切りまでの 10 秒を実際に待つ。AbortSignal.timeout は vitest の偽のタイマーでは進まない。
-  it(
-    "応答が届いた後に本文が止まっても、10 秒で打ち切って例外を投げる",
-    { timeout: 15_000 },
-    async () => {
-      server = await startTestServer((_, response) => {
-        response.writeHead(200, { "content-type": "image/png" });
-        response.write(png(1, 1).subarray(0, 8));
-      });
-      const started = Date.now();
+  it("応答が届いた後に本文が止まっても、10 秒で打ち切って例外を投げる", async () => {
+    const { promise: bodyStalled, resolve } = Promise.withResolvers<void>();
+    server = await startTestServer((_, response) => {
+      response.writeHead(200, { "content-type": "image/png" });
+      response.write(png(1, 1).subarray(0, 8), () => resolve());
+    });
+    // 偽にするのは打ち切りのタイマーと、ky が totalTimeout の残りを数える performance.now だけ。
+    // ソケットの読み書きは本物のまま動かす。
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const settled = vi.fn();
+    const fetching = new GatcgSourceImageFetcher(server.baseUrl).fetch(path);
+    fetching.then(settled, settled);
 
-      await expect(new GatcgSourceImageFetcher(server.baseUrl).fetch(path)).rejects.toThrow();
-      expect(Date.now() - started).toBeGreaterThanOrEqual(9_900);
-    },
-  );
+    await bodyStalled;
+    // 送った見出しと本文の頭がクライアントに届くのを、本物の時間で待つ。
+    await sleep(50);
+    vi.advanceTimersByTime(9_999);
+    await sleep(50);
+    expect(settled).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    await expect(fetching).rejects.toBeInstanceOf(TimeoutError);
+  });
 });
