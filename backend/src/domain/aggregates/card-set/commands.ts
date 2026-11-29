@@ -11,10 +11,14 @@ export type CardSetSnapshot = {
   readonly sourceUpdatedAt: Date;
 };
 
+/**
+ * static な execute が受けるコマンド。Factory として、照合して見つけたセットか新しいセットに
+ * 結び付いた集約を返す。
+ */
+export type CardSetFactoryCommand = SyncCardSet;
+
 /** 取得元のセット 1 つ分に合わせる。カードより先に送る。 */
 export type SyncCardSet = {
   readonly type: "SyncCardSet";
   readonly snapshot: CardSetSnapshot;
 };
-
-export type CardSetCommand = SyncCardSet;

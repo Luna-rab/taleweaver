@@ -32,11 +32,10 @@ function store(currentFetch: ReadonlySet<string> = new Set()) {
     newCardSetId: () => CardSetId(randomUUID()),
   };
   const sync = async (s: CardSetSnapshot) => {
-    const cardSet = new CardSetAggregate(ops);
-    const decision = await cardSet.execute({ type: "SyncCardSet", snapshot: s });
-    if (decision.kind === "accepted" && decision.events.length > 0 && cardSet.state) {
-      sets.set(cardSet.state.id, cardSet.state);
-    }
+    const decision = await CardSetAggregate.execute({ type: "SyncCardSet", snapshot: s }, ops);
+    if (decision.kind === "rejected") return { cardSet: null, decision };
+    const cardSet = decision.aggregate.state;
+    if (decision.events.length > 0) sets.set(cardSet.id, cardSet);
     return { cardSet, decision };
   };
   return { sets, sync };
@@ -54,7 +53,7 @@ describe("SyncCardSet", () => {
   it("新しいセットは CardSetRegistered、同じ内容はイベントなし、変われば CardSetRevised を出す", async () => {
     const { sync } = store();
     expect(types((await sync(snapshot())).decision)).toEqual(["CardSetRegistered"]);
-    expect((await sync(snapshot())).decision).toEqual({ kind: "accepted", events: [] });
+    expect(eventsOf((await sync(snapshot())).decision)).toEqual([]);
     const { decision } = await sync(snapshot({ releaseDate: "2024-02-01" }));
     expect(eventsOf(decision)).toMatchObject([
       {
@@ -70,7 +69,7 @@ describe("SyncCardSet", () => {
     const registered = await sync(snapshot());
     const { cardSet, decision } = await sync(snapshot({ sourceId: "new-id" }));
     expect(types(decision)).toEqual(["CardSetRevised"]);
-    expect(cardSet.state?.id).toBe(registered.cardSet.state?.id);
+    expect(cardSet?.id).toBe(registered.cardSet?.id);
   });
 
   it("略号が重なった別のセットは拒否し、見つけたセットに結び付けず、保存済みのセットも変えない", async () => {
@@ -82,7 +81,7 @@ describe("SyncCardSet", () => {
       kind: "rejected",
       reason: expect.stringContaining("略号 P24 のセットは sourceId muw6lmtzwg で既にあり"),
     });
-    expect(cardSet.state).toBeNull();
+    expect(cardSet).toBeNull();
     expect([...sets.values()]).toEqual(saved);
   });
 

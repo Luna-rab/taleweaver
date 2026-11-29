@@ -31,11 +31,27 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
 ## エンティティと集約
 
 - エンティティは `aggregates/<集約>/entities/` に 1 ファイル 1 つ置く。ルートのエンティティは集約の名前（例: `Card`）にし、集約の class は `<名前>Aggregate`（例: `CardAggregate`）にする。
-- 集約は、判断に要る操作をコンストラクタで受け取り、`execute(command)` で `Decision`（`aggregates/decision.ts`）を返す。
+- 集約の class は private なコンストラクタで状態を受け取り、1 つのインスタンスは作られたときから 1 つのエンティティに結び付く。インスタンスに送るコマンドが操作（ops）を使う集約だけ、ops も持つ。
+- インスタンスが公開するのは、`execute(command)` と、状態を読む `state` だけ。状態を変える操作はどれもコマンドで行う。コマンドは集約ごとに 2 つの union に分ける。
+  - `<名前>FactoryCommand`: どのエンティティかを集約が決めるコマンド（照合して見つけたものに結び付けるか、新しく作る）。`static execute(command, ops)` が受け、`BoundDecision`（`aggregates/decision.ts`）を返す。accepted は結び付いた集約も持つ。「作る」か「変える」かでは分けない。`SyncCard` は照合の結果、作ることも変えることも何もしないこともある。
+  - `<名前>Command`: 呼ぶ側が決めたエンティティに送るコマンド。インスタンスの `execute(command)` が受け、`Decision` を返す。保存済みのエンティティは `static load(id, ops)` で読んで集約にする。
+- 集約の状態を作る操作（照合、id で読む）は集約に置く。application が状態を組み立てて集約に渡すことはしない。
 - accepted の events には状態を変えたイベントだけを入れ、空なら変更なし。業務の規則に合わなければ rejected を返す。イベントは状態を変えた事実を表すので、変更なしや拒否をイベントにしない。
 - 状態の変化はどれもイベントで表し、購読する処理がまだないイベントも出す。イベントのない変化が起きたら、集約の誤りとして例外を投げる。
-- 状態は集約の class が持つ。application は、accepted の events が空でなければ `repository.save(aggregate.state)` を呼ぶ。集約は読み込んだときの状態を持たず、repository は upsert する。
+- application は、accepted の events が空でなければ集約の `state` を `repository.save` に渡す。static な `execute` の結果なら `decision.aggregate.state`、インスタンスの `execute` なら送った集約の `state`。repository は upsert する。
 - 主キーは保存の前に `IdGenerator` で決め、イベントに載せる。DB の既定値（`uuidv7()`）と同じく UUID v7 を使う。
+
+### 照合を集約に置く理由
+
+DDD のトリレンマ（[参考](https://zenn.dev/kawasima/articles/souther-ddd-trilemma)）では、完全性（業務の判断をすべてドメインに置く）・純粋性（I/O をしない）・性能（判断に要るものだけを読む）の 3 つのうち 2 つしか同時に満たせない。
+
+- 完全性と性能を取る。照合は集約に置き、判断に要ることだけを ops に問い合わせる。
+- 純粋性はドメインから見た範囲で保つ。ops の答えを入力とみなせば、判断はその答えだけで決まる。実行の全体が純粋であることは求めない。
+- 技術的な失敗（DB の障害など）は `Decision` にせず、例外のまま投げる。
+- 退けた案:
+  - 照合を domain service に置く。照合の規則と作成の規則が 2 か所に分かれる。
+  - 先に全部を読んで集約に渡す。判断に使わないものまで読む。
+  - application で分岐する。判断がドメインの外に漏れる。
 
 ## 検証と失敗の扱い
 

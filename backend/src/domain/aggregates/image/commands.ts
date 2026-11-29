@@ -1,5 +1,3 @@
-import type { ImageId } from "../../value-objects/image-id.js";
-
 // 画像の取得は application が行い、結果をコマンドで渡す。集約は取得した結果からイベントを決めるだけで、
 // ファイルを受け取らない。ファイルは application がイベントの storageKey に置く。
 
@@ -19,6 +17,12 @@ export type SourceImageNotFound = { readonly kind: "notFound" };
 /** If-None-Match を付けて取得し、取得元が 304 を返した。 */
 export type SourceImageNotModified = { readonly kind: "notModified" };
 
+/** static な execute が受けるコマンド。Factory として、新しい画像に結び付いた集約を返す。 */
+export type ImageFactoryCommand = RegisterSourceImage;
+
+/** 1 つの画像に結び付いた集約のインスタンスに送るコマンド。保存済みの画像は load で集約にする。 */
+export type ImageCommand = RefreshSourceImage;
+
 /** 取得元の画像を初めて保存する。 */
 export type RegisterSourceImage = {
   readonly type: "RegisterSourceImage";
@@ -32,9 +36,6 @@ export type RegisterSourceImage = {
  */
 export type RefreshSourceImage = {
   readonly type: "RefreshSourceImage";
-  readonly imageId: ImageId;
   readonly sourceUrl: string;
   readonly fetched: FetchedSourceImage | SourceImageNotFound | SourceImageNotModified;
 };
-
-export type ImageCommand = RegisterSourceImage | RefreshSourceImage;

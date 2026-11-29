@@ -6,90 +6,90 @@ import { CardSetName } from "../../value-objects/card-set-name.js";
 import { CardSetPrefix } from "../../value-objects/card-set-prefix.js";
 import { SourceId } from "../../value-objects/source-id.js";
 import { ensure } from "../../value-objects/utils/rule-violation.js";
-import { type Decision, decide } from "../decision.js";
-import type { CardSetCommand, CardSetSnapshot, SyncCardSet } from "./commands.js";
+import { assertNever } from "../assert-never.js";
+import { type BoundDecision, decide } from "../decision.js";
+import type { CardSetFactoryCommand, CardSetSnapshot, SyncCardSet } from "./commands.js";
 import type { CardSet } from "./entities/card-set.js";
 import type { CardSetEvent } from "./events.js";
 import type { CardSetOperations } from "./operations.js";
 
 /**
- * カードを収録したセットを扱う集約。
- *
- * 1 つのインスタンスは 1 つのセットだけを扱う。どのセットかは最初のコマンドの照合で決まり、
- * 後のコマンドは DB ではなく state と照合する。別のセットに当たれば例外を投げる。
+ * カードを収録したセットを扱う集約。1 つのインスタンスは、作られたときから 1 つのセットに結び付く。
+ * どのセットかは static な execute の照合で決まる。保存済みのセットに送るコマンドがまだないので、
+ * インスタンスの execute と load は持たない。
  */
 export class CardSetAggregate {
-  readonly #ops: CardSetOperations;
-  #state: CardSet | null = null;
+  readonly #state: CardSet;
 
-  constructor(ops: CardSetOperations) {
-    this.#ops = ops;
+  private constructor(state: CardSet) {
+    this.#state = state;
   }
 
-  /** このインスタンスが扱うセットの、最後のコマンドを処理した後の状態。拒否したときは前の状態のまま。 */
-  get state(): CardSet | null {
+  get state(): CardSet {
     return this.#state;
   }
 
-  async execute(command: CardSetCommand): Promise<Decision<CardSetEvent>> {
-    switch (command.type) {
+  static async execute(
+    command: CardSetFactoryCommand,
+    ops: CardSetOperations,
+  ): Promise<BoundDecision<CardSetAggregate, CardSetEvent>> {
+    const { type } = command;
+    switch (type) {
       case "SyncCardSet":
-        return await decide(() => this.#sync(command));
+        return await CardSetAggregate.#sync(command, ops);
+      default:
+        return assertNever(type);
     }
-  }
-
-  async #sync(command: SyncCardSet): Promise<readonly CardSetEvent[]> {
-    const parsed = parseSnapshot(command.snapshot);
-    const existing = await this.#findExisting(parsed);
-    const next: CardSet = { id: existing?.id ?? this.#ops.newCardSetId(), ...parsed };
-    if (existing === null) {
-      this.#state = next;
-      return [{ type: "CardSetRegistered", cardSetId: next.id, cardSet: next }];
-    }
-    if (isDeepStrictEqual(next, existing)) {
-      this.#state = existing;
-      return [];
-    }
-    this.#state = next;
-    return [{ type: "CardSetRevised", cardSetId: next.id, before: existing, after: next }];
   }
 
   /**
-   * sourceId で探し、見つからなければ略号で探す（取得元が id を振り直したとき）。略号で見つけたセットの
-   * 元の sourceId が今回の取得に残っていれば拒否する。このインスタンスがすでにセットを扱っていれば、DB ではなくそのセットと照合する。
+   * 取得元のセット 1 つ分を保存済みのセットと照合する。見つからなければ CardSetRegistered で新しいセットを作り、
+   * 同じなら空の events、違えば CardSetRevised を返す。
    */
-  async #findExisting(parsed: ParsedCardSet): Promise<CardSet | null> {
-    const current = this.#state;
-    if (current !== null) {
-      if (current.sourceId === parsed.sourceId) return current;
-      // 別のセットに当たるのは、インスタンスを使い回した application の誤りなので、拒否ではなく例外にする。
-      if (current.prefix !== parsed.prefix) {
-        throw new Error(
-          `セット ${current.id} を扱うインスタンスに、別のセット（sourceId ${parsed.sourceId}）の同期が送られた`,
-        );
+  static async #sync(
+    command: SyncCardSet,
+    ops: CardSetOperations,
+  ): Promise<BoundDecision<CardSetAggregate, CardSetEvent>> {
+    return await decide(async () => {
+      const parsed = parseSnapshot(command.snapshot);
+      const existing = await findExisting(parsed, ops);
+      const next: CardSet = { id: existing?.id ?? ops.newCardSetId(), ...parsed };
+      if (existing === null) {
+        return {
+          aggregate: new CardSetAggregate(next),
+          events: [{ type: "CardSetRegistered", cardSetId: next.id, cardSet: next }],
+        };
       }
-      await this.#ensureSourceIdReassigned(parsed.prefix, current.sourceId);
-      return current;
-    }
-
-    const bySourceId = await this.#ops.findBySourceId(parsed.sourceId);
-    if (bySourceId !== null) return bySourceId;
-
-    const byPrefix = await this.#ops.findByPrefix(parsed.prefix);
-    if (byPrefix !== null) await this.#ensureSourceIdReassigned(parsed.prefix, byPrefix.sourceId);
-    return byPrefix;
+      if (isDeepStrictEqual(next, existing)) {
+        return { aggregate: new CardSetAggregate(existing), events: [] };
+      }
+      return {
+        aggregate: new CardSetAggregate(next),
+        events: [{ type: "CardSetRevised", cardSetId: next.id, before: existing, after: next }],
+      };
+    });
   }
+}
 
-  /** 略号で見つけたセットの元の sourceId が今回の取得にも残っているなら、略号が重なった別のセットなので拒否する。 */
-  async #ensureSourceIdReassigned(
-    prefix: CardSetPrefix,
-    previousSourceId: SourceId,
-  ): Promise<void> {
+/**
+ * sourceId で探し、見つからなければ略号で探す（取得元が id を振り直したとき）。略号で見つけたセットの
+ * 元の sourceId が今回の取得にも残っていれば、略号が重なった別のセットなので拒否する。
+ */
+async function findExisting(
+  parsed: ParsedCardSet,
+  ops: CardSetOperations,
+): Promise<CardSet | null> {
+  const bySourceId = await ops.findBySourceId(parsed.sourceId);
+  if (bySourceId !== null) return bySourceId;
+
+  const byPrefix = await ops.findByPrefix(parsed.prefix);
+  if (byPrefix !== null) {
     ensure(
-      !(await this.#ops.isInCurrentFetch(previousSourceId)),
-      `略号 ${prefix} のセットは sourceId ${previousSourceId} で既にあり、その sourceId も今回の取得に残っている`,
+      !(await ops.isInCurrentFetch(byPrefix.sourceId)),
+      `略号 ${parsed.prefix} のセットは sourceId ${byPrefix.sourceId} で既にあり、その sourceId も今回の取得に残っている`,
     );
   }
+  return byPrefix;
 }
 
 type ParsedCardSet = Omit<CardSet, "id">;
