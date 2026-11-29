@@ -1,14 +1,17 @@
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import type {
-  CardEditionFaceView,
-  CardEditionView,
-  CardPage,
-  CardSetView,
-  CardView,
-  CatalogQueries,
+import {
+  type CardEditionFaceView,
+  type CardEditionView,
+  type CardFaceView,
+  type CardPage,
+  type CardSetView,
+  type CardView,
+  type CatalogQueries,
+  displayEdition,
 } from "../../../application/queries/catalog-queries.js";
+import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
 import { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
@@ -17,12 +20,12 @@ import type { Database, Tx } from "../client.js";
 import { cardSetRowSchema } from "../rows/card-set.js";
 import {
   cardFaceRowSchema,
-  cardIdRowSchema,
   cardIdSchema,
   cardRowSchema,
   editionFaceRowSchema,
   editionRowSchema,
   rulingRowSchema,
+  sides,
 } from "../rows/card.js";
 import { parseRow, parseRows, required } from "../rows/corrupt-row.js";
 import { imageRowSchema } from "../rows/image.js";
@@ -47,13 +50,13 @@ const referenceViewRowSchema = z.object({
   targetCardId: cardIdSchema.nullable(),
 });
 
-const editionFaceWithImageRowSchema = z.object({
-  face: editionFaceRowSchema,
-  image: imageRowSchema.nullable(),
-});
+const editionFaceWithImageRowSchema = z
+  .object({ face: editionFaceRowSchema, image: imageRowSchema.nullable() })
+  .transform(({ face, image }) => ({ ...face, image }));
 
+type CardRow = z.output<typeof cardRowSchema>;
 type EditionRow = z.output<typeof editionRowSchema>;
-type EditionFaceRow = z.output<typeof editionFaceWithImageRowSchema>;
+type EditionFaceWithImageRow = z.output<typeof editionFaceWithImageRowSchema>;
 
 /** 読み取り専用のトランザクションでカタログを読む。 */
 export class DrizzleCatalogQueries implements CatalogQueries {
@@ -68,28 +71,30 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       const active = isNull(cards.withdrawnAt);
       const [countRow] = await tx.select({ total: count() }).from(cards).where(active);
       const { total } = parseRow("cards", countRowSchema, countRow);
-      const page = parseRows(
+      const page = await tx
+        .select({ card: cards })
+        .from(cards)
+        .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
+        .where(active)
+        .orderBy(asc(cardFaces.name), asc(cards.id))
+        .limit(limit)
+        .offset(offset);
+      const roots = parseRows(
         "cards",
-        cardIdRowSchema,
-        await tx
-          .select({ id: cards.id })
-          .from(cards)
-          .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
-          .where(active)
-          .orderBy(asc(cardFaces.name), asc(cards.id))
-          .limit(limit)
-          .offset(offset),
+        cardRowSchema,
+        page.map((r) => r.card),
       );
-      const items = await this.#cardViews(
-        tx,
-        page.map((r) => r.id),
-      );
-      return { items, total, limit, offset };
+      return { items: await this.#cardViews(tx, roots), total, limit, offset };
     });
   }
 
   async findCard(id: CardId): Promise<CardView | null> {
-    return await this.#read(async (tx) => (await this.#cardViews(tx, [id]))[0] ?? null);
+    return await this.#read(async (tx) => {
+      const [row] = await tx.select().from(cards).where(eq(cards.id, id));
+      if (row === undefined) return null;
+      const [view] = await this.#cardViews(tx, [parseRow("cards", cardRowSchema, row)]);
+      return view!;
+    });
   }
 
   async findEdition(id: CardEditionId): Promise<CardEditionView | null> {
@@ -125,24 +130,17 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     });
   }
 
-  /** ids の順に、カードを組み立てる。行の数に関わらず、問い合わせはカードの数によらない回数で済ませる。 */
-  async #cardViews(tx: Tx, ids: readonly CardId[]): Promise<CardView[]> {
-    if (ids.length === 0) return [];
-    const roots = parseRows(
-      "cards",
-      cardRowSchema,
-      await tx
-        .select()
-        .from(cards)
-        .where(inArray(cards.id, [...ids])),
-    );
+  /**
+   * roots の順に、カードを組み立てる。問い合わせはカードの数によらず 5 回で済ませる。
+   * エディションの面は、返す 1 つのエディションの分だけを読む。ほかのエディションは id しか返さないため。
+   */
+  async #cardViews(tx: Tx, roots: readonly CardRow[]): Promise<CardView[]> {
+    if (roots.length === 0) return [];
+    const ids = roots.map((r) => r.id);
     const faces = parseRows(
       "card_faces",
       cardFaceRowSchema,
-      await tx
-        .select()
-        .from(cardFaces)
-        .where(inArray(cardFaces.cardId, [...ids])),
+      await tx.select().from(cardFaces).where(inArray(cardFaces.cardId, ids)),
     );
     const rulings = parseRows(
       "card_rulings",
@@ -150,7 +148,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       await tx
         .select()
         .from(cardRulings)
-        .where(inArray(cardRulings.cardId, [...ids]))
+        .where(inArray(cardRulings.cardId, ids))
         .orderBy(asc(cardRulings.position)),
     );
     // 参照先は slug で持つので、どちらかの面がその slug のカードに直す。面の slug は表裏を通して一意なので、
@@ -166,7 +164,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
         })
         .from(cardReferences)
         .leftJoin(cardFaces, eq(cardFaces.slug, cardReferences.toSlug))
-        .where(inArray(cardReferences.fromCardId, [...ids]))
+        .where(inArray(cardReferences.fromCardId, ids))
         .orderBy(asc(cardReferences.kind), asc(cardReferences.toSlug)),
     );
     const editions = parseRows(
@@ -175,73 +173,72 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       await tx
         .select()
         .from(cardEditions)
-        .where(inArray(cardEditions.cardId, [...ids]))
+        .where(inArray(cardEditions.cardId, ids))
         .orderBy(asc(cardEditions.id)),
     );
+
+    const cardsWithEditions = roots.map((root) => {
+      const own = editions.filter((e) => e.cardId === root.id);
+      const shown = required(
+        displayEdition(own),
+        "card_editions",
+        `カード ${root.id} のエディション`,
+      );
+      return { root, own, shown };
+    });
     const faceRows = await editionFaces(
       tx,
-      editions.map((e) => e.id),
+      cardsWithEditions.map((c) => c.shown.id),
     );
 
-    return roots
-      .toSorted((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-      .map((root) => {
-        const own = faces.filter((f) => f.cardId === root.id);
-        const ownEditions = editions.filter((e) => e.cardId === root.id);
-        const active = ownEditions.filter((e) => e.withdrawnAt === null);
-        // 既定のないカードが取得元に実在する。そのときは id の順で最初のものを返す。
-        const chosen = required(
-          ownEditions.find((e) => e.isDefault) ?? active[0] ?? ownEditions[0],
-          "card_editions",
-          `カード ${root.id} のエディション`,
-        );
-        const front = required(
-          own.find((f) => f.side === "front"),
-          "card_faces",
-          `カード ${root.id} の表の面`,
-        ).face;
-        const back = own.find((f) => f.side === "back")?.face;
-        return {
-          id: root.id,
-          front: { sourceId: front.sourceId, characteristics: front.characteristics },
-          back:
-            back === undefined
-              ? null
-              : { sourceId: back.sourceId, characteristics: back.characteristics },
-          legality: root.legality,
-          rulings: rulings.filter((r) => r.cardId === root.id).map((r) => r.ruling),
-          references: references
-            .filter((r) => r.fromCardId === root.id)
-            .map(({ kind, targetCardId }) => ({ kind, targetCardId })),
-          defaultEdition: editionView(chosen, faceRows),
-          editionIds: active.map((e) => e.id),
-        };
-      });
+    return cardsWithEditions.map(({ root, own, shown }) => {
+      const { front, back } = sides(
+        faces.filter((f) => f.cardId === root.id),
+        "card_faces",
+        `カード ${root.id}`,
+      );
+      return {
+        id: root.id,
+        front: cardFaceView(front.face),
+        back: back === null ? null : cardFaceView(back.face),
+        legality: root.legality,
+        rulings: rulings.filter((r) => r.cardId === root.id).map((r) => r.ruling),
+        references: references
+          .filter((r) => r.fromCardId === root.id)
+          .map(({ kind, targetCardId }) => ({ kind, targetCardId })),
+        defaultEdition: editionView(shown, faceRows),
+        editionIds: own.filter((e) => e.withdrawnAt === null).map((e) => e.id),
+      };
+    });
   }
 }
 
-/** rows から、このエディションの面を拾って組み立てる。表の面の行が無ければ壊れた行として投げる。 */
-function editionView(edition: EditionRow, rows: readonly EditionFaceRow[]): CardEditionView {
-  const own = rows.filter((r) => r.face.editionId === edition.id);
-  const back = own.find((r) => r.face.side === "back");
+function cardFaceView(face: CardFace): CardFaceView {
+  return { sourceId: face.sourceId, characteristics: face.characteristics };
+}
+
+/** rows から、このエディションの面を拾って組み立てる。 */
+function editionView(
+  edition: EditionRow,
+  rows: readonly EditionFaceWithImageRow[],
+): CardEditionView {
+  const { front, back } = sides(
+    rows.filter((r) => r.editionId === edition.id),
+    "card_edition_faces",
+    `エディション ${edition.id}`,
+  );
   return {
     id: edition.id,
     setId: edition.setId,
     collectorNumber: edition.collectorNumber,
     rarity: edition.rarity,
     isDefault: edition.isDefault,
-    front: editionFaceView(
-      required(
-        own.find((r) => r.face.side === "front"),
-        "card_edition_faces",
-        `エディション ${edition.id} の表の面`,
-      ),
-    ),
-    back: back === undefined ? null : editionFaceView(back),
+    front: editionFaceView(front),
+    back: back === null ? null : editionFaceView(back),
   };
 }
 
-function editionFaceView({ face: { face }, image }: EditionFaceRow): CardEditionFaceView {
+function editionFaceView({ face, image }: EditionFaceWithImageRow): CardEditionFaceView {
   return {
     sourceId: face.sourceId,
     illustrator: face.illustrator,
@@ -260,8 +257,8 @@ function editionFaceView({ face: { face }, image }: EditionFaceRow): CardEdition
 
 async function editionFaces(
   tx: Tx,
-  editionIds: readonly CardEditionId[],
-): Promise<EditionFaceRow[]> {
+  editionIds: CardEditionId[],
+): Promise<EditionFaceWithImageRow[]> {
   return parseRows(
     "card_edition_faces",
     editionFaceWithImageRowSchema,
@@ -269,6 +266,6 @@ async function editionFaces(
       .select({ face: cardEditionFaces, image: images })
       .from(cardEditionFaces)
       .leftJoin(images, eq(images.id, cardEditionFaces.imageId))
-      .where(inArray(cardEditionFaces.editionId, [...editionIds])),
+      .where(inArray(cardEditionFaces.editionId, editionIds)),
   );
 }

@@ -23,9 +23,10 @@ import {
   editionRowSchema,
   referenceRowSchema,
   rulingRowSchema,
+  sides,
   toEdition,
 } from "../rows/card.js";
-import { parseRow, parseRows, required } from "../rows/corrupt-row.js";
+import { parseRow, parseRows } from "../rows/corrupt-row.js";
 import {
   cardEditionFaces,
   cardEditions,
@@ -172,14 +173,11 @@ export class DrizzleCardRepository implements CardRepository {
         ),
     );
 
+    const { front, back } = sides(faces, "card_faces", `カード ${id}`);
     return {
       ...root,
-      front: required(
-        faces.find((f) => f.side === "front"),
-        "card_faces",
-        `カード ${id} の表の面`,
-      ).face,
-      back: faces.find((f) => f.side === "back")?.face ?? null,
+      front: front.face,
+      back: back?.face ?? null,
       rulings: rulings.map((r) => r.ruling),
       references: references.map((r) => r.reference),
       editions: editions.map((e) => toEdition(e, editionFaces)),

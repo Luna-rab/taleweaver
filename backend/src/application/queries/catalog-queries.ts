@@ -28,11 +28,7 @@ export type CardView = {
   readonly legality: Legality;
   readonly rulings: readonly Ruling[];
   readonly references: readonly CardReferenceView[];
-  /**
-   * 既定のエディション。既定のないカードが取得元に実在するので、そのときは取り下げていないエディションのうち
-   * id の最も小さいものを返す。すべて取り下げていれば、取り下げたものから選ぶ。
-   * id の順は登録した順とは限らない（同じ同期で作ったエディションは同じミリ秒の UUID v7 になる）が、毎回同じものを選べる。
-   */
+  /** 既定のエディション。既定がなければ displayEdition が選んだもの。 */
   readonly defaultEdition: CardEditionView;
   /** 取り下げていないエディションの id を、id の順に並べる。 */
   readonly editionIds: readonly CardEditionId[];
@@ -73,7 +69,7 @@ export type CardEditionFaceView = {
 };
 
 export type ImageView = {
-  /** 画像を配るパス（/images/<storageKey>）。配る側（開発では vite、本番では CDN）がストレージに振り分ける。 */
+  /** 画像を配るパス（/images/<storageKey>）。 */
   readonly path: string;
   readonly width: number;
   readonly height: number;
@@ -95,6 +91,24 @@ export type CardPage = {
   readonly limit: number;
   readonly offset: number;
 };
+
+type EditionToShow = {
+  readonly id: CardEditionId;
+  readonly isDefault: boolean;
+  readonly withdrawnAt: Date | null;
+};
+
+/**
+ * カードの defaultEdition に返すエディションを選ぶ。既定のないカードが取得元に実在するので、そのときは
+ * 取り下げていないエディションのうち id の最も小さいものを選ぶ。すべて取り下げていれば、取り下げたものから選ぶ。
+ * id の順は登録した順とは限らない（同じ同期で作ったエディションは同じミリ秒の UUID v7 になる）が、毎回同じものを選べる。
+ * エディションのないカードには undefined を返す。
+ */
+export function displayEdition<E extends EditionToShow>(editions: readonly E[]): E | undefined {
+  // id は重ならないので、等しい場合を返さなくてよい。文字列の順は Postgres の uuid の順と同じ。
+  const byId = editions.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+  return byId.find((e) => e.isDefault) ?? byId.find((e) => e.withdrawnAt === null) ?? byId[0];
+}
 
 /** カタログを読む。どれも 1 つの読み取り専用のトランザクションで読み、途中で同期が書いても混ざらない。 */
 export interface CatalogQueries {

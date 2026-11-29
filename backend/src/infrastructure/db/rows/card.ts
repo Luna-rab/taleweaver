@@ -20,8 +20,7 @@ import { RulingTitle } from "../../../domain/value-objects/ruling-title.js";
 import { Ruling } from "../../../domain/value-objects/ruling.js";
 import { required } from "./corrupt-row.js";
 
-// カードの表の行の schema。repository と読み取り用の query が parseRow に渡す。
-// 形を zod で確かめ、業務の規則は value object とエンティティの parse に任せる（規則を 2 か所に書かない）。
+// カードの表の行の schema。形を zod で確かめ、業務の規則は value object とエンティティの parse に任せる（規則を 2 か所に書かない）。
 // select() は表の列をすべて返すので、使わない列は z.object が落とす。
 
 export const cardIdSchema = z.uuid().transform(CardId);
@@ -146,18 +145,32 @@ export const editionFaceRowSchema = z
 type EditionRow = z.output<typeof editionRowSchema>;
 type EditionFaceRow = z.output<typeof editionFaceRowSchema>;
 
-/** エディションの行と、その面の行から組み立てる。表の面の行が無ければ壊れた行として投げる。 */
-export function toEdition(row: EditionRow, faces: readonly EditionFaceRow[]): CardEdition {
-  const own = faces.filter((f) => f.editionId === row.id);
-  const back = own.find((f) => f.side === "back");
-  const { cardId: _, ...edition } = row;
+/**
+ * 1 枚のカードか 1 つのエディションの面の行から、表と裏を取る。表の面の行が無ければ壊れた行として投げる。
+ * owner はエラーに載せる持ち主（「カード <id>」など）。
+ */
+export function sides<T extends { readonly side: "front" | "back" }>(
+  rows: readonly T[],
+  table: string,
+  owner: string,
+): { readonly front: T; readonly back: T | null } {
   return {
-    ...edition,
     front: required(
-      own.find((f) => f.side === "front"),
-      "card_edition_faces",
-      `エディション ${row.id} の表の面`,
-    ).face,
-    back: back?.face ?? null,
+      rows.find((r) => r.side === "front"),
+      table,
+      `${owner} の表の面`,
+    ),
+    back: rows.find((r) => r.side === "back") ?? null,
   };
+}
+
+/** エディションの行と、その面の行から組み立てる。 */
+export function toEdition(row: EditionRow, faces: readonly EditionFaceRow[]): CardEdition {
+  const { front, back } = sides(
+    faces.filter((f) => f.editionId === row.id),
+    "card_edition_faces",
+    `エディション ${row.id}`,
+  );
+  const { cardId: _, ...edition } = row;
+  return { ...edition, front: front.face, back: back?.face ?? null };
 }
