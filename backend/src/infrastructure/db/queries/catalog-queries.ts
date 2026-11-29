@@ -39,10 +39,9 @@ import {
   cards,
   images,
 } from "../schema.js";
+import { countRowSchema, readOnly } from "./read-only.js";
 
 // 表の行は repository と同じ rows/ の schema で確かめる。ここに置くのは、この query だけが選ぶ列の組。
-
-const countRowSchema = z.object({ total: z.number().int().nonnegative() });
 
 const referenceViewRowSchema = z.object({
   fromCardId: cardIdSchema,
@@ -122,12 +121,8 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     }));
   }
 
-  /** 1 つのスナップショットで読む。数を数えてからページを読む間に同期が書いても、数とページが食い違わない。 */
   async #read<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    return await this.#db.transaction(work, {
-      isolationLevel: "repeatable read",
-      accessMode: "read only",
-    });
+    return await readOnly(this.#db, work);
   }
 
   /**

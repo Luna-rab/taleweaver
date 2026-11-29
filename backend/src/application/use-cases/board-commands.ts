@@ -27,6 +27,18 @@ async function reread(tx: Transaction, id: BoardId): Promise<BoardView> {
   return board;
 }
 
+/** 読んだ後にほかの要求が同じボードを保存したか消して、版が合わなかったら conflicted を返す。 */
+async function orConflicted<T>(
+  run: () => Promise<T>,
+): Promise<T | { readonly kind: "conflicted" }> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof SaveConflictError)) throw error;
+    return { kind: "conflicted" };
+  }
+}
+
 export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
   const { unitOfWork, ids, logger } = deps;
   const ops = (tx: Transaction) => ({
@@ -42,28 +54,14 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
         : tx.boards.save(state),
     );
 
-  /**
-   * 保存済みのボードに command を送り、イベントがあれば書いてから、同じトランザクションで then を呼ぶ。
-   * 名前を変えても消しても、版が合わなければ conflicted を返す。
-   */
-  const send = async <T>(
-    id: BoardId,
-    command: BoardCommand,
-    then: (tx: Transaction) => Promise<T>,
-  ) => {
-    try {
-      return await unitOfWork.run(async (tx) => {
-        const board = await BoardAggregate.load(id, ops(tx));
-        if (board === null) return { kind: "notFound" as const };
-        const decision = await board.execute(command);
-        if (decision.kind === "rejected") return decision;
-        await write(tx, board.state, decision.events);
-        return await then(tx);
-      });
-    } catch (error) {
-      if (!(error instanceof SaveConflictError)) throw error;
-      return { kind: "conflicted" as const };
-    }
+  /** 保存済みのボードに command を送り、イベントがあれば書く。送れなかったときだけ、その理由を返す。 */
+  const send = async (tx: Transaction, id: BoardId, command: BoardCommand) => {
+    const board = await BoardAggregate.load(id, ops(tx));
+    if (board === null) return { kind: "notFound" as const };
+    const decision = await board.execute(command);
+    if (decision.kind === "rejected") return decision;
+    await write(tx, board.state, decision.events);
+    return null;
   };
 
   return {
@@ -76,10 +74,18 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
         return { kind: "created", board: await reread(tx, state.id) };
       }),
     rename: (id, name) =>
-      send(id, { type: "RenameBoard", name }, async (tx) => ({
-        kind: "renamed" as const,
-        board: await reread(tx, id),
-      })),
-    remove: (id) => send(id, { type: "DeleteBoard" }, async () => ({ kind: "deleted" as const })),
+      orConflicted(() =>
+        unitOfWork.run(async (tx) => {
+          const failed = await send(tx, id, { type: "RenameBoard", name });
+          return failed ?? { kind: "renamed" as const, board: await reread(tx, id) };
+        }),
+      ),
+    remove: (id) =>
+      orConflicted(() =>
+        unitOfWork.run(async (tx) => {
+          const failed = await send(tx, id, { type: "DeleteBoard" });
+          return failed ?? { kind: "deleted" as const };
+        }),
+      ),
   };
 }

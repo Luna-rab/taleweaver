@@ -56,12 +56,7 @@ function setup(beforeWrite: BeforeWrite = () => {}, viewsLost = false) {
   } as Pick<Transaction, "boards" | "boardViews" | "jobs"> as Transaction;
   const unitOfWork: UnitOfWork = { run: (work) => work(tx) };
   const logger: Logger = { info: vi.fn(), warn: () => {}, error: () => {} };
-  const generated: BoardId[] = [];
-  const newBoardId = () => {
-    const id = BoardId(randomUUID());
-    generated.push(id);
-    return id;
-  };
+  const newBoardId = vi.fn(() => BoardId(randomUUID()));
   const commands = boardCommands({ unitOfWork, ids: { newBoardId }, logger });
   /** ボードを作り、id を返す。 */
   const create = async (name = "デッキ案") => {
@@ -69,20 +64,20 @@ function setup(beforeWrite: BeforeWrite = () => {}, viewsLost = false) {
     if (result.kind !== "created") throw new Error(`作れなかった: ${result.kind}`);
     return result.board.id;
   };
-  return { boards, commands, create, logger, generated };
+  return { boards, commands, create, logger, newBoardId };
 }
 
 const MISSING = BoardId(randomUUID());
 
 describe("create", () => {
   it("IdGenerator が振った id でボードを保存し、保存したボードを返し、BoardCreated をログに出す", async () => {
-    const { boards, commands, logger, generated } = setup();
+    const { boards, commands, logger, newBoardId } = setup();
 
     const result = await commands.create(" デッキ案 ");
 
-    const [id] = generated;
-    expect(result).toEqual({ kind: "created", board: view({ id: id!, name: "デッキ案" }) });
-    expect(boards.get(id!)).toEqual({ id, version: 1, name: "デッキ案" });
+    const id = newBoardId.mock.results[0]!.value as BoardId;
+    expect(result).toEqual({ kind: "created", board: view({ id, name: "デッキ案" }) });
+    expect(boards.get(id)).toEqual({ id, version: 1, name: "デッキ案" });
     expect(logger.info).toHaveBeenCalledWith("イベント", {
       aggregate: { type: "board", id },
       event: { type: "BoardCreated", boardId: id },
@@ -156,11 +151,10 @@ describe("remove", () => {
 
 /** 2 回目の書き込み（作った後の最初の rename か remove）の直前に、ほかの要求が名前を変えたことにする。 */
 function racing() {
-  let writes = 0;
-  const ctx = setup((b) => {
-    writes += 1;
-    if (writes === 2) ctx.boards.set(b.id, { ...b, version: b.version + 1 });
+  const beforeWrite = vi.fn((b: Board) => {
+    if (beforeWrite.mock.calls.length === 2) ctx.boards.set(b.id, { ...b, version: b.version + 1 });
   });
+  const ctx = setup(beforeWrite);
   return ctx;
 }
 

@@ -7,6 +7,7 @@ import type { Board } from "../../../../domain/aggregates/board/entities/board.j
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { BoardId } from "../../../../domain/value-objects/board-id.js";
 import { BoardName } from "../../../../domain/value-objects/board-name.js";
+import { board } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { CorruptRowError } from "../../rows/corrupt-row.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
@@ -22,10 +23,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await database.drop();
 });
-
-function board(overrides: Partial<Board> = {}): Board {
-  return { id: BoardId(randomUUIDv7()), version: 0, name: BoardName("デッキ案"), ...overrides };
-}
 
 const find = (id: BoardId) => uow.run((tx) => tx.boards.findById(id));
 

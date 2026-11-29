@@ -16,11 +16,6 @@ const deps = {
     listSets: async () => [{ found: "set" }],
   },
   boards: { listBoards: page, findBoard: async () => ({ found: "board" }) },
-  boardCommands: {
-    create: async () => ({ kind: "created" as const, board: { found: "board" } }),
-    rename: async () => ({ kind: "renamed" as const, board: { found: "board" } }),
-    remove: async () => ({ kind: "deleted" as const }),
-  },
 } as unknown as AppDeps;
 
 it.each([

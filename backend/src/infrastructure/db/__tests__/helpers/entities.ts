@@ -1,7 +1,10 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import type { Board } from "../../../../domain/aggregates/board/entities/board.js";
 import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
 import type { Image } from "../../../../domain/aggregates/image/entities/image.js";
+import { BoardId } from "../../../../domain/value-objects/board-id.js";
+import { BoardName } from "../../../../domain/value-objects/board-name.js";
 import { ByteSize } from "../../../../domain/value-objects/byte-size.js";
 import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
 import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
@@ -14,6 +17,11 @@ import { ImageContentType } from "../../../../domain/value-objects/image-content
 import { ImageDimensions } from "../../../../domain/value-objects/image-dimensions.js";
 import { ImageId } from "../../../../domain/value-objects/image-id.js";
 import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
+
+/** 版 0 のボード。 */
+export function board(overrides: Partial<Board> = {}): Board {
+  return { id: BoardId(randomUUIDv7()), version: 0, name: BoardName("デッキ案"), ...overrides };
+}
 
 /** 版 0 のセット。一意制約のある sourceId と略号は、呼ぶたびに変える。 */
 export function cardSet(overrides: Partial<CardSet> = {}): CardSet {

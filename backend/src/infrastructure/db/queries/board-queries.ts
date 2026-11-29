@@ -12,8 +12,7 @@ import type { Database, Tx } from "../client.js";
 import { boardRowSchema } from "../rows/board.js";
 import { parseRow, parseRows } from "../rows/corrupt-row.js";
 import { boards } from "../schema.js";
-
-const countRowSchema = z.object({ total: z.number().int().nonnegative() });
+import { countRowSchema, readOnly } from "./read-only.js";
 
 const boardViewRowSchema = z
   .object({ board: boardRowSchema, createdAt: z.date(), updatedAt: z.date() })
@@ -38,23 +37,26 @@ export class DrizzleBoardQueries implements BoardQueries {
     this.#db = db;
   }
 
-  async listBoards(page: { limit: number; offset: number }): Promise<BoardPage> {
-    return await this.#read(async (tx) => await listBoards(tx, page));
+  async listBoards({ limit, offset }: { limit: number; offset: number }): Promise<BoardPage> {
+    return await readOnly(this.#db, async (tx) => {
+      const [countRow] = await tx.select({ total: count() }).from(boards);
+      const { total } = parseRow("boards", countRowSchema, countRow);
+      const rows = await tx
+        .select(viewColumns)
+        .from(boards)
+        .orderBy(desc(boards.createdAt), asc(boards.id))
+        .limit(limit)
+        .offset(offset);
+      return { items: parseRows("boards", boardViewRowSchema, rows), total, limit, offset };
+    });
   }
 
   async findBoard(id: BoardId): Promise<BoardView | null> {
-    return await this.#read(async (tx) => await findBoard(tx, id));
-  }
-
-  async #read<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    return await this.#db.transaction(work, {
-      isolationLevel: "repeatable read",
-      accessMode: "read only",
-    });
+    return await readOnly(this.#db, (tx) => findBoard(tx, id));
   }
 }
 
-/** 書き込みのトランザクションの中で、保存したボードを読み直す。unit of work が Transaction に載せる。 */
+/** 書き込みのトランザクションの中で、保存したボードを読み直す。unit of work が Transaction の boardViews に載せる。 */
 export class DrizzleBoardViewReader implements BoardViewReader {
   readonly #tx: Tx;
 
@@ -65,21 +67,6 @@ export class DrizzleBoardViewReader implements BoardViewReader {
   async findBoard(id: BoardId): Promise<BoardView | null> {
     return await findBoard(this.#tx, id);
   }
-}
-
-async function listBoards(
-  tx: Tx,
-  { limit, offset }: { limit: number; offset: number },
-): Promise<BoardPage> {
-  const [countRow] = await tx.select({ total: count() }).from(boards);
-  const { total } = parseRow("boards", countRowSchema, countRow);
-  const rows = await tx
-    .select(viewColumns)
-    .from(boards)
-    .orderBy(desc(boards.createdAt), asc(boards.id))
-    .limit(limit)
-    .offset(offset);
-  return { items: parseRows("boards", boardViewRowSchema, rows), total, limit, offset };
 }
 
 async function findBoard(tx: Tx, id: BoardId): Promise<BoardView | null> {
