@@ -1,0 +1,6 @@
+{
+  // 本番の成果物を作る設定。drizzle.config.ts とテストは開発時だけの drizzle-kit・vitest を読み込むので dist に出さない。
+  // 型検査は tsconfig.json（npm run typecheck）でこれらも含めて行う。
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "src/infrastructure/db/drizzle.config.ts", "src/**/__tests__/**"]
+}

@@ -19,6 +19,8 @@ devcontainer で開くと、DB・テスト用の DB・画像のストレージ�
 
 `sync:catalog` は、同期で出たイベントから仕事（画像の取得など）を積んだところで終わる。積んだ仕事は、`npm run dev` で起動した API のプロセスの中のワーカーが、通知を受けてすぐ処理する。API を起動せずに仕事だけを処理するときは `npm run jobs:process` を実行する。
 
-- 開発の規約: [AGENTS.md](AGENTS.md)、[backend/AGENTS.md](backend/AGENTS.md)
+ボードの共同編集のサーバー（`collab`）を動かすには、`collab` で `npm run db:migrate` を実行する。
+
+- 開発の規約: [AGENTS.md](AGENTS.md)、[backend/AGENTS.md](backend/AGENTS.md)、[collab/AGENTS.md](collab/AGENTS.md)
 - 取得元のデータ: [backend/docs/gatcg-source.md](backend/docs/gatcg-source.md)
 - 集約の設計判断: [Card](backend/docs/card-aggregate.md)、[CardSet](backend/docs/card-set-aggregate.md)、[Image](backend/docs/image-aggregate.md)
