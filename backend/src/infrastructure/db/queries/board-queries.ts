@@ -1,4 +1,4 @@
-import { asc, count, desc, eq } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 
 import {
   type BoardPage,
@@ -28,7 +28,7 @@ export class DrizzleBoardQueries implements BoardQueries {
       const rows = await tx
         .select()
         .from(boards)
-        .orderBy(desc(boards.createdAt), asc(boards.id))
+        .orderBy(desc(boards.createdAt), desc(boards.id))
         .limit(limit)
         .offset(offset);
       return {

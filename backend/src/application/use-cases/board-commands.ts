@@ -56,8 +56,8 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
   };
 
   return {
-    create: async (name) =>
-      await unitOfWork.run(async (tx) => {
+    create: (name) =>
+      unitOfWork.run(async (tx) => {
         const command = { type: "CreateBoard" as const, name, at: now() };
         const decision = await BoardAggregate.execute(command, ops(tx));
         if (decision.kind === "rejected") return decision;

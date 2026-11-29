@@ -14,6 +14,7 @@ let database: TestDatabase;
 let queries: DrizzleBoardQueries;
 let older: Board;
 let newer: Board;
+let tied: Board;
 
 beforeAll(async () => {
   database = await createTestDatabase();
@@ -25,12 +26,18 @@ beforeAll(async () => {
     updatedAt: new Date("2026-11-20T00:00:00Z"),
   });
   newer = board({
+    id: BoardId("019a4000-0000-7000-8000-000000000001"),
     name: BoardName("後に作った"),
     createdAt: new Date("2026-11-02T00:00:00Z"),
     updatedAt: new Date("2026-11-02T00:00:00Z"),
   });
-  await uow.run((tx) => tx.boards.save(older));
-  await uow.run((tx) => tx.boards.save(newer));
+  // newer と同じ時刻に作り、id は newer より大きい。
+  tied = board({
+    ...newer,
+    id: BoardId("019a4000-0000-7000-8000-000000000002"),
+    name: BoardName("同じ時刻に作った"),
+  });
+  for (const b of [older, newer, tied]) await uow.run((tx) => tx.boards.save(b));
 });
 
 afterAll(async () => {
@@ -40,14 +47,14 @@ afterAll(async () => {
 const view = ({ id, name, createdAt, updatedAt }: Board) => ({ id, name, createdAt, updatedAt });
 
 describe("DrizzleBoardQueries", () => {
-  it("listBoards は作った時刻の新しい順に 1 ページ分と総数を返す", async () => {
+  it("listBoards は作った時刻の新しい順（同じ時刻なら後に振った id が先）に 1 ページ分と総数を返す", async () => {
     expect(await queries.listBoards({ limit: 50, offset: 0 })).toEqual({
-      items: [view(newer), view(older)],
-      total: 2,
+      items: [view(tied), view(newer), view(older)],
+      total: 3,
       limit: 50,
       offset: 0,
     });
-    expect((await queries.listBoards({ limit: 1, offset: 1 })).items).toEqual([view(older)]);
+    expect((await queries.listBoards({ limit: 1, offset: 2 })).items).toEqual([view(older)]);
   });
 
   it("findBoard は id のボードを、保存した時刻のまま返し、無ければ null を返す", async () => {

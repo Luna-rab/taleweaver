@@ -10,8 +10,9 @@
 //
 // 集約のルートの version は楽観ロックの版番号。保存のたびに 1 上げ、読んだときの版と合わなければ保存しない。
 //
-// 列の値の規則（カード種別ごとにどの数値を持つかなど）は CHECK 制約にせず、取り込みで確かめる。
-// 書き込むのは取り込みだけで、規則を SQL と TypeScript の 2 か所に書くとずれるため。
+// 列の値の規則（カード種別ごとにどの数値を持つか、ボードの名前の長さなど）は CHECK 制約にせず、
+// value object と集約で確かめる。行を書くのはどれも集約を通した state で、規則を SQL と TypeScript の
+// 2 か所に書くとずれるため。
 //
 // 両面カードはルールのとおり「2 つの面を持つ 1 枚のカード」として持ち、特性と画像を面のテーブルに置く。
 // 場の外ではカードの特性は表の面だけで決まるので、カードを読むときは cardFronts を通す。
@@ -244,7 +245,9 @@ export const boards = pgTable(
     // 名前を変えた時刻。中身を変えても進まない。
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
-  (t) => [index("boards_created_at_id_idx").on(t.createdAt.desc(), t.id)],
+  // 一覧は created_at desc, id desc で読む。昇順の索引を後ろから読むと、その順（NULLS FIRST）にそのまま合う。
+  // 索引を .desc() で作ると drizzle は NULLS LAST を付け、並び順と合わなくなる。
+  (t) => [index("boards_created_at_id_idx").on(t.createdAt, t.id)],
 );
 
 /**

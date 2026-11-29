@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 
 import type { CatalogQueries } from "../../application/queries/catalog-queries.js";
 import { type BoardRoutesDeps, boardRoutes } from "./routes/boards.js";
@@ -15,6 +16,12 @@ export type AppDeps = BoardRoutesDeps & { readonly catalog: CatalogQueries };
 export function createApp(deps: AppDeps) {
   return new Hono()
     .basePath("/api/v1")
+    .onError((error, c) => {
+      // 本文が JSON として読めないと、hono の validator は validate の hook より前に HTTPException を投げる。
+      // ほかの失敗と同じ { error } の形にそろえる。それ以外の例外は投げ直し、サーバーに 500 で返させる。
+      if (!(error instanceof HTTPException)) throw error;
+      return c.json({ error: error.message }, error.status);
+    })
     .route("/cards", cardRoutes(deps.catalog))
     .route("/editions", editionRoutes(deps.catalog))
     .route("/sets", setRoutes(deps.catalog))

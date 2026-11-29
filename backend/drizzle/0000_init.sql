@@ -1,21 +1,29 @@
+CREATE TABLE "boards" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"version" integer NOT NULL,
+	"name" text NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
+	"updated_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "card_edition_faces" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"edition_id" uuid NOT NULL,
 	"side" text NOT NULL,
 	"source_id" text NOT NULL,
 	"slug" text NOT NULL,
 	"illustrator" text,
-	"collaborators" text[] DEFAULT '{}' NOT NULL,
+	"collaborators" text[] NOT NULL,
 	"flavor" text,
 	"image_source_path" text NOT NULL,
 	"image_id" uuid,
 	"source_updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "card_edition_faces_edition_id_side_pk" PRIMARY KEY("edition_id","side"),
 	CONSTRAINT "card_edition_faces_source_id_unique" UNIQUE("source_id"),
 	CONSTRAINT "card_edition_faces_slug_unique" UNIQUE("slug")
 );
 --> statement-breakpoint
 CREATE TABLE "card_editions" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"id" uuid PRIMARY KEY NOT NULL,
 	"card_id" uuid NOT NULL,
 	"set_id" uuid NOT NULL,
 	"collector_number" text NOT NULL,
@@ -25,7 +33,6 @@ CREATE TABLE "card_editions" (
 );
 --> statement-breakpoint
 CREATE TABLE "card_faces" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"card_id" uuid NOT NULL,
 	"side" text NOT NULL,
 	"source_id" text NOT NULL,
@@ -37,7 +44,7 @@ CREATE TABLE "card_faces" (
 	"subtypes" text[] NOT NULL,
 	"cost_type" text NOT NULL,
 	"cost_value" smallint,
-	"cost_is_x" boolean DEFAULT false NOT NULL,
+	"cost_is_x" boolean NOT NULL,
 	"level" smallint,
 	"life" smallint,
 	"power" smallint,
@@ -46,6 +53,7 @@ CREATE TABLE "card_faces" (
 	"effect" text,
 	"effect_raw" text,
 	"source_updated_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "card_faces_card_id_side_pk" PRIMARY KEY("card_id","side"),
 	CONSTRAINT "card_faces_source_id_unique" UNIQUE("source_id"),
 	CONSTRAINT "card_faces_slug_unique" UNIQUE("slug")
 );
@@ -67,8 +75,8 @@ CREATE TABLE "card_rulings" (
 );
 --> statement-breakpoint
 CREATE TABLE "card_sets" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"version" integer DEFAULT 0 NOT NULL,
+	"id" uuid PRIMARY KEY NOT NULL,
+	"version" integer NOT NULL,
 	"source_id" text NOT NULL,
 	"prefix" text NOT NULL,
 	"name" text NOT NULL,
@@ -80,22 +88,22 @@ CREATE TABLE "card_sets" (
 );
 --> statement-breakpoint
 CREATE TABLE "cards" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"version" integer DEFAULT 0 NOT NULL,
-	"legality" jsonb,
+	"id" uuid PRIMARY KEY NOT NULL,
+	"version" integer NOT NULL,
+	"legality" jsonb NOT NULL,
 	"withdrawn_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "images" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"version" integer DEFAULT 0 NOT NULL,
+	"id" uuid PRIMARY KEY NOT NULL,
+	"version" integer NOT NULL,
 	"storage_key" text NOT NULL,
 	"content_type" text NOT NULL,
 	"width" integer NOT NULL,
 	"height" integer NOT NULL,
 	"byte_size" integer NOT NULL,
 	"source_etag" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"created_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "images_storage_key_unique" UNIQUE("storage_key")
 );
 --> statement-breakpoint
@@ -117,12 +125,11 @@ ALTER TABLE "card_editions" ADD CONSTRAINT "card_editions_set_id_card_sets_id_fk
 ALTER TABLE "card_faces" ADD CONSTRAINT "card_faces_card_id_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "public"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "card_references" ADD CONSTRAINT "card_references_from_card_id_cards_id_fk" FOREIGN KEY ("from_card_id") REFERENCES "public"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "card_rulings" ADD CONSTRAINT "card_rulings_card_id_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "public"."cards"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "card_edition_faces_edition_id_side_idx" ON "card_edition_faces" USING btree ("edition_id","side");--> statement-breakpoint
+CREATE INDEX "boards_created_at_id_idx" ON "boards" USING btree ("created_at","id");--> statement-breakpoint
 CREATE INDEX "card_edition_faces_image_id_idx" ON "card_edition_faces" USING btree ("image_id");--> statement-breakpoint
 CREATE INDEX "card_editions_card_id_idx" ON "card_editions" USING btree ("card_id");--> statement-breakpoint
 CREATE INDEX "card_editions_set_id_idx" ON "card_editions" USING btree ("set_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "card_editions_default_idx" ON "card_editions" USING btree ("card_id") WHERE "card_editions"."is_default";--> statement-breakpoint
-CREATE UNIQUE INDEX "card_faces_card_id_side_idx" ON "card_faces" USING btree ("card_id","side");--> statement-breakpoint
 CREATE INDEX "card_references_to_slug_idx" ON "card_references" USING btree ("to_slug");--> statement-breakpoint
 CREATE INDEX "policy_jobs_run_after_idx" ON "policy_jobs" USING btree ("run_after") WHERE "policy_jobs"."failed_at" IS NULL;--> statement-breakpoint
-CREATE VIEW "public"."card_fronts" AS (select "id", "card_id", "side", "source_id", "slug", "name", "elements", "classes", "types", "subtypes", "cost_type", "cost_value", "cost_is_x", "level", "life", "power", "durability", "speed", "effect", "effect_raw", "source_updated_at" from "card_faces" where "card_faces"."side" = 'front');
+CREATE VIEW "public"."card_fronts" AS (select "card_id", "side", "source_id", "slug", "name", "elements", "classes", "types", "subtypes", "cost_type", "cost_value", "cost_is_x", "level", "life", "power", "durability", "speed", "effect", "effect_raw", "source_updated_at" from "card_faces" where "card_faces"."side" = 'front');

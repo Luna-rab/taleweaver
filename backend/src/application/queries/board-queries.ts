@@ -18,7 +18,10 @@ export type BoardPage = {
 };
 
 export interface BoardQueries {
-  /** ボードを作った時刻の新しい順（同じ時刻は id の順）に並べて 1 ページ分返す。 */
+  /**
+   * ボードを作った時刻の新しい順に並べて 1 ページ分返す。同じ時刻なら id の大きい順にし、ページをまたいでも順が変わらないようにする。
+   * 時刻も UUID v7 もミリ秒までなので、同じ時刻のボードのどちらを先に作ったかは id から分からない。
+   */
   listBoards(page: { readonly limit: number; readonly offset: number }): Promise<BoardPage>;
   findBoard(id: BoardId): Promise<BoardView | null>;
 }
