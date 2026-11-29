@@ -3,11 +3,12 @@ import { ETag } from "../../value-objects/etag.js";
 import { ImageContentType } from "../../value-objects/image-content-type.js";
 import { ImageDimensions } from "../../value-objects/image-dimensions.js";
 import type { ImageId } from "../../value-objects/image-id.js";
-import { ImageSourceUrl } from "../../value-objects/image-source-url.js";
 import { ensure } from "../../value-objects/utils/rule-violation.js";
-import { accepted, type Decision, decide } from "../decision.js";
+import { assertNever } from "../assert-never.js";
+import { accepted, type BoundDecision, type Decision, decide } from "../decision.js";
 import type {
   FetchedSourceImage,
+  ImageFactoryCommand,
   ImageCommand,
   RefreshSourceImage,
   RegisterSourceImage,
@@ -21,98 +22,109 @@ import type { ImageOperations } from "./operations.js";
  * 自前のストレージに保存した画像を扱う集約。ファイルの読み書きはせず、取得した結果からイベントと次の状態を決める。
  * application は、accepted の events が空でなければ、ファイルを置いてから state を repository.save に渡す。
  *
- * 1 つのインスタンスは 1 つの画像だけを扱う。別の画像のコマンドが送られたら例外を投げる。
+ * 1 つのインスタンスは、作られたときから 1 つの画像に結び付く。static な execute が新しい画像を作り、
+ * load が保存済みの画像を読んで、結び付いた集約を作る。保存したら、インスタンスは捨てる。
  */
 export class ImageAggregate {
+  #state: Image;
   readonly #ops: ImageOperations;
-  #state: Image | null = null;
 
-  constructor(ops: ImageOperations) {
+  private constructor(state: Image, ops: ImageOperations) {
+    this.#state = state;
     this.#ops = ops;
   }
 
-  /** このインスタンスが扱う画像の、最後のコマンドを処理した後の状態。拒否したときは前の状態のまま。 */
-  get state(): Image | null {
+  /** 最後のコマンドを処理した後の状態。拒否したときは前の状態のまま。 */
+  get state(): Image {
     return this.#state;
   }
 
-  async execute(command: ImageCommand): Promise<Decision<ImageEvent>> {
-    switch (command.type) {
+  static async execute(
+    command: ImageFactoryCommand,
+    ops: ImageOperations,
+  ): Promise<BoundDecision<ImageAggregate, ImageEvent>> {
+    const { type } = command;
+    switch (type) {
       case "RegisterSourceImage":
-        return await this.#register(command);
+        return await ImageAggregate.#register(command, ops);
+      default:
+        return assertNever(type);
+    }
+  }
+
+  /** 保存済みの画像を読んで集約にする。指した画像が無いのは手順の誤りなので、例外を投げる。 */
+  static async load(id: ImageId, ops: ImageOperations): Promise<ImageAggregate> {
+    const image = await ops.findById(id);
+    if (image === null) throw new Error(`画像 ${id} が保存されていない`);
+    return new ImageAggregate(image, ops);
+  }
+
+  async execute(command: ImageCommand): Promise<Decision<ImageEvent>> {
+    const { type } = command;
+    switch (type) {
       case "RefreshSourceImage":
         return await this.#refresh(command);
+      default:
+        return assertNever(type);
     }
   }
 
   /** 取得元の画像を新しい画像として登録する。取得元に無いか、画像として受け付けられなければ拒否する。 */
-  async #register(command: RegisterSourceImage): Promise<Decision<ImageEvent>> {
-    if (this.#state !== null) {
-      throw new Error(`画像 ${this.#state.id} を扱うインスタンスに、新しい画像の登録が送られた`);
-    }
+  static async #register(
+    command: RegisterSourceImage,
+    ops: ImageOperations,
+  ): Promise<BoundDecision<ImageAggregate, ImageEvent>> {
     return await decide(() => {
       const fetched = parseFetched(command.fetched);
-      const id = this.#ops.newImageId();
-      const image = this.#toImage(id, ImageSourceUrl(command.sourceUrl), fetched);
-      this.#state = image;
-      return [{ type: "ImageRegistered", imageId: id, image }];
+      const id = ops.newImageId();
+      return {
+        aggregate: new ImageAggregate(toImage(id, 0, fetched, ops), ops),
+        events: [{ type: "ImageRegistered" as const, imageId: id }],
+      };
     });
   }
 
   /**
-   * 保存済みの画像を取得元に問い合わせた結果を反映する。304 なら空の events、取得できれば新しいキーで
+   * 取得元に問い合わせた結果を反映する。304 なら空の events、取得できれば新しいキーで
    * ImageReplaced を返す。取得元から消えていたら拒否し、保存済みの画像は残す。
    */
   async #refresh(command: RefreshSourceImage): Promise<Decision<ImageEvent>> {
-    const existing = await this.#load(command.imageId);
-    this.#state = existing;
+    const ops = this.#ops;
+    const existing = this.#state;
     if (existing.source === null) {
       throw new Error(`画像 ${existing.id} はアップロードされたもので、取得元がない`);
     }
-    const url = ImageSourceUrl(command.sourceUrl);
-    if (command.fetched.kind === "notModified") {
-      // 304 は送った ETag の URL についての答えなので、URL が変わっていれば application が古い ETag を付けている。
-      if (url !== existing.source.url) {
-        throw new Error(`画像 ${existing.id} の取得元が変わったのに、前の ETag で問い合わせた`);
-      }
-      return accepted([]);
-    }
+    if (command.fetched.kind === "notModified") return accepted([]);
     const fetched = command.fetched;
     return await decide(() => {
-      const image = this.#toImage(existing.id, url, parseFetched(fetched));
-      this.#state = image;
-      return [
-        {
-          type: "ImageReplaced",
-          imageId: existing.id,
-          previousStorageKey: existing.storageKey,
-          image,
-        },
-      ];
+      this.#state = toImage(existing.id, existing.version, parseFetched(fetched), ops);
+      return {
+        events: [
+          {
+            type: "ImageReplaced" as const,
+            imageId: existing.id,
+            previousStorageKey: existing.storageKey,
+          },
+        ],
+      };
     });
   }
+}
 
-  /** 取得した画像に新しいストレージのキーを振る。 */
-  #toImage(id: ImageId, url: ImageSourceUrl, { etag, ...file }: ParsedFetched): Image {
-    return {
-      id,
-      storageKey: this.#ops.newStorageKey(id, file.contentType),
-      ...file,
-      source: { url, etag },
-    };
-  }
-
-  /** id を指定したコマンドの対象を読む。別の画像を扱うインスタンスに送られたら、application の誤りとして例外にする。 */
-  async #load(imageId: ImageId): Promise<Image> {
-    if (this.#state !== null && this.#state.id !== imageId) {
-      throw new Error(
-        `画像 ${this.#state.id} を扱うインスタンスに、別の画像 ${imageId} のコマンドが送られた`,
-      );
-    }
-    const found = this.#state ?? (await this.#ops.findById(imageId));
-    if (found === null) throw new Error(`画像がない: ${imageId}`);
-    return found;
-  }
+/** 取得した画像に新しいストレージのキーを振る。 */
+function toImage(
+  id: ImageId,
+  version: number,
+  { etag, ...file }: ParsedFetched,
+  ops: ImageOperations,
+): Image {
+  return {
+    id,
+    version,
+    storageKey: ops.newStorageKey(id, file.contentType),
+    ...file,
+    source: { etag },
+  };
 }
 
 type ParsedFetched = ReturnType<typeof parseFetched>;

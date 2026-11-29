@@ -1,5 +1,4 @@
 import type { CardEditionId } from "../../value-objects/card-edition-id.js";
-import type { CardId } from "../../value-objects/card-id.js";
 import type { FaceSide } from "../../value-objects/face-side.js";
 import type { ImageId } from "../../value-objects/image-id.js";
 
@@ -63,6 +62,15 @@ export type CardSnapshot = {
   readonly editions: readonly CardEditionSnapshot[];
 };
 
+/**
+ * static な execute が受けるコマンド。Factory として、照合して見つけたカードか新しいカードに
+ * 結び付いた集約を返す。
+ */
+export type CardFactoryCommand = SyncCard;
+
+/** 1 枚のカードに結び付いた集約のインスタンスに送るコマンド。保存済みのカードは load で集約にする。 */
+export type CardCommand = WithdrawCard | AttachEditionImage;
+
 /** 取得元のカード 1 枚分に合わせる。登録・改訂・変更なし・拒否は集約が判断する。 */
 export type SyncCard = {
   readonly type: "SyncCard";
@@ -77,17 +85,13 @@ export type SyncCard = {
  */
 export type WithdrawCard = {
   readonly type: "WithdrawCard";
-  readonly cardId: CardId;
   readonly withdrawnAt: Date;
 };
 
 /** 取得して保存した画像を、エディションの面に結び付ける。画像を差し替えたときも同じ画像の id のままなので、送るのは新しい画像のときだけ。 */
 export type AttachEditionImage = {
   readonly type: "AttachEditionImage";
-  readonly cardId: CardId;
   readonly editionId: CardEditionId;
   readonly side: FaceSide;
   readonly imageId: ImageId;
 };
-
-export type CardCommand = SyncCard | WithdrawCard | AttachEditionImage;

@@ -15,11 +15,13 @@ import { isErrata, Ruling, sameRuling } from "../../value-objects/ruling.js";
 import { Slug } from "../../value-objects/slug.js";
 import { SourceId } from "../../value-objects/source-id.js";
 import { ensure } from "../../value-objects/utils/rule-violation.js";
-import { accepted, type Decision, decide } from "../decision.js";
+import { assertNever } from "../assert-never.js";
+import { accepted, type BoundDecision, type Decision, decide } from "../decision.js";
 import type {
   AttachEditionImage,
-  CardCommand,
+  CardFactoryCommand,
   CardEditionSnapshot,
+  CardCommand,
   CardSnapshot,
   SyncCard,
   WithdrawCard,
@@ -35,105 +37,75 @@ import type { CardOperations } from "./operations.js";
  * ルール上の 1 枚のカードを扱う集約。ルートの Card エンティティから、面・裁定・参照・エディション・
  * エディションの面までを持つ。セットと画像は別の集約で、id でだけ参照する。
  *
- * 1 つのインスタンスは 1 枚のカードだけを扱う。SyncCard はカードの id を持たないので、どのカードかは
- * 最初のコマンドの照合で決まる。決まった後のコマンドは DB ではなく state と照合し、別のカードに当たれば例外を投げる。
- * DB と照合すると、まだ保存していない登録や改訂を見落とすため。
+ * 1 つのインスタンスは、作られたときから 1 枚のカードに結び付く。static な execute が照合して、
+ * load が cardId で読んで、結び付いた集約を作る。保存したら、インスタンスは捨てる。
  */
 export class CardAggregate {
-  readonly #ops: CardOperations;
-  #state: Card | null = null;
+  #state: Card;
 
-  constructor(ops: CardOperations) {
-    this.#ops = ops;
+  private constructor(state: Card) {
+    this.#state = state;
   }
 
-  /** このインスタンスが扱うカードの、最後のコマンドを処理した後の状態。拒否したときは前の状態のまま。 */
-  get state(): Card | null {
+  /** 最後のコマンドを処理した後の状態。 */
+  get state(): Card {
     return this.#state;
   }
 
-  async execute(command: CardCommand): Promise<Decision<CardEvent>> {
-    switch (command.type) {
+  static async execute(
+    command: CardFactoryCommand,
+    ops: CardOperations,
+  ): Promise<BoundDecision<CardAggregate, CardEvent>> {
+    const { type } = command;
+    switch (type) {
       case "SyncCard":
-        return await decide(() => this.#sync(command));
+        return await decide(async () => {
+          const { next, events } = await syncedState(command, ops);
+          return { aggregate: new CardAggregate(next), events };
+        });
+      default:
+        return assertNever(type);
+    }
+  }
+
+  /**
+   * 保存済みのカードを読んで集約にする。指したカードが無いのは手順の誤りなので、例外を投げる。
+   * インスタンスは ops を持たないので、読むのに要る findById だけを受け取る。
+   */
+  static async load(id: CardId, ops: Pick<CardOperations, "findById">): Promise<CardAggregate> {
+    const card = await ops.findById(id);
+    if (card === null) throw new Error(`カード ${id} が保存されていない`);
+    return new CardAggregate(normalize(card));
+  }
+
+  execute(command: CardCommand): Decision<CardEvent> {
+    const { type } = command;
+    switch (type) {
       case "WithdrawCard":
-        return accepted(await this.#withdraw(command));
+        return accepted(this.#withdraw(command));
       case "AttachEditionImage":
-        return accepted(await this.#attachImage(command));
+        return accepted(this.#attachImage(command));
+      default:
+        return assertNever(type);
     }
   }
 
-  /**
-   * 取得元のカード 1 枚分を保存済みのカードと照合し、次の状態を組み立て、比べてイベントを決める。
-   * 保存していなければ CardRegistered、同じなら空の配列、違えば違う箇所ごとのイベントを返す。
-   * 比べる前に両方を normalize し、配列の並び順だけの違いを「変わった」と判定しない。
-   * 規則を確かめ終えてから state を書き換えるので、拒否したとき state は前の状態のまま。
-   */
-  async #sync(command: SyncCard): Promise<readonly CardEvent[]> {
-    const parsed = parseSnapshot(command.snapshot);
-    const found = await this.#findExisting(parsed.front);
-    const existing = found && normalize(found);
-    // 両面カードが片面になることも、片面カードに裏面が付くこともない。取得元の誤りとして拒否し、
-    // 取り下げて残すエディションの面の組がカードの面の組とずれないようにする。
-    if (existing !== null) {
-      const sides = facesWithSide(existing).map((f) => f.side);
-      ensure(
-        (existing.back === null) === (parsed.back === null),
-        `面の組が保存済みのカード（${sides.join("・")}）から変わった`,
-      );
-    }
-    const editions = await this.#mergeEditions(parsed.editions, existing, command.syncedAt);
-    const next = normalize({
-      id: existing?.id ?? this.#ops.newCardId(),
-      front: parsed.front,
-      back: parsed.back,
-      legality: parsed.legality,
-      rulings: parsed.rulings,
-      references: parsed.references,
-      editions: editions.state,
-      withdrawnAt: null,
-    });
-
-    if (existing === null) {
-      this.#state = next;
-      return [{ type: "CardRegistered", cardId: next.id, card: next }];
-    }
-    if (isDeepStrictEqual(next, existing)) {
-      this.#state = existing;
-      return [];
-    }
-
-    const events = [...diffEvents(existing, next), ...editions.events];
-    // 状態の変化はどれもイベントで表す約束なので、イベントのない変化はこの集約の誤り。
-    if (events.length === 0)
-      throw new Error(`カード ${existing.id} の状態が変わったのにイベントがない`);
-    this.#state = next;
-    return events;
-  }
-
-  /**
-   * カードに取り下げた時刻を付ける。すでに取り下げていれば空の配列を返す。
-   * 取り下げるカードは selectCardsToWithdraw が保存済みのものから選ぶので、見つからないのは手順の誤りとして例外にする。
-   */
-  async #withdraw(command: WithdrawCard): Promise<readonly CardEvent[]> {
-    const existing = await this.#load(command.cardId);
-    if (existing.withdrawnAt !== null) {
-      this.#state = existing;
-      return [];
-    }
+  /** カードに取り下げた時刻を付ける。すでに取り下げていれば空の events を返す。 */
+  #withdraw(command: WithdrawCard): readonly CardEvent[] {
+    const existing = this.#state;
+    if (existing.withdrawnAt !== null) return [];
 
     this.#state = { ...existing, withdrawnAt: command.withdrawnAt };
     return [{ type: "CardWithdrawn", cardId: existing.id }];
   }
 
   /**
-   * エディションの面に画像を結び付ける。同じ画像を結び付けていれば空の配列を返す。
-   * 送る側は保存済みのカードから画像のない面を選ぶので、カード・エディション・面が無いか、
+   * エディションの面に画像を結び付ける。同じ画像を結び付けていれば空の events を返す。
+   * 送る側は保存済みのカードから画像のない面を選ぶので、エディションや面が無いか、
    * 面に別の画像が既にあるのは手順の誤りとして例外にする。
    */
-  async #attachImage(command: AttachEditionImage): Promise<readonly CardEvent[]> {
-    const existing = await this.#load(command.cardId);
-    this.#state = existing;
+  #attachImage(command: AttachEditionImage): readonly CardEvent[] {
+    const existing = this.#state;
     const edition = existing.editions.find((e) => e.id === command.editionId);
     const face =
       edition === undefined ? null : command.side === "front" ? edition.front : edition.back;
@@ -143,7 +115,7 @@ export class CardAggregate {
       );
     }
     if (face.imageId === command.imageId) return [];
-    // 絵や取得元の URL が変わっても、同じ画像を差し替えるので結び付け直さない。別の画像が来るのは
+    // 絵や imageSourcePath が変わっても、同じ画像を差し替えるので結び付け直さない。別の画像が来るのは
     // application の誤りで、受け付けると前の画像がどこからも参照されずに残る。
     if (face.imageId !== null) {
       throw new Error(
@@ -168,117 +140,135 @@ export class CardAggregate {
       },
     ];
   }
+}
 
-  /** id を指定したコマンドの対象を読む。別のカードを扱うインスタンスに送られたら、application の誤りとして例外にする。 */
-  async #load(cardId: CardId): Promise<Card> {
-    if (this.#state !== null && this.#state.id !== cardId) {
-      throw new Error(
-        `カード ${this.#state.id} を扱うインスタンスに、別のカード ${cardId} のコマンドが送られた`,
-      );
-    }
-    const found = this.#state ?? (await this.#ops.findById(cardId));
-    if (found === null) throw new Error(`カードがない: ${cardId}`);
-    return normalize(found);
-  }
-
-  /**
-   * 表の面の sourceId で探し、見つからなければ slug で探す（取得元が id を振り直したとき）。slug で見つけた
-   * カードの元の sourceId が今回の取得に残っていれば拒否する。このインスタンスがすでにカードを扱っていれば、DB ではなくそのカードと照合する。
-   */
-  async #findExisting(front: CardFace): Promise<Card | null> {
-    const current = this.#state;
-    if (current !== null) {
-      const currentFront = current.front;
-      if (currentFront.sourceId === front.sourceId) return current;
-      // 別のカードに当たるのは、インスタンスを使い回した application の誤りなので、拒否ではなく例外にする。
-      if (currentFront.slug !== front.slug) {
-        throw new Error(
-          `カード ${current.id} を扱うインスタンスに、別のカード（sourceId ${front.sourceId}）の同期が送られた`,
-        );
-      }
-      await this.#ensureSourceIdReassigned(front.slug, currentFront.sourceId);
-      return current;
-    }
-
-    const bySourceId = await this.#ops.findByFrontSourceId(front.sourceId);
-    if (bySourceId !== null) return bySourceId;
-
-    const bySlug = await this.#ops.findByFrontSlug(front.slug);
-    if (bySlug !== null) await this.#ensureSourceIdReassigned(front.slug, bySlug.front.sourceId);
-    return bySlug;
-  }
-
-  /**
-   * slug で見つかったカードの元の sourceId が今回の取得にも残っているなら、スナップショットは slug が重なった
-   * 別のカード。id の振り直しではないので拒否する。
-   */
-  async #ensureSourceIdReassigned(slug: Slug, previousSourceId: SourceId): Promise<void> {
+/**
+ * 取得元のカード 1 枚分を保存済みのカードと照合し、次の状態を組み立て、比べてイベントを決める。
+ * 保存していなければ CardRegistered、同じなら空の events、違えば違う箇所ごとのイベントを返す。
+ * 比べる前に両方を normalize し、配列の並び順だけの違いを「変わった」と判定しない。
+ * 規則に合わなければ RuleViolation を投げる。
+ */
+async function syncedState(
+  command: SyncCard,
+  ops: CardOperations,
+): Promise<{ next: Card; events: readonly CardEvent[] }> {
+  const parsed = parseSnapshot(command.snapshot);
+  const found = await findExisting(parsed.front, ops);
+  const existing = found && normalize(found);
+  // 両面カードが片面になることも、片面カードに裏面が付くこともない。取得元の誤りとして拒否し、
+  // 取り下げて残すエディションの面の組がカードの面の組とずれないようにする。
+  if (existing !== null) {
+    const sides = facesWithSide(existing).map((f) => f.side);
     ensure(
-      !(await this.#ops.isInCurrentFetch(previousSourceId)),
-      `slug ${slug} のカードは sourceId ${previousSourceId} で既にあり、その sourceId も今回の取得に残っている`,
+      (existing.back === null) === (parsed.back === null),
+      `面の組が保存済みのカード（${sides.join("・")}）から変わった`,
     );
   }
+  const editions = await mergeEditions(parsed.editions, existing, command.syncedAt, ops);
+  const next = normalize({
+    id: existing?.id ?? ops.newCardId(),
+    version: existing?.version ?? 0,
+    front: parsed.front,
+    back: parsed.back,
+    legality: parsed.legality,
+    rulings: parsed.rulings,
+    references: parsed.references,
+    editions: editions.state,
+    withdrawnAt: null,
+  });
 
-  /**
-   * 取得したエディションを保存しているエディションと照合し、次のエディションの一覧とイベントを返す。
-   * 新しいカードのとき（existing が null）は CardRegistered が全体を表すので、エディションのイベントは出さない。
-   */
-  async #mergeEditions(
-    parsed: readonly ParsedEdition[],
-    existing: Card | null,
-    syncedAt: Date,
-  ): Promise<{ state: CardEdition[]; events: CardEvent[] }> {
-    const cardId = existing?.id ?? null;
-    const previous = existing?.editions ?? [];
-    const incomingSourceIds = new Set(parsed.map((e) => e.front.sourceId));
-    const matches = parsed.map((edition) => ({
-      edition,
-      match: matchEdition(edition, previous, incomingSourceIds),
-    }));
+  if (existing === null) {
+    return { next, events: [{ type: "CardRegistered", cardId: next.id }] };
+  }
+  if (isDeepStrictEqual(next, existing)) return { next: existing, events: [] };
 
-    // セットを先に全部引いてから id を振る。並行に引きながら振ると、UUID v7 の時刻順が取得元の並び順とずれるため。
-    const setIds = await Promise.all(matches.map(({ edition }) => this.#setIdOf(edition)));
-    const kept = matches.map(({ edition, match }, i) =>
-      this.#mergeEdition(edition, match, setIds[i]!, cardId),
+  const events = [...diffEvents(existing, next), ...editions.events];
+  // 状態の変化はどれもイベントで表す約束なので、イベントのない変化はこの集約の誤り。
+  if (events.length === 0) {
+    throw new Error(`カード ${existing.id} の状態が変わったのにイベントがない`);
+  }
+  return { next, events };
+}
+
+/**
+ * 表の面の sourceId で探し、見つからなければ slug で探す（取得元が id を振り直したとき）。slug で見つけた
+ * カードの元の sourceId が今回の取得にも残っていれば、slug が重なった別のカードなので拒否する。
+ */
+async function findExisting(front: CardFace, ops: CardOperations): Promise<Card | null> {
+  const bySourceId = await ops.findByFrontSourceId(front.sourceId);
+  if (bySourceId !== null) return bySourceId;
+
+  const bySlug = await ops.findByFrontSlug(front.slug);
+  if (bySlug !== null) {
+    const previousSourceId = bySlug.front.sourceId;
+    ensure(
+      !(await ops.isInCurrentFetch(previousSourceId)),
+      `slug ${front.slug} のカードは sourceId ${previousSourceId} で既にあり、その sourceId も今回の取得に残っている`,
     );
-    const gone =
-      existing === null
-        ? []
-        : existing.editions
-            .filter((p) => !matches.some(({ match }) => match === p))
-            .map((edition) => withdrawEdition(edition, existing.id, syncedAt));
-    const results = [...kept, ...gone];
-    return { state: results.map((r) => r.edition), events: results.flatMap((r) => r.events) };
   }
+  return bySlug;
+}
 
-  async #setIdOf(edition: ParsedEdition): Promise<CardSetId> {
-    const setId = await this.#ops.findSetIdBySourceId(edition.setSourceId);
-    // セットはジョブが先に同期する。無いのは手順の誤りなので、拒否ではなく例外にする。
-    if (setId === null) throw new Error(`セットが同期されていない: ${edition.setSourceId}`);
-    return setId;
-  }
+/**
+ * 取得したエディションを保存しているエディションと照合し、次のエディションの一覧とイベントを返す。
+ * 新しいカードのとき（existing が null）は CardRegistered が全体を表すので、エディションのイベントは出さない。
+ */
+async function mergeEditions(
+  parsed: readonly ParsedEdition[],
+  existing: Card | null,
+  syncedAt: Date,
+  ops: CardOperations,
+): Promise<{ state: CardEdition[]; events: CardEvent[] }> {
+  const cardId = existing?.id ?? null;
+  const previous = existing?.editions ?? [];
+  const incomingSourceIds = new Set(parsed.map((e) => e.front.sourceId));
+  const matches = parsed.map((edition) => ({
+    edition,
+    match: matchEdition(edition, previous, incomingSourceIds),
+  }));
 
-  /** 取得したエディションを、照合できた既存のエディション（なければ新しい id）に重ねる。 */
-  #mergeEdition(
-    edition: ParsedEdition,
-    match: CardEdition | undefined,
-    setId: CardSetId,
-    cardId: CardId | null,
-  ): EditionResult {
-    const merged: CardEdition = {
-      id: match?.id ?? this.#ops.newCardEditionId(),
-      setId,
-      collectorNumber: edition.collectorNumber,
-      rarity: edition.rarity,
-      isDefault: edition.isDefault,
-      withdrawnAt: null,
-      // 画像は取得元のスナップショットに無いので、同じ側の既存の面から引き継ぐ。
-      front: { ...edition.front, imageId: match?.front.imageId ?? null },
-      back:
-        edition.back === null ? null : { ...edition.back, imageId: match?.back?.imageId ?? null },
-    };
-    return { edition: merged, events: cardId === null ? [] : editionEvents(cardId, match, merged) };
-  }
+  // セットを先に全部引いてから id を振る。並行に引きながら振ると、UUID v7 の時刻順が取得元の並び順とずれるため。
+  const setIds = await Promise.all(matches.map(({ edition }) => setIdOf(edition, ops)));
+  const kept = matches.map(({ edition, match }, i) =>
+    mergeEdition(edition, match, setIds[i]!, cardId, ops),
+  );
+  const gone =
+    existing === null
+      ? []
+      : existing.editions
+          .filter((p) => !matches.some(({ match }) => match === p))
+          .map((edition) => withdrawEdition(edition, existing.id, syncedAt));
+  const results = [...kept, ...gone];
+  return { state: results.map((r) => r.edition), events: results.flatMap((r) => r.events) };
+}
+
+async function setIdOf(edition: ParsedEdition, ops: CardOperations): Promise<CardSetId> {
+  const setId = await ops.findSetIdBySourceId(edition.setSourceId);
+  // セットはジョブが先に同期する。無いのは手順の誤りなので、拒否ではなく例外にする。
+  if (setId === null) throw new Error(`セットが同期されていない: ${edition.setSourceId}`);
+  return setId;
+}
+
+/** 取得したエディションを、照合できた既存のエディション（なければ新しい id）に重ねる。 */
+function mergeEdition(
+  edition: ParsedEdition,
+  match: CardEdition | undefined,
+  setId: CardSetId,
+  cardId: CardId | null,
+  ops: CardOperations,
+): EditionResult {
+  const merged: CardEdition = {
+    id: match?.id ?? ops.newCardEditionId(),
+    setId,
+    collectorNumber: edition.collectorNumber,
+    rarity: edition.rarity,
+    isDefault: edition.isDefault,
+    withdrawnAt: null,
+    // 画像は取得元のスナップショットに無いので、同じ側の既存の面から引き継ぐ。
+    front: { ...edition.front, imageId: match?.front.imageId ?? null },
+    back: edition.back === null ? null : { ...edition.back, imageId: match?.back?.imageId ?? null },
+  };
+  return { edition: merged, events: cardId === null ? [] : editionEvents(cardId, match, merged) };
 }
 
 type EditionResult = { readonly edition: CardEdition; readonly events: readonly CardEvent[] };
@@ -318,11 +308,6 @@ function editionEvents(
         type: "CardEditionAdded",
         cardId,
         editionId: merged.id,
-        faces: facesWithSide(merged).map(({ side, face }) => ({
-          side,
-          sourceId: face.sourceId,
-          imageSourcePath: face.imageSourcePath,
-        })),
       },
     ];
   }
@@ -462,7 +447,7 @@ type ParsedEdition = Omit<CardEdition, "id" | "setId" | "withdrawnAt" | "front" 
 
 /**
  * 取得元のカード 1 枚分を value object とエンティティに変え、カードとエディションをまたぐ規則を確かめる。
- * 規則に合わなければ RuleViolation を投げる（execute が rejected に変える）。
+ * 規則に合わなければ RuleViolation を投げる（static な execute が decide で rejected に変える）。
  */
 function parseSnapshot(snapshot: CardSnapshot) {
   const front = parseCardFace(snapshot.front);
