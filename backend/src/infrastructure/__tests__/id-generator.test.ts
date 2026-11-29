@@ -10,9 +10,16 @@ describe("UuidV7IdGenerator", () => {
   it("どの id も UUID v7 で作り、後から作った id ほど文字列として大きい", async () => {
     const ids = new UuidV7IdGenerator();
     // UUID v7 の並びはミリ秒の時刻で決まるので、同じミリ秒に作らないよう間を空ける。
-    const first = [ids.newCardId(), ids.newCardEditionId(), ids.newCardSetId(), ids.newImageId()];
+    const all = () => [
+      ids.newBoardId(),
+      ids.newCardId(),
+      ids.newCardEditionId(),
+      ids.newCardSetId(),
+      ids.newImageId(),
+    ];
+    const first = all();
     await setTimeout(2);
-    const second = [ids.newCardId(), ids.newCardEditionId(), ids.newCardSetId(), ids.newImageId()];
+    const second = all();
 
     expect([...first, ...second].every((id) => uuidV7.test(id))).toBe(true);
     first.forEach((id, i) => expect(id < second[i]!).toBe(true));

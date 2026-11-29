@@ -7,6 +7,7 @@ import { CardAggregate } from "../../../domain/aggregates/card/card-aggregate.js
 import type { CardEditionSnapshot } from "../../../domain/aggregates/card/commands.js";
 import type { Card } from "../../../domain/aggregates/card/entities/card.js";
 import type { Image } from "../../../domain/aggregates/image/entities/image.js";
+import { BoardId } from "../../../domain/value-objects/board-id.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
@@ -21,6 +22,7 @@ import { ATTACH_EDITION_IMAGES } from "../subscriptions.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const ids = {
+  newBoardId: () => BoardId(randomUUID()),
   newCardId: () => CardId(randomUUID()),
   newCardEditionId: () => CardEditionId(randomUUID()),
   newCardSetId: () => CardSetId(randomUUID()),

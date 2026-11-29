@@ -234,6 +234,20 @@ export const images = pgTable("images", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** ボードがあることと名前。カードの置き場所などの中身は collab のデータベースが持つ。 */
+export const boards = pgTable(
+  "boards",
+  {
+    id: id(),
+    version: version(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // 名前を変えた時刻。中身を変えても進まない。
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("boards_created_at_id_idx").on(t.createdAt.desc(), t.id)],
+);
+
 /**
  * イベントを受けて動く処理（ポリシー）の、まだ終わっていない仕事。イベントを出した集約の状態と同じ
  * トランザクションで積むので、状態だけが変わって仕事が失われることはない。イベントそのものは DB に残さない。

@@ -13,6 +13,7 @@ import type { Card } from "../../../domain/aggregates/card/entities/card.js";
 import type { StoredCardKey } from "../../../domain/ports/card-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../domain/ports/unique-key-conflict-error.js";
+import { BoardId } from "../../../domain/value-objects/board-id.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
@@ -25,6 +26,7 @@ import { syncCatalog } from "../sync-catalog.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const ids = {
+  newBoardId: () => BoardId(randomUUID()),
   newCardId: () => CardId(randomUUID()),
   newCardEditionId: () => CardEditionId(randomUUID()),
   newCardSetId: () => CardSetId(randomUUID()),
@@ -166,6 +168,22 @@ function unitOfWork(db: Db, record: Recorded, hooks: Hooks): UnitOfWork {
         return keys;
       },
       save: async (c) => saveRow(db.cards, c, "card"),
+    },
+    boards: {
+      findById: async () => {
+        throw new Error("同期はボードを読まない");
+      },
+      save: async () => {
+        throw new Error("同期はボードを保存しない");
+      },
+      remove: async () => {
+        throw new Error("同期はボードを消さない");
+      },
+    },
+    boardViews: {
+      findBoard: async () => {
+        throw new Error("同期はボードを読まない");
+      },
     },
     images: {
       findById: async () => {

@@ -1,12 +1,14 @@
 import { attachEditionImages } from "../application/policies/attach-edition-images.js";
 import { ATTACH_EDITION_IMAGES } from "../application/policies/subscriptions.js";
 import type { Logger } from "../application/ports/logger.js";
+import { boardCommands } from "../application/use-cases/board-commands.js";
 import type { ProcessJobsDeps } from "../application/use-cases/process-jobs.js";
 import type { SyncCatalogDeps } from "../application/use-cases/sync-catalog.js";
 import { loadConfig } from "../infrastructure/config.js";
 import { connect } from "../infrastructure/db/client.js";
 import { type JobNotifications, listenForJobs } from "../infrastructure/db/job-notifications.js";
 import { DrizzleJobQueue } from "../infrastructure/db/job-queue.js";
+import { DrizzleBoardQueries } from "../infrastructure/db/queries/board-queries.js";
 import { DrizzleCatalogQueries } from "../infrastructure/db/queries/catalog-queries.js";
 import { DrizzleUnitOfWork } from "../infrastructure/db/unit-of-work.js";
 import { GatcgCatalogSource } from "../infrastructure/gatcg/catalog/catalog-source.js";
@@ -60,7 +62,11 @@ export function wire(): {
       now,
     },
     processJobs: { queue: new DrizzleJobQueue(db), handlers, logger },
-    app: { catalog: new DrizzleCatalogQueries(db) },
+    app: {
+      catalog: new DrizzleCatalogQueries(db),
+      boards: new DrizzleBoardQueries(db),
+      boardCommands: boardCommands({ unitOfWork, ids, logger }),
+    },
     listenForJobs: (onNotify) => listenForJobs(config.DATABASE_URL, onNotify, logger),
     close,
   };
