@@ -235,22 +235,9 @@ export const images = pgTable("images", {
 });
 
 /**
- * 集約が出したイベント。payload は集約が出したイベントそのもので、日時は ISO 8601 の文字列になる。
- * 集約の状態と同じトランザクションで書くので、状態だけが変わってイベントが失われることはない。
- */
-export const domainEvents = pgTable("domain_events", {
-  // アプリケーションが UUID v7 で振る。
-  id: uuid("id").primaryKey(),
-  aggregateType: text("aggregate_type", { enum: ["card", "card_set", "image"] }).notNull(),
-  aggregateId: uuid("aggregate_id").notNull(),
-  type: text("type").notNull(),
-  payload: jsonb("payload").notNull(),
-  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
-});
-
-/**
- * イベントを受けて動く処理（ポリシー）の、まだ終わっていない仕事。イベントと同じトランザクションで積む。
- * イベントから積んだ仕事の payload は { eventId } だけにし、イベントの写しを持たない。中身は domain_events から読む。
+ * イベントを受けて動く処理（ポリシー）の、まだ終わっていない仕事。イベントを出した集約の状態と同じ
+ * トランザクションで積むので、状態だけが変わって仕事が失われることはない。イベントそのものは DB に残さない。
+ * payload は処理が今の状態を読むための id だけを持つ。
  */
 export const policyJobs = pgTable(
   "policy_jobs",

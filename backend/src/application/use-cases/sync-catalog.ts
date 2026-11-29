@@ -9,9 +9,10 @@ import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-e
 import { selectCardsToWithdraw } from "../../domain/services/select-cards-to-withdraw.js";
 import type { CardId } from "../../domain/value-objects/card-id.js";
 import type { CardSetId } from "../../domain/value-objects/card-set-id.js";
+import { type AggregateRef, type DomainEvent, publish } from "../policies/subscriptions.js";
 import type { CatalogSource } from "../ports/catalog-source.js";
 import type { Logger } from "../ports/logger.js";
-import type { AggregateRef, Transaction, UnitOfWork } from "../ports/unit-of-work.js";
+import type { Transaction, UnitOfWork } from "../ports/unit-of-work.js";
 
 export type SyncCatalogDeps = {
   readonly source: CatalogSource;
@@ -182,11 +183,11 @@ function cardTarget(tx: Transaction, card: CardAggregate): Target {
 }
 
 /**
- * 集約の判断を保存する。拒否なら理由を残して保存せず、イベントがあれば状態とイベントを書く。
+ * 集約の判断を保存する。拒否なら理由を残して保存せず、イベントがあれば状態を書き、イベントから仕事を積む。
  * target は accepted でイベントがあるときだけ呼ぶ。
  */
 async function apply<
-  A extends { readonly kind: "accepted"; readonly events: readonly { readonly type: string }[] },
+  A extends { readonly kind: "accepted"; readonly events: readonly DomainEvent[] },
 >(
   deps: SyncCatalogDeps,
   tx: Transaction,
@@ -201,7 +202,7 @@ async function apply<
   if (decision.events.length === 0) return "unchanged";
   const { ref, save } = target(decision);
   await save();
-  await tx.events.append(ref, decision.events, deps.now());
+  await publish(tx, deps.logger, ref, decision.events);
   const types = decision.events.map((e) => e.type);
   if (types.some((t) => t.endsWith("Registered"))) return "registered";
   if (types.includes("CardWithdrawn")) return "withdrawn";

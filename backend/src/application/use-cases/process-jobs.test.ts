@@ -15,9 +15,9 @@ describe("retryAfterMs", () => {
 describe("processJobs", () => {
   it("拾えるものがなくなるまで処理し、失敗した仕事は試し直すかあきらめるかを記録する", async () => {
     const jobs: Job[] = [
-      { id: "ok", kind: "work", payload: { eventId: "e1" }, attempts: 1 },
-      { id: "retry", kind: "work", payload: { eventId: "e2" }, attempts: 1 },
-      { id: "unknown", kind: "nobody", payload: { eventId: "e3" }, attempts: MAX_ATTEMPTS },
+      { id: "ok", kind: "work", payload: {}, attempts: 1 },
+      { id: "retry", kind: "work", payload: {}, attempts: 1 },
+      { id: "unknown", kind: "nobody", payload: {}, attempts: MAX_ATTEMPTS },
     ];
     const completed: string[] = [];
     const failed: [string, JobFailure][] = [];

@@ -11,10 +11,11 @@ import { CardId } from "../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../domain/value-objects/card-set-id.js";
 import { ImageId } from "../../domain/value-objects/image-id.js";
 import { StorageKey } from "../../domain/value-objects/storage-key.js";
-import type { Job } from "../ports/job-queue.js";
+import type { Job, JobRequest } from "../ports/job-queue.js";
 import type { SourceImageDownload } from "../ports/source-image-fetcher.js";
 import type { Transaction } from "../ports/unit-of-work.js";
-import { attachEditionImages } from "./attach-edition-images.js";
+import { type AttachEditionImagesPayload, attachEditionImages } from "./attach-edition-images.js";
+import { ATTACH_EDITION_IMAGES } from "./subscriptions.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const ids = {
@@ -104,14 +105,15 @@ async function card(): Promise<Card> {
  * カードの save は repository と同じく、版が合わなければ失敗し、合えば版を 1 上げる。
  */
 async function run(
-  event: (c: Card) => { type: string },
+  payload: (c: Card) => AttachEditionImagesPayload,
   download: SourceImageDownload,
   prepare: (c: Card) => Card = (c) => c,
 ) {
   const initial = prepare(await card());
   const cards = new Map([[initial.id, initial]]);
   const images: Image[] = [];
-  const appended: string[] = [];
+  const published: string[] = [];
+  const enqueued: JobRequest[] = [];
   const fetched: string[] = [];
   const stored: string[] = [];
   const tx = {
@@ -123,29 +125,30 @@ async function run(
       },
     },
     images: { save: async (i: Image) => void images.push(i) },
-    events: {
-      findById: async () => event(initial),
-      append: async (_: unknown, events: readonly { type: string }[]) =>
-        void appended.push(...events.map((e) => e.type)),
-    },
+    jobs: { enqueue: async (jobs: readonly JobRequest[]) => void enqueued.push(...jobs) },
   } as unknown as Transaction;
+  const logger = {
+    ...silent,
+    info: (message: string, details?: Record<string, unknown>) => {
+      if (message === "イベント") published.push((details!.event as { type: string }).type);
+    },
+  };
   const handler = attachEditionImages({
     unitOfWork: { run: (work) => work(tx) },
     fetcher: { fetch: async (path) => (fetched.push(path), download) },
     storage: { put: async (key) => void stored.push(key), delete: async () => {} },
     ids,
     newStorageKey: (id) => StorageKey(`${id}/${randomUUID()}.jpg`),
-    logger: silent,
-    now: () => new Date(),
+    logger,
   });
   const job: Job = {
     id: "job",
-    kind: "attach-edition-images",
-    payload: { eventId: "e" },
+    kind: ATTACH_EDITION_IMAGES,
+    payload: payload(initial),
     attempts: 1,
   };
   await handler(job);
-  return { initial, card: cards.get(initial.id)!, images, appended, fetched, stored };
+  return { initial, card: cards.get(initial.id)!, images, published, enqueued, fetched, stored };
 }
 
 const ok: SourceImageDownload = {
@@ -161,19 +164,19 @@ const ok: SourceImageDownload = {
 };
 
 describe("attachEditionImages", () => {
-  it("CardRegistered なら、取り下げておらず画像のない面だけを取得して結び付ける", async () => {
-    const r = await run((c) => ({ type: "CardRegistered", cardId: c.id }), ok);
+  it("editionId が null なら、取り下げておらず画像のない面だけを取得して結び付ける", async () => {
+    const r = await run((c) => ({ cardId: c.id, editionId: null }), ok);
     expect(r.fetched).toEqual(["/cards/images/ed-1.jpg"]);
     expect(r.stored).toEqual([r.images[0]!.storageKey]);
-    expect(r.appended).toEqual(["ImageRegistered", "CardEditionImageAttached"]);
+    expect(r.published).toEqual(["ImageRegistered", "CardEditionImageAttached"]);
+    expect(r.enqueued).toEqual([]);
     const ed1 = r.card.editions.find((e) => e.front.sourceId === "ed-1")!;
     expect(ed1.front.imageId).toBe(r.images[0]!.id);
   });
 
-  it("CardEditionAdded なら、そのエディションだけを見る。画像があれば何もしない", async () => {
+  it("editionId があれば、そのエディションだけを見る。画像があれば何もしない", async () => {
     const r = await run(
       (c) => ({
-        type: "CardEditionAdded",
         cardId: c.id,
         editionId: c.editions.find((e) => e.front.sourceId === "ed-3")!.id,
       }),
@@ -184,17 +187,17 @@ describe("attachEditionImages", () => {
   });
 
   it("取得元が 404 なら、画像も結び付けも保存しない", async () => {
-    const r = await run((c) => ({ type: "CardRegistered", cardId: c.id }), {
+    const r = await run((c) => ({ cardId: c.id, editionId: null }), {
       result: { kind: "notFound" },
     });
     expect(r.fetched).toEqual(["/cards/images/ed-1.jpg"]);
-    expect([r.images, r.stored, r.appended]).toEqual([[], [], []]);
+    expect([r.images, r.stored, r.published]).toEqual([[], [], []]);
     expect(r.card).toBe(r.initial);
   });
 
   it("画像のない面が 2 つあれば、面ごとにカードを読み直し、両方を結び付ける", async () => {
     const r = await run(
-      (c) => ({ type: "CardRegistered", cardId: c.id }),
+      (c) => ({ cardId: c.id, editionId: null }),
       ok,
       (c) => ({
         ...c,

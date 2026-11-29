@@ -21,7 +21,7 @@ export class DrizzleJobQueue implements JobQueue {
     const { rows } = await this.#db.execute<{
       id: string;
       kind: string;
-      payload: { eventId: string };
+      payload: Record<string, unknown>;
       attempts: number;
     }>(sql`
       UPDATE ${policyJobs}
@@ -35,7 +35,6 @@ export class DrizzleJobQueue implements JobQueue {
       )
       RETURNING id, kind, payload, attempts
     `);
-    // payload は EventStore.append が積んだものなので、形を確かめずに使う。
     return rows;
   }
 

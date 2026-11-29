@@ -1,6 +1,5 @@
 import { CardAggregate } from "../../domain/aggregates/card/card-aggregate.js";
 import type { Card } from "../../domain/aggregates/card/entities/card.js";
-import type { CardEditionAdded, CardRegistered } from "../../domain/aggregates/card/events.js";
 import { ImageAggregate } from "../../domain/aggregates/image/image-aggregate.js";
 import type { ImageOperations } from "../../domain/aggregates/image/operations.js";
 import type { IdGenerator } from "../../domain/ports/id-generator.js";
@@ -13,6 +12,7 @@ import type { Logger } from "../ports/logger.js";
 import type { SourceImageFetcher } from "../ports/source-image-fetcher.js";
 import type { UnitOfWork } from "../ports/unit-of-work.js";
 import type { JobHandler } from "../use-cases/process-jobs.js";
+import { publish } from "./subscriptions.js";
 
 export type AttachEditionImagesDeps = {
   readonly unitOfWork: UnitOfWork;
@@ -21,7 +21,6 @@ export type AttachEditionImagesDeps = {
   readonly ids: IdGenerator;
   readonly newStorageKey: ImageOperations["newStorageKey"];
   readonly logger: Logger;
-  readonly now: () => Date;
 };
 
 type TargetFace = {
@@ -30,40 +29,28 @@ type TargetFace = {
   readonly imageSourcePath: ImageSourcePath;
 };
 
+/** editionId が null なら、カードの全エディションを見る（CardRegistered から積んだとき）。 */
+export type AttachEditionImagesPayload = {
+  readonly cardId: CardId;
+  readonly editionId: CardEditionId | null;
+};
+
 /**
- * CardRegistered と CardEditionAdded を受けて、エディションの面の画像を取得し、保存して面に結び付ける。
- * イベントは id しか持たないので、今のカードを読み、画像のない面だけを選ぶ。そのため何度試しても、
- * 結び付け終えた面を取り直さない。
+ * CardRegistered と CardEditionAdded から積んだ仕事を受けて、エディションの面の画像を取得し、保存して
+ * 面に結び付ける。仕事は id しか持たないので、今のカードを読み、画像のない面だけを選ぶ。そのため何度
+ * 試しても、結び付け終えた面を取り直さない。
  */
 export function attachEditionImages(deps: AttachEditionImagesDeps): JobHandler {
   return async (job) => {
-    const event = await deps.unitOfWork.run((tx) => tx.events.findById(job.payload.eventId));
-    if (event === null) throw new Error(`イベントがない: ${job.payload.eventId}`);
-    const trigger = toTrigger(event);
-    const card = await deps.unitOfWork.run((tx) => tx.cards.findById(trigger.cardId));
-    if (card === null) throw new Error(`カードがない: ${trigger.cardId}`);
-    await facesToAttach(card, trigger.editionId).reduce(async (done, face) => {
+    // payload は subscriptions.ts の jobsFor が積んだものなので、形を確かめない。
+    const { cardId, editionId } = job.payload as AttachEditionImagesPayload;
+    const card = await deps.unitOfWork.run((tx) => tx.cards.findById(cardId));
+    if (card === null) throw new Error(`カードがない: ${cardId}`);
+    await facesToAttach(card, editionId).reduce(async (done, face) => {
       await done;
       await attachFace(deps, card.id, face);
     }, Promise.resolve());
   };
-}
-
-/** subscriptions.ts でこのポリシーに結んだイベントだけが来る。 */
-function toTrigger(event: { readonly type: string }): {
-  cardId: CardId;
-  editionId: CardEditionId | null;
-} {
-  switch (event.type) {
-    case "CardRegistered":
-      return { cardId: (event as CardRegistered).cardId, editionId: null };
-    case "CardEditionAdded": {
-      const { cardId, editionId } = event as CardEditionAdded;
-      return { cardId, editionId };
-    }
-    default:
-      throw new Error(`attach-edition-images が受けないイベント: ${event.type}`);
-  }
 }
 
 /**
@@ -112,9 +99,8 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
   await deps.storage.put(state.storageKey, bytes, state.contentType);
 
   await deps.unitOfWork.run(async (tx) => {
-    const occurredAt = deps.now();
     await tx.images.save(state);
-    await tx.events.append({ type: "image", id: state.id }, decision.events, occurredAt);
+    await publish(tx, deps.logger, { type: "image", id: state.id }, decision.events);
 
     // 前の面を結び付けると版が上がるので、面ごとにこのトランザクションで読み直す。
     const card = await CardAggregate.load(cardId, { findById: (id) => tx.cards.findById(id) });
@@ -127,7 +113,7 @@ async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: T
     // AttachEditionImage は拒否しない。
     if (attached.kind === "accepted" && attached.events.length > 0) {
       await tx.cards.save(card.state);
-      await tx.events.append({ type: "card", id: cardId }, attached.events, occurredAt);
+      await publish(tx, deps.logger, { type: "card", id: cardId }, attached.events);
     }
   });
 }

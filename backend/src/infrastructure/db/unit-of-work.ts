@@ -1,21 +1,15 @@
-import { eq } from "drizzle-orm";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
 
-import { subscriptions } from "../../application/policies/subscriptions.js";
-import type {
-  AggregateRef,
-  EventStore,
-  Transaction,
-  UnitOfWork,
-} from "../../application/ports/unit-of-work.js";
+import type { JobRequest } from "../../application/ports/job-queue.js";
+import type { JobWriter, Transaction, UnitOfWork } from "../../application/ports/unit-of-work.js";
 import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
 import type { UuidV7IdGenerator } from "../id-generator.js";
 import type { Database, Tx } from "./client.js";
 import { DrizzleCardRepository } from "./repositories/card-repository.js";
 import { DrizzleCardSetRepository } from "./repositories/card-set-repository.js";
 import { DrizzleImageRepository } from "./repositories/image-repository.js";
-import { domainEvents, policyJobs } from "./schema.js";
+import { policyJobs } from "./schema.js";
 
 export class DrizzleUnitOfWork implements UnitOfWork {
   readonly #db: Database;
@@ -33,7 +27,7 @@ export class DrizzleUnitOfWork implements UnitOfWork {
           cards: new DrizzleCardRepository(tx),
           cardSets: new DrizzleCardSetRepository(tx),
           images: new DrizzleImageRepository(tx),
-          events: new DrizzleEventStore(tx, this.#ids),
+          jobs: new DrizzleJobWriter(tx, this.#ids),
         }),
       );
     } catch (error) {
@@ -51,7 +45,7 @@ function uniqueViolation(error: unknown): string | null {
   return cause.constraint ?? "（名前なし）";
 }
 
-class DrizzleEventStore implements EventStore {
+class DrizzleJobWriter implements JobWriter {
   readonly #tx: Tx;
   readonly #ids: UuidV7IdGenerator;
 
@@ -60,37 +54,9 @@ class DrizzleEventStore implements EventStore {
     this.#ids = ids;
   }
 
-  async append(
-    aggregate: AggregateRef,
-    events: readonly { readonly type: string }[],
-    occurredAt: Date,
-  ): Promise<void> {
-    const rows = events.map((event) => ({
-      id: this.#ids.newRowId(),
-      aggregateType: aggregate.type,
-      aggregateId: aggregate.id,
-      type: event.type,
-      payload: event,
-      occurredAt,
-    }));
-    await this.#tx.insert(domainEvents).values(rows);
-
-    const jobs = rows.flatMap((row) =>
-      (subscriptions.get(row.type) ?? []).map((kind) => ({
-        id: this.#ids.newRowId(),
-        kind,
-        payload: { eventId: row.id },
-      })),
-    );
-    if (jobs.length > 0) await this.#tx.insert(policyJobs).values(jobs);
-  }
-
-  async findById(id: string): Promise<{ readonly type: string } | null> {
-    const [row] = await this.#tx
-      .select({ payload: domainEvents.payload })
-      .from(domainEvents)
-      .where(eq(domainEvents.id, id));
-    // payload は append が書いた集約のイベントそのものなので、形を確かめずに型だけを付ける。
-    return row === undefined ? null : (row.payload as { readonly type: string });
+  async enqueue(jobs: readonly JobRequest[]): Promise<void> {
+    await this.#tx
+      .insert(policyJobs)
+      .values(jobs.map((job) => ({ id: this.#ids.newRowId(), ...job })));
   }
 }

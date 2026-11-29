@@ -1,9 +1,15 @@
-/** policy_jobs から拾った仕事。 */
-export type Job = {
-  readonly id: string;
+/**
+ * ポリシーが積む仕事。payload には、処理が今の状態を読むための id だけを載せ、状態の写しは載せない。
+ * payload の形は kind ごとに決まっており、積む側（policies/subscriptions.ts）と処理する側だけが知る。
+ */
+export type JobRequest = {
   readonly kind: string;
-  /** イベントから積んだ仕事は、イベントの id だけを持つ。中身はイベントから読む。 */
-  readonly payload: { readonly eventId: string };
+  readonly payload: Readonly<Record<string, unknown>>;
+};
+
+/** policy_jobs から拾った仕事。 */
+export type Job = JobRequest & {
+  readonly id: string;
   /** 今回の試行を含めた試行の回数。拾った時点で 1 増えている。 */
   readonly attempts: number;
 };

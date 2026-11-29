@@ -1,4 +1,5 @@
 import { attachEditionImages } from "../../application/policies/attach-edition-images.js";
+import { ATTACH_EDITION_IMAGES } from "../../application/policies/subscriptions.js";
 import type { Logger } from "../../application/ports/logger.js";
 import type {
   ProcessJobsDeps,
@@ -39,7 +40,7 @@ export function wire(): {
   const unitOfWork = new DrizzleUnitOfWork(db, ids);
   const handlers = new Map([
     [
-      "attach-edition-images",
+      ATTACH_EDITION_IMAGES,
       attachEditionImages({
         unitOfWork,
         fetcher: new GatcgSourceImageFetcher(config.GATCG_BASE_URL),
@@ -47,7 +48,6 @@ export function wire(): {
         ids,
         newStorageKey,
         logger,
-        now,
       }),
     ],
   ]);

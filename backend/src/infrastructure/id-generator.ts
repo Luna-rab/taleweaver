@@ -23,7 +23,7 @@ export class UuidV7IdGenerator implements IdGenerator {
     return ImageId(randomUUIDv7());
   }
 
-  /** domain_events と policy_jobs の主キー。 */
+  /** policy_jobs の主キー。 */
   newRowId(): string {
     return randomUUIDv7();
   }
