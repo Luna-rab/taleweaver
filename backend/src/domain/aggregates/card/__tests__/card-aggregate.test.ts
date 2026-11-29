@@ -309,6 +309,38 @@ describe("SyncCard", () => {
     expect([...cards.values()]).toEqual(saved);
   });
 
+  it("エディションの面の sourceId か slug が重なるカードは rejected にする", async () => {
+    const { sync } = store();
+    const sameSourceId = snapshot({
+      editions: [edition("ed-1", { isDefault: true }), edition("ed-1")],
+    });
+    const sameSlug = snapshot({
+      editions: [
+        edition("ed-1", { isDefault: true }),
+        edition("ed-2", { front: { ...editionFace("ed-2"), slug: "ed-1-slug" } }),
+      ],
+    });
+    expect((await sync(sameSourceId)).decision).toMatchObject({ kind: "rejected" });
+    expect((await sync(sameSlug)).decision).toMatchObject({ kind: "rejected" });
+  });
+
+  it("裏面どうしや、表と裏で sourceId が重なるカードも rejected にする", async () => {
+    const { sync } = store();
+    const base = snapshot();
+    const twoFaced = (backOf: (id: string) => CardEditionFaceSnapshot) => ({
+      ...base,
+      back: { ...base.front, sourceId: "Back1", slug: "back-slug" },
+      editions: [
+        edition("ed-1", { isDefault: true, back: backOf("ed-1") }),
+        edition("ed-2", { back: backOf("ed-2") }),
+      ],
+    });
+    const sharedBack = twoFaced(() => editionFace("shared-back"));
+    const backIsFront = twoFaced((id) => (id === "ed-2" ? editionFace("ed-1") : editionFace("b")));
+    expect((await sync(sharedBack)).decision).toMatchObject({ kind: "rejected" });
+    expect((await sync(backIsFront)).decision).toMatchObject({ kind: "rejected" });
+  });
+
   it("種別が持つべき特性のないカードは rejected にする", async () => {
     const { sync } = store();
     const ally = withFront(snapshot(), { types: ["ALLY"], level: null, life: 1, power: null });
@@ -376,13 +408,14 @@ describe("SyncCard", () => {
     const { cards, sync } = store();
     await sync(snapshot());
     const saved = structuredClone([...cards.values()]);
-    // ed-2 の slug は保存済みの ed-1 と同じで、ed-1 の sourceId も取得に残っている。
+    // ed-2 の slug は保存済みの ed-1 と同じで、ed-1 の sourceId も取得に残っている（slug は変わった）。
     // この衝突は保存済みのカードのエディションと比べて初めて分かるので、照合の後の拒否になる。
+    const renamed = edition("ed-1", { isDefault: true });
     const clash = edition("ed-2");
     const { state, decision } = await sync(
       snapshot({
         editions: [
-          edition("ed-1", { isDefault: true }),
+          { ...renamed, front: { ...renamed.front, slug: "ed-1-renamed" } },
           { ...clash, front: { ...clash.front, slug: "ed-1-slug" } },
         ],
       }),

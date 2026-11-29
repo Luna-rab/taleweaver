@@ -74,17 +74,32 @@ describe("toCardSnapshot", () => {
   });
 });
 
+/** セットの値を上書きした、1 つのエディションを持つカード。 */
+function inSet(uuid: string, overrides: Record<string, unknown>) {
+  const edition = { ...singleFaced(uuid).editions[0], set: { ...set, ...overrides } };
+  return parse(singleFaced(uuid, { editions: [edition] }));
+}
+
 describe("collectSets", () => {
   it("発売日のないセットは releaseDate を null にする", () => {
-    const edition = { ...singleFaced("a").editions[0], set: { ...set, release_date: null } };
-    const sets = collectSets([parse(singleFaced("a", { editions: [edition] }))]);
+    const sets = collectSets([inSet("a", { release_date: null })]);
 
     expect(sets.map((s) => s.releaseDate)).toEqual([null]);
   });
 
-  it("複数のカードに同じ id のセットが出ても 1 つにまとめる", () => {
-    const sets = collectSets([parse(singleFaced("a")), parse(singleFaced("b"))]);
+  it("複数のカードに同じ id のセットが出ても 1 つにまとめ、最初に出たものを使う", () => {
+    const sets = collectSets([inSet("a", { name: "first" }), inSet("b", { name: "second" })]);
 
-    expect(sets.map((s) => s.sourceId)).toEqual(["set-1"]);
+    expect(sets.map((s) => [s.sourceId, s.name])).toEqual([["set-1", "first"]]);
+  });
+
+  it("セットは、カードに最初に出た順に並べる", () => {
+    const sets = collectSets([
+      inSet("a", { id: "set-b" }),
+      inSet("b", { id: "set-a" }),
+      inSet("c", { id: "set-b" }),
+    ]);
+
+    expect(sets.map((s) => s.sourceId)).toEqual(["set-b", "set-a"]);
   });
 });

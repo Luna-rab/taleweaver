@@ -472,6 +472,13 @@ function parseSnapshot(snapshot: CardSnapshot) {
   }
   const editions = snapshot.editions.map(parseEdition);
   ensure(editions.filter((e) => e.isDefault).length <= 1, "既定のエディションが 2 つ以上ある");
+  // エディションは面の sourceId と slug で既存のものと照合するので、重なると 2 つが同じエディションに
+  // 照合され、id の同じエディションが 2 つできる。
+  const faces = editions.flatMap((e) => [e.front, ...(e.back === null ? [] : [e.back])]);
+  ensure(
+    distinct(faces.map((f) => f.sourceId)) && distinct(faces.map((f) => f.slug)),
+    "エディションの面の sourceId か slug が重なっている",
+  );
 
   const rulings = snapshot.rulings.map((r) =>
     Ruling({
@@ -532,5 +539,11 @@ function normalize(state: Card): Card {
  * 環境が変わると同じデータでも「並びが変わった」と判定してしまうので使わない。
  */
 function compare(a: string, b: string): number {
+  // 比べるのは Map で重複を除いた参照の鍵と、parseSnapshot が重ならないと確かめたエディションの sourceId だけ。
+  /* v8 ignore next -- @preserve 同じ値どうしは比べないので 0 は返らないが、並べ替えの約束として残す */
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function distinct(values: readonly string[]): boolean {
+  return new Set(values).size === values.length;
 }
