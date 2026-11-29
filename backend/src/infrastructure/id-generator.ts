@@ -1,12 +1,17 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import type { IdGenerator } from "../domain/ports/id-generator.js";
+import { BoardId } from "../domain/value-objects/board-id.js";
 import { CardEditionId } from "../domain/value-objects/card-edition-id.js";
 import { CardId } from "../domain/value-objects/card-id.js";
 import { CardSetId } from "../domain/value-objects/card-set-id.js";
 import { ImageId } from "../domain/value-objects/image-id.js";
 
 export class UuidV7IdGenerator implements IdGenerator {
+  newBoardId(): BoardId {
+    return BoardId(randomUUIDv7());
+  }
+
   newCardId(): CardId {
     return CardId(randomUUIDv7());
   }

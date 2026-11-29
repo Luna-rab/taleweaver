@@ -25,6 +25,7 @@ export type AttachEditionImagesDeps = {
   readonly ids: IdGenerator;
   readonly newStorageKey: ImageOperations["newStorageKey"];
   readonly logger: Logger;
+  readonly now: () => Date;
 };
 
 type TargetFace = {
@@ -87,7 +88,7 @@ function facesToAttach(card: Card, editionId: CardEditionId | null): readonly Ta
 async function attachFace(deps: AttachEditionImagesDeps, cardId: CardId, face: TargetFace) {
   const download = await deps.fetcher.fetch(face.imageSourcePath);
   const decision = await ImageAggregate.execute(
-    { type: "RegisterSourceImage", fetched: download.result },
+    { type: "RegisterSourceImage", fetched: download.result, at: deps.now() },
     {
       findById: (id) => deps.unitOfWork.run((tx) => tx.images.findById(id)),
       newImageId: () => deps.ids.newImageId(),

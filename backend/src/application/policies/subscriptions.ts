@@ -1,3 +1,4 @@
+import type { BoardEvent } from "../../domain/aggregates/board/events.js";
 import type { CardSetEvent } from "../../domain/aggregates/card-set/events.js";
 import type { CardEvent } from "../../domain/aggregates/card/events.js";
 import type { ImageEvent } from "../../domain/aggregates/image/events.js";
@@ -6,10 +7,10 @@ import type { Logger } from "../ports/logger.js";
 import type { Transaction } from "../ports/unit-of-work.js";
 import type { AttachEditionImagesPayload } from "./attach-edition-images.js";
 
-export type DomainEvent = CardEvent | CardSetEvent | ImageEvent;
+export type DomainEvent = BoardEvent | CardEvent | CardSetEvent | ImageEvent;
 
 export type AggregateRef = {
-  readonly type: "card" | "card_set" | "image";
+  readonly type: "board" | "card" | "card_set" | "image";
   readonly id: string;
 };
 

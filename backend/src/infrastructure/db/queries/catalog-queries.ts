@@ -39,10 +39,9 @@ import {
   cards,
   images,
 } from "../schema.js";
+import { countRowSchema, readOnly } from "./read-only.js";
 
 // 表の行は repository と同じ rows/ の schema で確かめる。ここに置くのは、この query だけが選ぶ列の組。
-
-const countRowSchema = z.object({ total: z.number().int().nonnegative() });
 
 const referenceViewRowSchema = z.object({
   fromCardId: cardIdSchema,
@@ -67,7 +66,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
   }
 
   async listCards({ limit, offset }: { limit: number; offset: number }): Promise<CardPage> {
-    return await this.#read(async (tx) => {
+    return await readOnly(this.#db, async (tx) => {
       const active = isNull(cards.withdrawnAt);
       const [countRow] = await tx.select({ total: count() }).from(cards).where(active);
       const { total } = parseRow("cards", countRowSchema, countRow);
@@ -89,7 +88,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
   }
 
   async findCard(id: CardId): Promise<CardView | null> {
-    return await this.#read(async (tx) => {
+    return await readOnly(this.#db, async (tx) => {
       const [row] = await tx.select().from(cards).where(eq(cards.id, id));
       if (row === undefined) return null;
       const [view] = await this.#cardViews(tx, [parseRow("cards", cardRowSchema, row)]);
@@ -98,7 +97,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
   }
 
   async findEdition(id: CardEditionId): Promise<CardEditionView | null> {
-    return await this.#read(async (tx) => {
+    return await readOnly(this.#db, async (tx) => {
       const [row] = await tx.select().from(cardEditions).where(eq(cardEditions.id, id));
       if (row === undefined) return null;
       return editionView(
@@ -120,14 +119,6 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       language: s.language,
       releaseDate: s.releaseDate,
     }));
-  }
-
-  /** 1 つのスナップショットで読む。数を数えてからページを読む間に同期が書いても、数とページが食い違わない。 */
-  async #read<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    return await this.#db.transaction(work, {
-      isolationLevel: "repeatable read",
-      accessMode: "read only",
-    });
   }
 
   /**

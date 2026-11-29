@@ -6,6 +6,7 @@
 - [Card 集約の設計](docs/card-aggregate.md)
 - [CardSet 集約の設計](docs/card-set-aggregate.md)
 - [Image 集約の設計](docs/image-aggregate.md)
+- [Board 集約の設計](docs/board-aggregate.md)
 
 ## 層
 
@@ -27,7 +28,17 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
   - ルートはメソッドをつなげて書く。文を分けると型が切れる。
   - 状態コードは `c.json(body, status)` で明示する。`c.notFound()` は応答の型に載らない。
   - `app.ts` から import するのは hono・zod・domain の value object・application の型だけにする。frontend の tsconfig で backend の型を検査するので、node の型や infrastructure を引くと frontend の型検査が通らない。
+    - `import type` でも、そのファイルの import を型検査はたどる。use case の型は、実装と分けて実行時の import のないファイルに置く（例: `use-cases/board-command-results.ts`）。
+- ルートは URL の最初の区切り（`/cards`・`/boards` など）ごとに `presentation/http/routes/<区切り>.ts` に 1 つ置く。`/boards/:id/members` のように下に増えるものは同じファイルに足す。
+  - ルートのファイルは、メソッドをつなげた `new Hono()` を返す `<区切り>Routes(deps)` を export する。deps はそのルートが使うものだけを受ける。
+  - `app.ts` は `basePath` と `.route()` をつなぐだけにする。`.route()` もつなげて書く。
+  - 複数のルートで使う検証（`validate`・`pageQuery`）だけを `validation.ts` に置く。1 つのルートだけが使う schema やエラーの文言は、そのルートのファイルに置く。
+  - ルートのファイルの import の制限は `app.ts` と同じ（下の項目）。
+  - テストは `routes/__tests__/<区切り>.test.ts` で、そのルートを直接 `request` する。`app.test.ts` は、パスが各ルートに届くことだけを確かめる。
+  - 退けた案: 業務の区切り（カタログ・ボード）でまとめる案は、1 ファイルが複数の URL を持ち `.route()` の前置きを使えないので退けた。ハンドラーをコントローラーの関数に切り出す案は、パスの引数の型を推論できなくなるので退けた（hono の Best Practices）。
 - リクエストは `@hono/zod-validator` で確かめ、失敗は `{ error }` の 400 で返す。
+- 集約が rejected を返したら `{ error: reason }` の 422 で返す。400（リクエストの形の誤り。frontend の誤り）と分け、使う人が直せる入力の誤りを frontend が見分けられるようにする。
+- 版が合わず保存しなかったら（`SaveConflictError`）409 で返す。
 
 ## value object
 
@@ -52,9 +63,13 @@ infrastructure / application / domain / presentation の 4 層に分ける。dom
 - 積んだ仕事は、API と同じプロセスの中のワーカー（`presentation/worker/`）が処理する。コンテナを 1 つにするため。きっかけは、仕事を積んだトランザクションが送る Postgres の NOTIFY と、60 秒ごとの見回り。試し直しを待つ仕事と、押さえる時間が切れた仕事には通知が来ないので、見回りは省けない。
   - コンテナでは node を PID 1 として直接起動する。`npm run` を挟むと、`docker stop` の SIGTERM が node に届かないことがある。
 - application は、accepted の events が空でなければ集約の `state` を `repository.save` に渡す。static な `execute` の結果なら `decision.aggregate.state`、インスタンスの `execute` なら送った集約の `state`。repository は upsert する。
+  - 行を消すイベント（`BoardDeleted`）のときだけ、`save` ではなく `repository.remove` に渡す。remove も版を比べる。
 - ルートのエンティティは楽観ロックの `version` を持つ。集約は読んだ値を引き継ぐだけで、repository の save が読んだときの版と比べて 1 上げ、合わなければ例外を投げる。version が 0 のエンティティは新しい行として版 1 で追加するので、同じエンティティを同時に登録すると、後から保存した方が一意制約（セットは sourceId と略号、カードは面の sourceId と slug）に当たる。unit of work はこれを `UniqueKeyConflictError` に変え、同期はその集約だけを飛ばして warn に記録する。
 - 1 つのトランザクションでは 1 つの集約だけを変え、保存したらインスタンスは捨てる。続けて変えるときは `load` し直す。インスタンスの版は保存しても上がらないので、使い回すと次の保存が版の不一致で例外になる。
-- 主キーは保存の前に `IdGenerator` で決め、イベントに載せる。DB の既定値（`uuidv7()`）と同じく UUID v7 を使う。
+- 状態の値は、主キーも時刻も保存の前にアプリケーションが決める。DB の列には既定値を置かない。書いた `state` がそのまま DB の行と同じになり、書き込みの API が保存した `state` から view を組み立てて返せる（読み直さない）。
+  - 主キーは `IdGenerator` が UUID v7 で振り、イベントに載せる。
+  - 時刻は use case か policy が `now()` で決めてコマンドに載せる（`at` など）。集約は時計を読まない。
+  - 集約の状態でない `policy_jobs` の列（試した回数、拾う時刻、積んだ時刻）は、キューが決める値なので既定値のまま残す。
 
 ### 照合を集約に置く理由
 

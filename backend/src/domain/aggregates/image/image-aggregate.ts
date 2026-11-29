@@ -80,7 +80,10 @@ export class ImageAggregate {
       const fetched = parseFetched(command.fetched);
       const id = ops.newImageId();
       return {
-        aggregate: new ImageAggregate(toImage(id, 0, fetched, ops), ops),
+        aggregate: new ImageAggregate(
+          toImage({ id, version: 0, createdAt: command.at }, fetched, ops),
+          ops,
+        ),
         events: [{ type: "ImageRegistered" as const, imageId: id }],
       };
     });
@@ -99,7 +102,7 @@ export class ImageAggregate {
     if (command.fetched.kind === "notModified") return accepted([]);
     const fetched = command.fetched;
     return await decide(() => {
-      this.#state = toImage(existing.id, existing.version, parseFetched(fetched), ops);
+      this.#state = toImage(existing, parseFetched(fetched), ops);
       return {
         events: [
           {
@@ -113,10 +116,9 @@ export class ImageAggregate {
   }
 }
 
-/** 取得した画像に新しいストレージのキーを振る。 */
+/** 取得した画像に新しいストレージのキーを振る。id・版・登録した時刻は base のまま引き継ぐ。 */
 function toImage(
-  id: ImageId,
-  version: number,
+  { id, version, createdAt }: Pick<Image, "id" | "version" | "createdAt">,
   { etag, ...file }: ParsedFetched,
   ops: ImageOperations,
 ): Image {
@@ -126,6 +128,7 @@ function toImage(
     storageKey: ops.newStorageKey(id, file.contentType),
     ...file,
     source: { etag },
+    createdAt,
   };
 }
 

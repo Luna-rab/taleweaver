@@ -11,6 +11,8 @@ import type { ImageEvent } from "../events.js";
 import { ImageAggregate } from "../image-aggregate.js";
 import type { ImageOperations } from "../operations.js";
 
+const AT = new Date("2026-11-29T00:00:00Z");
+
 function fetched(overrides: Partial<FetchedSourceImage> = {}): FetchedSourceImage {
   return {
     kind: "fetched",
@@ -48,7 +50,7 @@ function store() {
     }
     return { image: image.state, decision };
   };
-  const register = () => run({ type: "RegisterSourceImage", fetched: fetched() });
+  const register = () => run({ type: "RegisterSourceImage", fetched: fetched(), at: AT });
   return { images, run, register, refresh };
 }
 
@@ -61,7 +63,7 @@ function eventsOf(decision: Decision<ImageEvent>): readonly ImageEvent[] {
 const types = (decision: Decision<ImageEvent>) => eventsOf(decision).map((e) => e.type);
 
 describe("RegisterSourceImage", () => {
-  it("取得した画像を ImageRegistered で登録し、ETag を取得元の情報として持つ", async () => {
+  it("取得した画像を ImageRegistered で登録し、ETag を取得元の情報として、at を登録した時刻として持つ", async () => {
     const { register } = store();
     const { image, decision } = await register();
     expect(types(decision)).toEqual(["ImageRegistered"]);
@@ -70,6 +72,7 @@ describe("RegisterSourceImage", () => {
       contentType: "image/jpeg",
       dimensions: { width: 500, height: 700 },
       source: { etag: '"etag-1"' },
+      createdAt: AT,
     });
     expect(image).not.toHaveProperty("etag");
   });
@@ -80,7 +83,11 @@ describe("RegisterSourceImage", () => {
       [{ kind: "notFound" as const }, "取得元に画像がない"],
       [fetched({ contentType: "text/html" }), "画像ではない: text/html"],
     ] as const) {
-      const { image, decision } = await run({ type: "RegisterSourceImage", fetched: result });
+      const { image, decision } = await run({
+        type: "RegisterSourceImage",
+        fetched: result,
+        at: AT,
+      });
       expect(decision).toEqual({ kind: "rejected", reason });
       expect(image).toBeNull();
     }
@@ -107,7 +114,7 @@ describe("RefreshSourceImage", () => {
     expect(eventsOf(replaced.decision)).toMatchObject([
       { type: "ImageReplaced", previousStorageKey: registered.storageKey },
     ]);
-    expect(replaced.image).toMatchObject({ id: registered.id, version: 3 });
+    expect(replaced.image).toMatchObject({ id: registered.id, version: 3, createdAt: AT });
     expect(replaced.image.storageKey).not.toBe(registered.storageKey);
   });
 

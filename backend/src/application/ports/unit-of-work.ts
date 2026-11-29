@@ -1,3 +1,4 @@
+import type { BoardRepository } from "../../domain/ports/board-repository.js";
 import type { CardRepository } from "../../domain/ports/card-repository.js";
 import type { CardSetRepository } from "../../domain/ports/card-set-repository.js";
 import type { ImageRepository } from "../../domain/ports/image-repository.js";
@@ -13,6 +14,7 @@ export interface UnitOfWork {
 
 /** トランザクションに結び付いた repository と、仕事の積み先。 */
 export type Transaction = {
+  readonly boards: BoardRepository;
   readonly cards: CardRepository;
   readonly cardSets: CardSetRepository;
   readonly images: ImageRepository;

@@ -7,6 +7,7 @@ import { CardAggregate } from "../../../domain/aggregates/card/card-aggregate.js
 import type { CardEditionSnapshot } from "../../../domain/aggregates/card/commands.js";
 import type { Card } from "../../../domain/aggregates/card/entities/card.js";
 import type { Image } from "../../../domain/aggregates/image/entities/image.js";
+import { BoardId } from "../../../domain/value-objects/board-id.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
@@ -20,7 +21,9 @@ import { type AttachEditionImagesPayload, attachEditionImages } from "../attach-
 import { ATTACH_EDITION_IMAGES } from "../subscriptions.js";
 
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
+const REGISTERED_AT = new Date("2026-11-29T00:00:00Z");
 const ids = {
+  newBoardId: () => BoardId(randomUUID()),
   newCardId: () => CardId(randomUUID()),
   newCardEditionId: () => CardEditionId(randomUUID()),
   newCardSetId: () => CardSetId(randomUUID()),
@@ -139,6 +142,7 @@ async function run(
     },
   };
   const handler = attachEditionImages({
+    now: () => REGISTERED_AT,
     unitOfWork: { run: (work) => work(tx) },
     fetcher: {
       fetch: async (path) => {
@@ -182,6 +186,7 @@ describe("attachEditionImages", () => {
     const r = await run((c) => ({ cardId: c.id, editionId: null }), ok);
     expect(r.fetched).toEqual(["/cards/images/ed-1.jpg"]);
     expect(r.stored).toEqual([r.images[0]!.storageKey]);
+    expect(r.images[0]!.createdAt).toEqual(REGISTERED_AT);
     expect(r.published).toEqual(["ImageRegistered", "CardEditionImageAttached"]);
     expect(r.enqueued).toEqual([]);
     const ed1 = r.card.editions.find((e) => e.front.sourceId === "ed-1")!;

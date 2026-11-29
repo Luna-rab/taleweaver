@@ -1,20 +1,78 @@
 {
-  "id": "74e98289-3959-4f0e-b5df-7c2fab108692",
+  "id": "5c9510b0-88d1-4600-8b7a-e93f74d6feab",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.card_edition_faces": {
-      "name": "card_edition_faces",
+    "public.boards": {
+      "name": "boards",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
+          "notNull": true
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "boards_created_at_id_idx": {
+          "name": "boards_created_at_id_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.card_edition_faces": {
+      "name": "card_edition_faces",
+      "schema": "",
+      "columns": {
         "edition_id": {
           "name": "edition_id",
           "type": "uuid",
@@ -49,8 +107,7 @@
           "name": "collaborators",
           "type": "text[]",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
+          "notNull": true
         },
         "flavor": {
           "name": "flavor",
@@ -78,27 +135,6 @@
         }
       },
       "indexes": {
-        "card_edition_faces_edition_id_side_idx": {
-          "name": "card_edition_faces_edition_id_side_idx",
-          "columns": [
-            {
-              "expression": "edition_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "side",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "card_edition_faces_image_id_idx": {
           "name": "card_edition_faces_image_id_idx",
           "columns": [
@@ -143,7 +179,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "card_edition_faces_edition_id_side_pk": {
+          "name": "card_edition_faces_edition_id_side_pk",
+          "columns": [
+            "edition_id",
+            "side"
+          ]
+        }
+      },
       "uniqueConstraints": {
         "card_edition_faces_source_id_unique": {
           "name": "card_edition_faces_source_id_unique",
@@ -172,8 +216,7 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
+          "notNull": true
         },
         "card_id": {
           "name": "card_id",
@@ -298,13 +341,6 @@
       "name": "card_faces",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
         "card_id": {
           "name": "card_id",
           "type": "uuid",
@@ -375,8 +411,7 @@
           "name": "cost_is_x",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": true
         },
         "level": {
           "name": "level",
@@ -427,29 +462,7 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "card_faces_card_id_side_idx": {
-          "name": "card_faces_card_id_side_idx",
-          "columns": [
-            {
-              "expression": "card_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "side",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "card_faces_card_id_cards_id_fk": {
           "name": "card_faces_card_id_cards_id_fk",
@@ -465,7 +478,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "card_faces_card_id_side_pk": {
+          "name": "card_faces_card_id_side_pk",
+          "columns": [
+            "card_id",
+            "side"
+          ]
+        }
+      },
       "uniqueConstraints": {
         "card_faces_source_id_unique": {
           "name": "card_faces_source_id_unique",
@@ -629,15 +650,13 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
+          "notNull": true
         },
         "version": {
           "name": "version",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
         "source_id": {
           "name": "source_id",
@@ -707,21 +726,19 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
+          "notNull": true
         },
         "version": {
           "name": "version",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
         "legality": {
           "name": "legality",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "withdrawn_at": {
           "name": "withdrawn_at",
@@ -746,15 +763,13 @@
           "name": "id",
           "type": "uuid",
           "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
+          "notNull": true
         },
         "version": {
           "name": "version",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
         "storage_key": {
           "name": "storage_key",
@@ -796,8 +811,7 @@
           "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
         }
       },
       "indexes": {},
@@ -906,13 +920,6 @@
   "views": {
     "public.card_fronts": {
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
         "card_id": {
           "name": "card_id",
           "type": "uuid",
@@ -983,8 +990,7 @@
           "name": "cost_is_x",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": true
         },
         "level": {
           "name": "level",
@@ -1035,7 +1041,7 @@
           "notNull": true
         }
       },
-      "definition": "select \"id\", \"card_id\", \"side\", \"source_id\", \"slug\", \"name\", \"elements\", \"classes\", \"types\", \"subtypes\", \"cost_type\", \"cost_value\", \"cost_is_x\", \"level\", \"life\", \"power\", \"durability\", \"speed\", \"effect\", \"effect_raw\", \"source_updated_at\" from \"card_faces\" where \"card_faces\".\"side\" = 'front'",
+      "definition": "select \"card_id\", \"side\", \"source_id\", \"slug\", \"name\", \"elements\", \"classes\", \"types\", \"subtypes\", \"cost_type\", \"cost_value\", \"cost_is_x\", \"level\", \"life\", \"power\", \"durability\", \"speed\", \"effect\", \"effect_raw\", \"source_updated_at\" from \"card_faces\" where \"card_faces\".\"side\" = 'front'",
       "name": "card_fronts",
       "schema": "public",
       "isExisting": false,
