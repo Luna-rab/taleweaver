@@ -50,6 +50,7 @@ export function wire(): {
         ids,
         newStorageKey,
         logger,
+        now,
       }),
     ],
   ]);
@@ -65,7 +66,7 @@ export function wire(): {
     app: {
       catalog: new DrizzleCatalogQueries(db),
       boards: new DrizzleBoardQueries(db),
-      boardCommands: boardCommands({ unitOfWork, ids, logger }),
+      boardCommands: boardCommands({ unitOfWork, ids, logger, now }),
     },
     listenForJobs: (onNotify) => listenForJobs(config.DATABASE_URL, onNotify, logger),
     close,

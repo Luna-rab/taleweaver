@@ -10,4 +10,7 @@ export type Board = {
   /** 楽観ロックの版番号。集約は書き換えず、repository の save が読んだときの版と比べて 1 上げる。 */
   readonly version: number;
   readonly name: BoardName;
+  readonly createdAt: Date;
+  /** 名前を変えた時刻。中身の編集は collab が持つので、中身を変えても進まない。 */
+  readonly updatedAt: Date;
 };

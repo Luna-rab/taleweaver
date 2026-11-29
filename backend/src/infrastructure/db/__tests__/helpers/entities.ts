@@ -20,7 +20,14 @@ import { StorageKey } from "../../../../domain/value-objects/storage-key.js";
 
 /** 版 0 のボード。 */
 export function board(overrides: Partial<Board> = {}): Board {
-  return { id: BoardId(randomUUIDv7()), version: 0, name: BoardName("デッキ案"), ...overrides };
+  return {
+    id: BoardId(randomUUIDv7()),
+    version: 0,
+    name: BoardName("デッキ案"),
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    ...overrides,
+  };
 }
 
 /** 版 0 のセット。一意制約のある sourceId と略号は、呼ぶたびに変える。 */
@@ -50,6 +57,7 @@ export function image(overrides: Partial<Image> = {}): Image {
     dimensions: ImageDimensions({ width: 500, height: 700 }),
     byteSize: ByteSize(12_345),
     source: { etag: ETag('"abc"') },
+    createdAt: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
   };
 }

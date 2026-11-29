@@ -180,11 +180,6 @@ function unitOfWork(db: Db, record: Recorded, hooks: Hooks): UnitOfWork {
         throw new Error("同期はボードを消さない");
       },
     },
-    boardViews: {
-      findBoard: async () => {
-        throw new Error("同期はボードを読まない");
-      },
-    },
     images: {
       findById: async () => {
         throw new Error("同期は画像を読まない");

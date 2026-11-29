@@ -17,21 +17,21 @@ export class DrizzleBoardRepository implements BoardRepository {
   }
 
   async findById(id: BoardId): Promise<Board | null> {
-    const [row] = await this.#tx
-      .select({ id: boards.id, version: boards.version, name: boards.name })
-      .from(boards)
-      .where(eq(boards.id, id));
+    const [row] = await this.#tx.select().from(boards).where(eq(boards.id, id));
     return row === undefined ? null : parseRow("boards", boardRowSchema, row);
   }
 
   async save(board: Board): Promise<void> {
+    const values = { name: board.name, updatedAt: board.updatedAt };
     if (board.version === 0) {
-      await this.#tx.insert(boards).values({ id: board.id, version: 1, name: board.name });
+      await this.#tx
+        .insert(boards)
+        .values({ id: board.id, version: 1, createdAt: board.createdAt, ...values });
       return;
     }
     const updated = await this.#tx
       .update(boards)
-      .set({ name: board.name, version: sql`${boards.version} + 1`, updatedAt: sql`now()` })
+      .set({ ...values, version: sql`${boards.version} + 1` })
       .where(this.#sameVersion(board))
       .returning({ id: boards.id });
     if (updated.length === 0) throw new OptimisticLockError("ボード", board.id, board.version);

@@ -437,6 +437,7 @@ describe("DrizzleCardRepository", () => {
             byteSize: 100,
             etag: null,
           },
+          at: new Date("2026-01-01T00:00:00Z"),
         },
         {
           findById: (id) => tx.images.findById(id),

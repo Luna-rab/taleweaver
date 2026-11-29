@@ -43,17 +43,18 @@ describe("DrizzleBoardRepository", () => {
     expect(await find(BoardId(randomUUIDv7()))).toBeNull();
   });
 
-  it("名前を書き換えて版を 1 上げ、updated_at を進める", async () => {
+  it("名前と updatedAt を state の値に書き換えて版を 1 上げる。createdAt は書き換えない", async () => {
     const b = await saved();
-    const renamed = { ...b, name: BoardName("改名") };
+    const renamed = {
+      ...b,
+      name: BoardName("改名"),
+      createdAt: new Date("2000-01-01T00:00:00Z"),
+      updatedAt: new Date("2026-11-29T00:00:00Z"),
+    };
 
     await uow.run((tx) => tx.boards.save(renamed));
 
-    expect(await find(b.id)).toEqual({ ...renamed, version: 2 });
-    const { rows } = await database.db.execute<{ moved: boolean }>(
-      sql`SELECT updated_at > created_at AS moved FROM boards WHERE id = ${b.id}`,
-    );
-    expect(rows[0]?.moved).toBe(true);
+    expect(await find(b.id)).toEqual({ ...renamed, createdAt: b.createdAt, version: 2 });
   });
 
   it("読んだときの版と保存済みの版が違えば、書き換えずに OptimisticLockError を投げる", async () => {

@@ -23,10 +23,11 @@ export type ImageFactoryCommand = RegisterSourceImage;
 /** 1 つの画像に結び付いた集約のインスタンスに送るコマンド。保存済みの画像は load で集約にする。 */
 export type ImageCommand = RefreshSourceImage;
 
-/** 取得元の画像を初めて保存する。 */
+/** 取得元の画像を初めて保存する。at は application が now で決めた、登録する時刻。 */
 export type RegisterSourceImage = {
   readonly type: "RegisterSourceImage";
   readonly fetched: FetchedSourceImage | SourceImageNotFound;
+  readonly at: Date;
 };
 
 /**

@@ -9,7 +9,6 @@ import type { JobWriter, Transaction, UnitOfWork } from "../../application/ports
 import { UniqueKeyConflictError } from "../../domain/ports/unique-key-conflict-error.js";
 import type { Database, Tx } from "./client.js";
 import { JOB_CHANNEL } from "./job-notifications.js";
-import { DrizzleBoardViewReader } from "./queries/board-queries.js";
 import { DrizzleBoardRepository } from "./repositories/board-repository.js";
 import { DrizzleCardRepository } from "./repositories/card-repository.js";
 import { DrizzleCardSetRepository } from "./repositories/card-set-repository.js";
@@ -28,7 +27,6 @@ export class DrizzleUnitOfWork implements UnitOfWork {
       return await this.#db.transaction(async (tx) =>
         work({
           boards: new DrizzleBoardRepository(tx),
-          boardViews: new DrizzleBoardViewReader(tx),
           cards: new DrizzleCardRepository(tx),
           cardSets: new DrizzleCardSetRepository(tx),
           images: new DrizzleImageRepository(tx),

@@ -19,6 +19,8 @@ export type Image = {
   readonly byteSize: ByteSize;
   /** 取得元から取得した画像の、取得元についての情報。利用者がアップロードした画像は null。 */
   readonly source: ImageSource | null;
+  /** 登録した時刻。絵を差し替えても変えない。 */
+  readonly createdAt: Date;
 };
 
 export type ImageSource = {

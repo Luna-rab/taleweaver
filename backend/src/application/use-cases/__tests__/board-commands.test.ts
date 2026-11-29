@@ -12,21 +12,12 @@ import { boardCommands } from "../board-commands.js";
 /** 保存の直前に呼ぶ。例外を投げると、repository がその例外を投げたことになる。 */
 type BeforeWrite = (board: Board) => void;
 
-const AT = new Date("2026-11-29T00:00:00Z");
+// now は 1 回目（作るとき）に CREATED_AT、2 回目から（名前を変えるとき）は RENAMED_AT を返す。
+const CREATED_AT = new Date("2026-11-01T00:00:00Z");
+const RENAMED_AT = new Date("2026-11-29T00:00:00Z");
 
-/** query が読む形。時刻は DB が決めるので、ここでは固定する。 */
-const view = (b: { id: BoardId; name: string }) => ({
-  id: b.id,
-  name: b.name,
-  createdAt: AT,
-  updatedAt: AT,
-});
-
-/**
- * メモリ上のボードを持つ unit of work。save と remove は repository と同じく版を比べる。
- * viewsLost を true にすると、書いた後に読み直しても見つからないことにする。
- */
-function setup(beforeWrite: BeforeWrite = () => {}, viewsLost = false) {
+/** メモリ上のボードを持つ unit of work。save と remove は repository と同じく版を比べる。 */
+function setup(beforeWrite: BeforeWrite = () => {}) {
   const boards = new Map<string, Board>();
   const check = (b: Board) => {
     beforeWrite(b);
@@ -46,18 +37,13 @@ function setup(beforeWrite: BeforeWrite = () => {}, viewsLost = false) {
         boards.delete(b.id);
       },
     },
-    boardViews: {
-      findBoard: async (id) => {
-        const b = boards.get(id);
-        return b === undefined || viewsLost ? null : view(b);
-      },
-    },
     jobs: { enqueue: async () => {} },
-  } as Pick<Transaction, "boards" | "boardViews" | "jobs"> as Transaction;
+  } as Pick<Transaction, "boards" | "jobs"> as Transaction;
   const unitOfWork: UnitOfWork = { run: (work) => work(tx) };
   const logger: Logger = { info: vi.fn(), warn: () => {}, error: () => {} };
   const newBoardId = vi.fn(() => BoardId(randomUUID()));
-  const commands = boardCommands({ unitOfWork, ids: { newBoardId }, logger });
+  const now = vi.fn<() => Date>().mockReturnValueOnce(CREATED_AT).mockReturnValue(RENAMED_AT);
+  const commands = boardCommands({ unitOfWork, ids: { newBoardId }, logger, now });
   /** ボードを作り、id を返す。 */
   const create = async (name = "デッキ案") => {
     const result = await commands.create(name);
@@ -70,14 +56,15 @@ function setup(beforeWrite: BeforeWrite = () => {}, viewsLost = false) {
 const MISSING = BoardId(randomUUID());
 
 describe("create", () => {
-  it("IdGenerator が振った id でボードを保存し、保存したボードを返し、BoardCreated をログに出す", async () => {
+  it("IdGenerator の id と now の時刻でボードを保存し、保存した state を view にして返し、BoardCreated をログに出す", async () => {
     const { boards, commands, logger, newBoardId } = setup();
 
     const result = await commands.create(" デッキ案 ");
 
     const id = newBoardId.mock.results[0]!.value as BoardId;
-    expect(result).toEqual({ kind: "created", board: view({ id, name: "デッキ案" }) });
-    expect(boards.get(id)).toEqual({ id, version: 1, name: "デッキ案" });
+    const times = { createdAt: CREATED_AT, updatedAt: CREATED_AT };
+    expect(result).toEqual({ kind: "created", board: { id, name: "デッキ案", ...times } });
+    expect(boards.get(id)).toEqual({ id, version: 1, name: "デッキ案", ...times });
     expect(logger.info).toHaveBeenCalledWith("イベント", {
       aggregate: { type: "board", id },
       event: { type: "BoardCreated", boardId: id },
@@ -93,15 +80,13 @@ describe("create", () => {
 });
 
 describe("rename", () => {
-  it("名前を変えて保存し、変えた後のボードを返す", async () => {
+  it("名前と updatedAt を変えて保存し、変えた後のボードを返す", async () => {
     const { boards, commands, create } = setup();
     const id = await create();
 
-    expect(await commands.rename(id, "改名")).toEqual({
-      kind: "renamed",
-      board: view({ id, name: "改名" }),
-    });
-    expect(boards.get(id)).toEqual({ id, version: 2, name: "改名" });
+    const board = { id, name: "改名", createdAt: CREATED_AT, updatedAt: RENAMED_AT };
+    expect(await commands.rename(id, "改名")).toEqual({ kind: "renamed", board });
+    expect(boards.get(id)).toEqual({ ...board, version: 2 });
   });
 
   it("同じ名前なら保存せず、今のボードを返す", async () => {
@@ -110,7 +95,7 @@ describe("rename", () => {
 
     expect(await commands.rename(id, "デッキ案")).toEqual({
       kind: "renamed",
-      board: view({ id, name: "デッキ案" }),
+      board: { id, name: "デッキ案", createdAt: CREATED_AT, updatedAt: CREATED_AT },
     });
     expect(boards.get(id)?.version).toBe(1);
   });
@@ -182,10 +167,4 @@ describe("読んだ後にほかの要求が同じボードを書いたとき", (
 
     await expect(commands.rename(id, "改名")).rejects.toThrow("DB の障害");
   });
-});
-
-it("書いた後に同じトランザクションで読み直せなければ、手順の誤りとして例外を投げる", async () => {
-  const { commands } = setup(() => {}, true);
-
-  await expect(commands.create("デッキ案")).rejects.toThrow("同じトランザクションで読めない");
 });

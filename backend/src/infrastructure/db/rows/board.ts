@@ -8,4 +8,6 @@ export const boardRowSchema = z.object({
   id: z.uuid().transform(BoardId),
   version: z.number().int().positive(),
   name: z.string().transform(BoardName),
+  createdAt: z.date(),
+  updatedAt: z.date(),
 }) satisfies z.ZodType<Board, unknown>;

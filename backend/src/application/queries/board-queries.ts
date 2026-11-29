@@ -1,3 +1,4 @@
+import type { Board } from "../../domain/aggregates/board/entities/board.js";
 import type { BoardId } from "../../domain/value-objects/board-id.js";
 import type { BoardName } from "../../domain/value-objects/board-name.js";
 
@@ -22,8 +23,7 @@ export interface BoardQueries {
   findBoard(id: BoardId): Promise<BoardView | null>;
 }
 
-/**
- * 書き込みのトランザクションの中でボードを読む。作った後や名前を変えた後の BoardView を返すのに使う。
- * コミットの後に BoardQueries で読むと、その間に消されたボードを読めないことがある。
- */
-export type BoardViewReader = Pick<BoardQueries, "findBoard">;
+/** 集約の状態を API が返す形にする。読む API と、書いた後に返す API が同じ形を返すよう、どちらもこれを通す。 */
+export function toBoardView({ id, name, createdAt, updatedAt }: Board): BoardView {
+  return { id, name, createdAt, updatedAt };
+}

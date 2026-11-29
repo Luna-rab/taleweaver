@@ -8,24 +8,15 @@ import type { BoardId } from "../../domain/value-objects/board-id.js";
 import { saveAndPublish } from "../policies/subscriptions.js";
 import type { Logger } from "../ports/logger.js";
 import type { Transaction, UnitOfWork } from "../ports/unit-of-work.js";
-import type { BoardView } from "../queries/board-queries.js";
+import { toBoardView } from "../queries/board-queries.js";
 import type { BoardCommands } from "./board-command-results.js";
 
 export type BoardCommandsDeps = {
   readonly unitOfWork: UnitOfWork;
   readonly ids: Pick<IdGenerator, "newBoardId">;
   readonly logger: Logger;
+  readonly now: () => Date;
 };
-
-/**
- * 書いたのと同じトランザクションでボードを読み直す。ほかの要求はコミットまでこの行を消せないので、
- * 読めなければ手順の誤り。
- */
-async function reread(tx: Transaction, id: BoardId): Promise<BoardView> {
-  const board = await tx.boardViews.findBoard(id);
-  if (board === null) throw new Error(`書いたボード ${id} を同じトランザクションで読めない`);
-  return board;
-}
 
 /** 読んだ後にほかの要求が同じボードを保存したか消して、版が合わなかったら conflicted を返す。 */
 async function orConflicted<T>(
@@ -40,7 +31,7 @@ async function orConflicted<T>(
 }
 
 export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
-  const { unitOfWork, ids, logger } = deps;
+  const { unitOfWork, ids, logger, now } = deps;
   const ops = (tx: Transaction) => ({
     findById: (id: BoardId) => tx.boards.findById(id),
     newBoardId: () => ids.newBoardId(),
@@ -54,37 +45,40 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
         : tx.boards.save(state),
     );
 
-  /** 保存済みのボードに command を送り、イベントがあれば書く。送れなかったときだけ、その理由を返す。 */
+  /** 保存済みのボードに command を送り、イベントがあれば書く。送れたら、送った後の状態を返す。 */
   const send = async (tx: Transaction, id: BoardId, command: BoardCommand) => {
     const board = await BoardAggregate.load(id, ops(tx));
     if (board === null) return { kind: "notFound" as const };
     const decision = await board.execute(command);
     if (decision.kind === "rejected") return decision;
     await write(tx, board.state, decision.events);
-    return null;
+    return { kind: "sent" as const, state: board.state };
   };
 
   return {
     create: async (name) =>
       await unitOfWork.run(async (tx) => {
-        const decision = await BoardAggregate.execute({ type: "CreateBoard", name }, ops(tx));
+        const command = { type: "CreateBoard" as const, name, at: now() };
+        const decision = await BoardAggregate.execute(command, ops(tx));
         if (decision.kind === "rejected") return decision;
         const { state } = decision.aggregate;
         await write(tx, state, decision.events);
-        return { kind: "created", board: await reread(tx, state.id) };
+        return { kind: "created", board: toBoardView(state) };
       }),
     rename: (id, name) =>
       orConflicted(() =>
         unitOfWork.run(async (tx) => {
-          const failed = await send(tx, id, { type: "RenameBoard", name });
-          return failed ?? { kind: "renamed" as const, board: await reread(tx, id) };
+          const sent = await send(tx, id, { type: "RenameBoard", name, at: now() });
+          return sent.kind === "sent"
+            ? { kind: "renamed" as const, board: toBoardView(sent.state) }
+            : sent;
         }),
       ),
     remove: (id) =>
       orConflicted(() =>
         unitOfWork.run(async (tx) => {
-          const failed = await send(tx, id, { type: "DeleteBoard" });
-          return failed ?? { kind: "deleted" as const };
+          const sent = await send(tx, id, { type: "DeleteBoard" });
+          return sent.kind === "sent" ? { kind: "deleted" as const } : sent;
         }),
       ),
   };

@@ -18,6 +18,7 @@ export const imageRowSchema = z
     height: z.number(),
     byteSize: z.number().transform(ByteSize),
     sourceEtag: z.string().transform(ETag).nullable(),
+    createdAt: z.date(),
   })
   .transform(({ width, height, sourceEtag, ...image }): Image => ({
     ...image,

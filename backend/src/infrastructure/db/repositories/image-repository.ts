@@ -31,7 +31,9 @@ export class DrizzleImageRepository implements ImageRepository {
       sourceEtag: image.source?.etag ?? null,
     };
     if (image.version === 0) {
-      await this.#tx.insert(images).values({ id: image.id, version: 1, ...values });
+      await this.#tx
+        .insert(images)
+        .values({ id: image.id, version: 1, createdAt: image.createdAt, ...values });
       return;
     }
     const updated = await this.#tx

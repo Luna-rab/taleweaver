@@ -70,19 +70,25 @@ export class BoardAggregate {
       const name = BoardName(command.name.trim());
       const id = ops.newBoardId();
       return {
-        aggregate: new BoardAggregate({ id, version: 0, name }),
+        aggregate: new BoardAggregate({
+          id,
+          version: 0,
+          name,
+          createdAt: command.at,
+          updatedAt: command.at,
+        }),
         events: [{ type: "BoardCreated" as const, boardId: id }],
       };
     });
   }
 
-  /** 名前が規則に合わなければ拒否する。前と同じ名前なら空の events を返す。 */
+  /** 名前が規則に合わなければ拒否する。前と同じ名前なら、updatedAt も進めず空の events を返す。 */
   async #rename(command: RenameBoard): Promise<Decision<BoardEvent>> {
     const existing = this.#state;
     return await decide(() => {
       const name = BoardName(command.name.trim());
       if (name === existing.name) return { events: [] };
-      this.#state = { ...existing, name };
+      this.#state = { ...existing, name, updatedAt: command.at };
       return {
         events: [
           {

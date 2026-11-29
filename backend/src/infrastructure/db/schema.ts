@@ -5,6 +5,9 @@
 // 集約のルートとエディションの主キーは、イベントに載せるためアプリケーションが保存の前に UUID v7 で決める。
 // source_id は大文字小文字だけが違う値が実在するので、小文字にそろえない。
 //
+// 集約の状態の列には既定値を置かない。値はどれもアプリケーションが決め（時刻も use case の now で決める）、
+// 書いた state をそのまま API の応答にできるようにする。既定値を置くと、書き忘れた値を DB が黙って埋める。
+//
 // 集約のルートの version は楽観ロックの版番号。保存のたびに 1 上げ、読んだときの版と合わなければ保存しない。
 //
 // 列の値の規則（カード種別ごとにどの数値を持つかなど）は CHECK 制約にせず、取り込みで確かめる。
@@ -30,14 +33,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-const id = () =>
-  uuid("id")
-    .primaryKey()
-    .default(sql`uuidv7()`);
+const id = () => uuid("id").primaryKey();
 
 const faceSide = (name: string) => text(name, { enum: ["front", "back"] });
 
-const version = () => integer("version").notNull().default(0);
+const version = () => integer("version").notNull();
 
 // 取得元から消えた時刻。NULL は取得元にある。行は消さずに残す。
 const withdrawnAt = () => timestamp("withdrawn_at", { withTimezone: true });
@@ -71,7 +71,6 @@ export const cards = pgTable("cards", {
 export const cardFaces = pgTable(
   "card_faces",
   {
-    id: id(),
     cardId: uuid("card_id")
       .notNull()
       .references(() => cards.id, { onDelete: "cascade" }),
@@ -90,7 +89,7 @@ export const cardFaces = pgTable(
     costType: text("cost_type", { enum: ["memory", "reserve", "none"] }).notNull(),
     costValue: smallint("cost_value"),
     // API は X コストを -1 で返す。並べ替えに -1 が混ざらないよう、costValue を NULL にして分ける。
-    costIsX: boolean("cost_is_x").notNull().default(false),
+    costIsX: boolean("cost_is_x").notNull(),
 
     level: smallint("level"),
     life: smallint("life"),
@@ -105,7 +104,8 @@ export const cardFaces = pgTable(
 
     sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }).notNull(),
   },
-  (t) => [uniqueIndex("card_faces_card_id_side_idx").on(t.cardId, t.side)],
+  // 面はカードの中で表と裏で区別し、ほかの表から面を指すことはないので、面ごとの id は持たない。
+  (t) => [primaryKey({ columns: [t.cardId, t.side] })],
 );
 
 /**
@@ -192,7 +192,6 @@ export const cardEditions = pgTable(
 export const cardEditionFaces = pgTable(
   "card_edition_faces",
   {
-    id: id(),
     editionId: uuid("edition_id")
       .notNull()
       .references(() => cardEditions.id, { onDelete: "cascade" }),
@@ -200,7 +199,7 @@ export const cardEditionFaces = pgTable(
     sourceId: text("source_id").notNull().unique(),
     slug: text("slug").notNull().unique(),
     illustrator: text("illustrator"),
-    collaborators: text("collaborators").array().notNull().default([]),
+    collaborators: text("collaborators").array().notNull(),
     // エディションの値だけを持つ。API はカードにもフレーバーを返すが、それで補うと画像の文と食い違う。
     flavor: text("flavor"),
     imageSourcePath: text("image_source_path").notNull(),
@@ -209,7 +208,7 @@ export const cardEditionFaces = pgTable(
     sourceUpdatedAt: timestamp("source_updated_at", { withTimezone: true }).notNull(),
   },
   (t) => [
-    uniqueIndex("card_edition_faces_edition_id_side_idx").on(t.editionId, t.side),
+    primaryKey({ columns: [t.editionId, t.side] }),
     index("card_edition_faces_image_id_idx").on(t.imageId),
   ],
 );
@@ -231,7 +230,7 @@ export const images = pgTable("images", {
   // 画像を消しても ETag が残り、API が 304 を返し続けて取り直せなくなる。
   // NULL は取得元が ETag を返さなかった。
   sourceEtag: text("source_etag"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
 });
 
 /** ボードがあることと名前。カードの置き場所などの中身は collab のデータベースが持つ。 */
@@ -241,9 +240,9 @@ export const boards = pgTable(
     id: id(),
     version: version(),
     name: text("name").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     // 名前を変えた時刻。中身を変えても進まない。
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   },
   (t) => [index("boards_created_at_id_idx").on(t.createdAt.desc(), t.id)],
 );

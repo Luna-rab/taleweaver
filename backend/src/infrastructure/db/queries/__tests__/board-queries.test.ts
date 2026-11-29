@@ -19,9 +19,16 @@ beforeAll(async () => {
   database = await createTestDatabase();
   queries = new DrizzleBoardQueries(database.db);
   const uow = new DrizzleUnitOfWork(database.db);
-  // 別々のトランザクションで足すので、created_at は older の方が前になる。
-  older = board({ name: BoardName("先に作った") });
-  newer = board({ name: BoardName("後に作った") });
+  older = board({
+    name: BoardName("先に作った"),
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    updatedAt: new Date("2026-11-20T00:00:00Z"),
+  });
+  newer = board({
+    name: BoardName("後に作った"),
+    createdAt: new Date("2026-11-02T00:00:00Z"),
+    updatedAt: new Date("2026-11-02T00:00:00Z"),
+  });
   await uow.run((tx) => tx.boards.save(older));
   await uow.run((tx) => tx.boards.save(newer));
 });
@@ -30,12 +37,7 @@ afterAll(async () => {
   await database.drop();
 });
 
-const view = (b: Board) => ({
-  id: b.id,
-  name: b.name,
-  createdAt: expect.any(Date),
-  updatedAt: expect.any(Date),
-});
+const view = ({ id, name, createdAt, updatedAt }: Board) => ({ id, name, createdAt, updatedAt });
 
 describe("DrizzleBoardQueries", () => {
   it("listBoards は作った時刻の新しい順に 1 ページ分と総数を返す", async () => {
@@ -48,20 +50,8 @@ describe("DrizzleBoardQueries", () => {
     expect((await queries.listBoards({ limit: 1, offset: 1 })).items).toEqual([view(older)]);
   });
 
-  it("findBoard は id のボードを返し、無ければ null を返す", async () => {
+  it("findBoard は id のボードを、保存した時刻のまま返し、無ければ null を返す", async () => {
     expect(await queries.findBoard(older.id)).toEqual(view(older));
     expect(await queries.findBoard(BoardId(randomUUIDv7()))).toBeNull();
-  });
-
-  it("unit of work の boardViews は、同じトランザクションでまだコミットしていないボードを読める", async () => {
-    const uow = new DrizzleUnitOfWork(database.db);
-    const draft = board();
-
-    const read = await uow.run(async (tx) => {
-      await tx.boards.save(draft);
-      return await tx.boardViews.findBoard(draft.id);
-    });
-
-    expect(read).toEqual(view(draft));
   });
 });
