@@ -189,6 +189,11 @@ function byId<T extends { id: string }>(xs: readonly T[]): T[] {
   return xs.toSorted((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+/** name で探した最初のページのカードの id。 */
+async function ids(name: string): Promise<CardId[]> {
+  return (await queries.listCards({ limit: 10, offset: 0, name })).items.map((c) => c.id);
+}
+
 /** 保存したカードの、API が返す形。参照を持つのは alpha だけ。 */
 function view(c: Card, defaultEdition: CardEdition): CardView {
   return {
@@ -288,6 +293,37 @@ describe("DrizzleCatalogQueries", () => {
 
       expect(page.items).toEqual([view(alpha, alpha.editions[0]!)]);
     });
+
+    describe("name を渡すと", () => {
+      it("名前が name を含むカードを、大文字と小文字を区別せずに返す。同じ名前は id の順", async () => {
+        expect(await ids("bET")).toEqual(byId([beta1, beta2]).map((c) => c.id));
+      });
+
+      it("裏の面の名前でも探し、両面とも合うカードは 1 枚と数える。取り下げたカードは返さない", async () => {
+        expect(await queries.listCards({ limit: 10, offset: 0, name: "alpha" })).toMatchObject({
+          total: 1,
+        });
+        // Aardvark Back は取り下げたカードの裏の面
+        expect(await ids("Back")).toEqual([alpha.id]);
+      });
+
+      it("名前の中の語に似ていれば、含まなくても返す", async () => {
+        expect(await ids("Gammaa")).toEqual([gamma.id]);
+      });
+
+      it("% と _ を、どの文字にも合う記号として読まない", async () => {
+        expect(await ids("%")).toEqual([]);
+        // LIKE なら B_ta は Beta に合う。語の似かたは 0.4 で、閾値に届かない
+        expect(await ids("B_ta")).toEqual([]);
+      });
+
+      it("total は合うカードの数で、limit と offset の分だけを返す", async () => {
+        const page = await queries.listCards({ limit: 1, offset: 1, name: "beta" });
+
+        expect(page).toMatchObject({ total: 2, limit: 1, offset: 1 });
+        expect(page.items.map((c) => c.id)).toEqual([byId([beta1, beta2])[1]!.id]);
+      });
+    });
   });
 
   describe("findCard", () => {
@@ -365,5 +401,39 @@ describe("DrizzleCatalogQueries", () => {
         })),
       );
     });
+  });
+});
+
+// 並べる順を確かめるには、含むカードと似ているだけのカードが要る。上のカードに足すと上の total が変わるので、DB を分ける。
+describe("DrizzleCatalogQueries.listCards で name を渡したときの順", () => {
+  let searchDb: TestDatabase;
+  let searchQueries: DrizzleCatalogQueries;
+  // "flame" を含む 2 枚と、含まないが似ている（word_similarity が 0.67）1 枚
+  let zetaFlame: Card;
+  let flame: Card;
+  let flam: Card;
+
+  beforeAll(async () => {
+    searchDb = await createTestDatabase();
+    const uow = new DrizzleUnitOfWork(searchDb.db);
+    searchQueries = new DrizzleCatalogQueries(searchDb.db);
+    await uow.run((tx) => tx.cardSets.save(set));
+    zetaFlame = card("Zeta Flame");
+    flame = card("Flame");
+    flam = card("Flam");
+    for (const c of [zetaFlame, flame, flam, card("Water")]) {
+      await uow.run((tx) => tx.cards.save(c));
+    }
+  });
+
+  afterAll(async () => {
+    await searchDb.drop();
+  });
+
+  it("名前が name を含むカードを先にし、含むもの同士は表の面の名前の順、その後に似ているだけのカードを置く", async () => {
+    const page = await searchQueries.listCards({ limit: 10, offset: 0, name: "flame" });
+
+    expect(page.total).toBe(3);
+    expect(page.items.map((c) => c.id)).toEqual([flame.id, zetaFlame.id, flam.id]);
   });
 });
