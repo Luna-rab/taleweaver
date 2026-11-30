@@ -45,9 +45,22 @@ features は画面ごとではなく、業務の区切りごとに分ける。1 
 
 ## hook と TanStack Query
 
-- feature の hook は `features/<機能>/use-*.ts` に置く。TanStack Query を import してよいのは、この hook のファイルと `app/` だけ。コンポーネントは hook を呼び、キャッシュのキーや TanStack Query の API を知らない。
+- feature の hook は `features/<機能>/use-*.ts` に置く。TanStack Query を import してよいのは、この hook のファイルと `app/`、テスト（`QueryClientProvider` で包むため）だけ。テストの `QueryClient` は、アプリと同じ設定になるよう `app/query-client.ts` の `createQueryClient` で作る。コンポーネントは hook を呼び、キャッシュのキーや TanStack Query の API を知らない。
 - キャッシュのキーは export しない。キャッシュを共有する hook（例: `useCard` と、読んだカードを `useCard` のキャッシュに入れる `useCards`）は 1 つのファイルに置く。
 - Suspense を使う hook は、JSDoc に「呼ぶ側が Suspense で囲む」と書く。
+
+## 組み合わせて使う部品
+
+使う側ごとに並べ方や見た目を変えたい部品（例: カードの検索 `features/catalog/components/card-search.tsx`）は、shadcn の Combobox と同じく、部品を配って使う側に組ませる。
+
+- 状態を持つ親の部品（`CardSearch`）が context で配り、子の部品（`CardSearchInput`・`CardSearchList` など）がそれを読む。使う側は親で包み、子を好きな場所に並べる。検索欄を上に固定して結果だけをスクロールさせる、といった置き方ができる。
+- 子の部品は `className` などの props をそのまま受け取り、見た目を使う側が決められるようにする。一覧は、1 件ずつの描き方を children の関数で受け取る。
+- 部品は `features/<機能>/components/` の 1 つのファイルに、context と、それを読む hook は `features/<機能>/use-*.ts` に置く。部品と hook を 1 つのファイルから export すると、React の Fast Refresh が効かない。hook は、配った部品で足りないときに使う側が自分で部品を作るために export する。
+- 打つたびに変わる値（検索欄の値）は、ほかの状態と別の context に入れる。同じ context に入れると、1 文字打つたびに一覧の全部の項目が描き直される。
+- 親は何を読むか（問い合わせ）だけを context に入れ、結果は読まない。結果は、それを使う子が Suspense の hook で読む。親が結果を読むと、親が止まって下が全部止まり、検索欄まで読み込み中の表示に替わる。
+- 使う側は、結果を使う子だけを `<Suspense>` で囲み、検索欄は囲みの外に置く。囲み忘れると外の Suspense まで止まるので、止まる子は JSDoc に「読み込み中は止まる」と書く。
+- 前の結果を出したまま次を読むには、親が問い合わせの値を `useDeferredValue` で遅らせる。`useDeferredValue` は `Object.is` で比べるので、問い合わせのオブジェクトではなく文字列や数を遅らせる。
+- 見せ方の違い（例: ページ送りと無限スクロール）は、親の prop（`mode`）で選ばせる。読む hook は見せ方によらず 1 つにする。見せ方で呼ぶ hook を替えると、hook を条件で呼ぶことになる。その見せ方に合わない子を置いたら例外を投げる。置いても何もしない部品になり、置き間違いに気づけないため。
 
 ## features の依存
 

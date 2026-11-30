@@ -30,7 +30,7 @@
       }
     },
     {
-      "files": ["src/app/**", "src/features/*/use-*.ts"],
+      "files": ["src/app/**", "src/features/*/use-*.ts", "src/**/__tests__/**"],
       "rules": {
         "no-restricted-imports": "off"
       }
