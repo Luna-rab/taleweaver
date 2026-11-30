@@ -9,7 +9,7 @@
 | `app/`             | アプリを起動するときに組み立てるもの。ルーター・レイアウト・全体の CSS・TanStack Query の全体の設定 |
 | `routes/`          | 画面。URL を読み、features を並べる。ロジックを持たない                                             |
 | `features/<機能>/` | 業務の区切りごとの domain・hook・コンポーネント                                                     |
-| `infrastructure/`  | 外とのやり取り。backend の API（`http/`）、IndexedDB など                                           |
+| `infrastructure/`  | 外とのやり取り。backend の API（`http/`）、collab（`collab/`）、IndexedDB など                      |
 | `components/ui/`   | shadcn の部品                                                                                       |
 | `lib/`             | 業務に関わらない小さな関数                                                                          |
 
@@ -19,7 +19,7 @@ features は画面ごとではなく、業務の区切りごとに分ける。1 
 
 ## infrastructure
 
-- React も TanStack Query も知らない async 関数にする。
+- React も TanStack Query も知らない関数にする。backend の API は async 関数、collab はドキュメントを開いて閉じる関数を返す関数にする。
 - backend の API は hono の RPC で呼び、通信は ky で行う。応答の型は backend の `AppType` から取り、frontend で書き直さない。
 - 業務上ありうる応答（例: カードがない 404）は `null` などの値で返し、それ以外は例外にする。
 - 試し直しは ky だけが行う。TanStack Query では試し直さない。
@@ -34,7 +34,7 @@ features は画面ごとではなく、業務の区切りごとに分ける。1 
 
 依存は一方向にし、循環させない。feature ごとに import してよい feature を `src/features/__tests__/dependencies.test.ts` に書き、テストで確かめる。feature を足したら、そこにも足す。
 
-- features 同士の import を禁止して routes で組み合わせる案（Bulletproof React）は退けた。ボードのカードは React Flow の `nodeTypes` の奥で描かれ、routes から差し込めないため。
+- features 同士の import を禁止して routes で組み合わせる案（Bulletproof React）は退けた。キャンバスのカードは React Flow の `nodeTypes` の奥で描かれ、routes から差し込めないため。
 
 ## domain
 

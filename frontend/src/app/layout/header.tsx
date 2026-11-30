@@ -6,7 +6,7 @@ export function Header() {
       <Link to="/" className="font-semibold">
         Taleweaver
       </Link>
-      <Link to="/board" className="text-sm">
+      <Link to="/boards" className="text-sm">
         ボード
       </Link>
     </header>

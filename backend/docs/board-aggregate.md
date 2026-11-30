@@ -2,7 +2,7 @@
 
 ## 持つもの
 
-- backend が持つのは、ボードがあることと名前だけ。カードの置き場所などの中身は collab の Yjs のドキュメントが持ち、backend は読まない（`frontend/docs/board.md`）。
+- backend が持つのは、ボードがあることと名前だけ。中身（キャンバス。置いたカードとその位置）は collab の Yjs のドキュメントが持ち、backend は読まない（`frontend/docs/board.md`）。
 - 持ち主と共有相手はまだ持たない。ログインができたら足し、collab の `onAuthenticate` が「この人はこのボードを編集してよいか」を backend に聞く。
 - `updated_at` は名前を変えたときだけ進む。中身の編集は backend に届かないので、「最後に編集した時刻」には使えない。一覧は作った時刻の新しい順に並べる。
 

@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
         // backend の API を同じオリジンに中継し、CORS の設定なしに呼べるようにする。localhost は ::1 に解決されるので IPv4 で指す。
         // キーは前方一致なので、末尾の / まで書き、/api-keys のような画面のパスを中継しないようにする。
         "/api/": { target: "http://127.0.0.1:3000" },
+        // 共同編集の WebSocket も同じオリジンから張る。本番では配信側が /collab/ を collab に振り分ける。
+        "/collab/": { target: "ws://127.0.0.1:1234", ws: true },
         // 本番では配信側（CDN やリバースプロキシ）が /images/* を画像のバケットに振り分ける。
         // 開発でも同じパスをストレージに中継し、frontend が環境ごとに画像の URL を変えずに済むようにする。
         ...(env.S3_ENDPOINT && env.IMAGES_BUCKET
