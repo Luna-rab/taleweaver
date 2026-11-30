@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 
+import type { CardId } from "@/domain/value-objects/card-id";
 import {
   fetchCard,
   fetchCards,
@@ -15,10 +16,10 @@ import {
 const CARD_STALE_TIME = 5 * 60 * 1000;
 
 /** useCard のキャッシュのキー。useCards が読んだカードを入れるときにも使う。 */
-const cardKey = (id: string) => ["catalog", "card", id];
+const cardKey = (id: CardId) => ["catalog", "card", id];
 
 /** カードを 1 枚読む。ないときは null。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
-export function useCard(id: string): Card | null {
+export function useCard(id: CardId): Card | null {
   return useSuspenseQuery({
     queryKey: cardKey(id),
     queryFn: () => fetchCard(id),

@@ -1,5 +1,6 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 
+import type { BoardId } from "@/domain/value-objects/board-id";
 import {
   createBoard,
   deleteBoard,
@@ -50,9 +51,9 @@ export function useCreateBoard() {
 }
 
 export function useRenameBoard() {
-  return useWrite(({ id, name }: { id: string; name: string }) => renameBoard(id, name));
+  return useWrite(({ id, name }: { id: BoardId; name: string }) => renameBoard(id, name));
 }
 
 export function useDeleteBoard() {
-  return useWrite((id: string) => deleteBoard(id));
+  return useWrite((id: BoardId) => deleteBoard(id));
 }

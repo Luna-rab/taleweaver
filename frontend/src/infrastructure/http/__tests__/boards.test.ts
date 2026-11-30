@@ -1,8 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 
+import { BoardId } from "@/domain/value-objects/board-id";
 import { createBoard, deleteBoard, fetchBoard, renameBoard } from "@/infrastructure/http/boards";
 
-const ID = "019a4000-0000-7000-8000-000000000001";
+const ID = BoardId("019a4000-0000-7000-8000-000000000001");
 const BOARD = {
   id: ID,
   name: "名前",

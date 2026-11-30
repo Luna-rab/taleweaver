@@ -1,6 +1,7 @@
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 
+import type { BoardId } from "@/domain/value-objects/board-id";
 import { backend } from "@/infrastructure/http/backend";
 
 export type Board = InferResponseType<(typeof backend.boards)[":id"]["$get"], 200>;
@@ -38,7 +39,7 @@ export async function createBoard(name: string): Promise<WriteResult<Board>> {
   throw new Error(`ボードを作れない: ${res.status}`);
 }
 
-export async function renameBoard(id: string, name: string): Promise<WriteResult<Board>> {
+export async function renameBoard(id: BoardId, name: string): Promise<WriteResult<Board>> {
   const res = await backend.boards[":id"].$patch({ param: { id }, json: { name } });
   if (res.status === 200) return { ok: true, value: await res.json() };
   if (res.status === 422 || res.status === 409 || res.status === 404) {
@@ -47,7 +48,7 @@ export async function renameBoard(id: string, name: string): Promise<WriteResult
   throw new Error(`ボードの名前を変えられない: ${res.status}`);
 }
 
-export async function deleteBoard(id: string): Promise<WriteResult<null>> {
+export async function deleteBoard(id: BoardId): Promise<WriteResult<null>> {
   const res = await backend.boards[":id"].$delete({ param: { id } });
   if (res.status === 204) return { ok: true, value: null };
   if (res.status === 422 || res.status === 409 || res.status === 404) {

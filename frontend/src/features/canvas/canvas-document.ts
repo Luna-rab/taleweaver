@@ -1,32 +1,49 @@
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { z } from "zod";
 
-import type { Canvas, Placement } from "@/features/canvas/canvas";
+import { CardId } from "@/domain/value-objects/card-id";
+import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
-const PLACEMENTS = "placements";
-const placementValue = z.object({ cardId: z.string(), x: z.number(), y: z.number() });
-type PlacementValue = z.infer<typeof placementValue>;
+const OBJECTS = "objects";
 
-const placements = (doc: Y.Doc) => doc.getMap<unknown>(PLACEMENTS);
+const position = z.object({ x: z.number(), y: z.number() });
+const objectFields = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("card"), position, cardId: z.string().transform(CardId) }),
+]);
+type ObjectFields = z.input<typeof objectFields>;
 
-/** ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わない値は置いていないとみなす。 */
+const objects = (doc: Y.Doc) => doc.getMap<unknown>(OBJECTS);
+
+/**
+ * ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わないオブジェクトはないとみなす。
+ * 知らない kind も形が合わないものとして読み飛ばす。新しい版のクライアントが足した種類で、キャンバス全体を読めなくしないため。
+ */
 export function readCanvas(doc: Y.Doc): Canvas {
   return {
-    placements: [...placements(doc).entries()].flatMap(([id, value]) => {
-      const parsed = placementValue.safeParse(value);
-      if (!parsed.success) return [];
-      const { cardId, x, y } = parsed.data;
-      return [{ id, cardId, position: { x, y } }];
+    objects: [...objects(doc).entries()].flatMap(([id, value]) => {
+      if (!(value instanceof Y.Map)) return [];
+      const parsed = objectFields.safeParse(value.toJSON());
+      return parsed.success ? [{ id: CanvasObjectId(id), ...parsed.data }] : [];
     }),
   };
 }
 
-/** 置いたものを書く。同じ id があれば置き換える。まとめて 1 つの変更として他人に送る。 */
-export function writePlacements(doc: Y.Doc, items: readonly Placement[]): void {
+/** オブジェクトを足す。まとめて 1 つの変更として他人に送る。 */
+export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
   doc.transact(() => {
-    items.forEach(({ id, cardId, position }) =>
-      placements(doc).set(id, { cardId, ...position } satisfies PlacementValue),
+    items.forEach(({ id, ...fields }) =>
+      objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFields))),
     );
   });
+}
+
+/**
+ * オブジェクトの位置だけを書く。ほかの欄は書かないので、他人が同時にほかの欄を変えても両方残る。
+ * 他人が先に消していたら何も書かない。
+ */
+export function moveObject(doc: Y.Doc, id: CanvasObjectId, to: Position): void {
+  const object = objects(doc).get(id);
+  if (object instanceof Y.Map) object.set("position", to);
 }

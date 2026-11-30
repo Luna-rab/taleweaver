@@ -1,14 +1,15 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
-import type { CardFlowNode } from "@/features/canvas/use-card-flow-nodes";
+import type { CardObject } from "@/features/canvas/domain/model";
+import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 import { CardImage } from "@/features/catalog/components/card-image";
 
 /** カードの画像は 500×700 で届く。キャンバスでは 0.3 倍で表示する。 */
 export const CARD_WIDTH = 150;
 export const CARD_HEIGHT = 210;
 
-export function CardNode({ data, selected }: NodeProps<CardFlowNode>) {
+export function CardNode({ data, selected }: NodeProps<ObjectFlowNode<CardObject>>) {
   return (
     <div
       className={cn(
