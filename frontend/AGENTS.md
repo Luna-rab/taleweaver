@@ -56,7 +56,7 @@ features は画面ごとではなく、業務の区切りごとに分ける。1 
 - 状態を持つ親の部品（`CardSearch`）が context で配り、子の部品（`CardSearchInput`・`CardSearchList` など）がそれを読む。使う側は親で包み、子を好きな場所に並べる。検索欄を上に固定して結果だけをスクロールさせる、といった置き方ができる。
 - 子の部品は `className` などの props をそのまま受け取り、見た目を使う側が決められるようにする。一覧は、1 件ずつの描き方を children の関数で受け取る。
 - 描く要素の差し替えは、Base UI と同じく `render` で受ける（`useRender` と `mergeProps`）。children で要素を受けると `cloneElement` で props を書き足すことになり、React が勧めない書き方になる。差し替えられるよう、子の部品は要素 1 つを描く。
-- キーボードで選ばせたいときは、使う側が Base UI の Autocomplete で組む（例: `features/canvas/components/card-picker.tsx`）。配る側に Autocomplete 用の部品は置かない。Autocomplete は検索欄の値を自分の Root で持つので、検索欄を `render` で差し替えるだけでは動かず、Root の `value` と `onValueChange` を `useCardSearchInput` につなぐ。
+- キーボードで選ばせたいときは、使う側が Base UI の Autocomplete で組む（例: `features/canvas/components/add-card-dialog.tsx`）。配る側に Autocomplete 用の部品は置かない。Autocomplete は検索欄の値を自分の Root で持つので、検索欄を `render` で差し替えるだけでは動かず、Root の `value` と `onValueChange` を `useCardSearchInput` につなぐ。
 - 部品は `features/<機能>/components/` の 1 つのファイルに、context と、それを読む hook は `features/<機能>/use-*.ts` に置く。部品と hook を 1 つのファイルから export すると、React の Fast Refresh が効かない。hook は、配った部品で足りないときに使う側が自分で部品を作るために export する。
 - 打つたびに変わる値（検索欄の値）は、ほかの状態と別の context に入れる。同じ context に入れると、1 文字打つたびに一覧の全部の項目が描き直される。
 - 親は何を読むか（問い合わせ）だけを context に入れ、結果は読まない。結果は、それを使う子が Suspense の hook で読む。親が結果を読むと、親が止まって下が全部止まり、検索欄まで読み込み中の表示に替わる。

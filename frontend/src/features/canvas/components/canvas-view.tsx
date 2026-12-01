@@ -6,15 +6,14 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import "@xyflow/react/dist/style.css";
 
-import { Button } from "@/components/ui/button";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
+import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CARD_HEIGHT, CARD_WIDTH, CardNode } from "@/features/canvas/components/card-node";
-import { CardPicker } from "@/features/canvas/components/card-picker";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject } from "@/features/canvas/domain/model";
 import { useCanvas } from "@/features/canvas/use-canvas";
@@ -35,7 +34,7 @@ export function CanvasView({ boardId }: { boardId: BoardId }) {
   const opened = useCanvas(boardId);
   if (opened === null) return <p className="p-6 text-muted-foreground">つないでいます…</p>;
   return (
-    // 検索のパネルは React Flow の外に置くので、見えている範囲を読めるよう Provider を外側に置く
+    // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く
     <ReactFlowProvider>
       <Flow {...opened} />
     </ReactFlowProvider>
@@ -46,7 +45,6 @@ function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) 
   const { nodes, onNodesChange } = useObjectFlowNodes(canvas, move);
   const { screenToFlowPosition } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
-  const [searching, setSearching] = useState(false);
 
   /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {
@@ -70,33 +68,22 @@ function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) 
   };
 
   return (
-    <div className="flex size-full">
-      <div ref={pane} className="relative flex-1">
-        <ReactFlow
-          nodes={nodes}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          // オブジェクトを取り除くコマンドはまだない
-          deleteKeyCode={null}
-          fitView
-        >
-          <Background />
-          <Controls />
-          <Panel position="top-left">
-            <Button
-              variant={searching ? "secondary" : "default"}
-              onClick={() => setSearching(!searching)}
-            >
-              {searching ? "追加を閉じる" : "カードを追加"}
-            </Button>
-          </Panel>
-        </ReactFlow>
-      </div>
-      {searching && (
-        <aside className="w-80 border-l">
-          <CardPicker onSelect={placeCard} />
-        </aside>
-      )}
+    <div ref={pane} className="relative size-full">
+      <ReactFlow
+        nodes={nodes}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        // オブジェクトを取り除くコマンドはまだない
+        deleteKeyCode={null}
+        fitView
+      >
+        <Background />
+        <Controls />
+        {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
+        <Panel position="bottom-right" className="mb-8!">
+          <AddCardDialog onSelect={placeCard} />
+        </Panel>
+      </ReactFlow>
     </div>
   );
 }
