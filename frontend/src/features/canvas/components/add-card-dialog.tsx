@@ -1,4 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import { cn } from "cn";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import { type ReactNode, Suspense, useState } from "react";
 
@@ -14,11 +15,11 @@ import {
   CardSearchMore,
 } from "@/features/catalog/components/card-search";
 import {
+  type CardSearchResult,
   useCardSearch,
   useCardSearchInput,
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
-import { cn } from "@/lib/utils";
 
 /** 1 行に並べるカードの数。Tiles の行の CSS（grid-cols-4）とそろえる。 */
 const COLUMNS = 4;
@@ -173,32 +174,40 @@ function Tiles() {
       {rows.map((row) => (
         <Autocomplete.Row key={row[0]!.id} className="grid grid-cols-4 gap-8">
           {row.map((card) => (
-            <CardSearchItem
-              key={card.id}
-              card={card}
-              render={<Autocomplete.Item value={card} />}
-              // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
-              // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
-              className="flex scroll-mt-4 scroll-mb-20 cursor-pointer group/tile rounded-2xl p-2 outline-none transition-transform duration-150 ease-out data-highlighted:scale-[1.04] motion-reduce:transition-none motion-reduce:data-highlighted:scale-100"
-            >
-              {/*
-                マウスのボタンか Enter を押している間は中身を縮め、離すと戻す。
-                タイルの拡大と重ならないよう、縮めるのは中身にする
-              */}
-              <div className="flex w-full flex-col items-center gap-3 transition-transform duration-100 ease-out group-active/tile:scale-92 in-data-enter-held:group-data-highlighted/tile:scale-92 motion-reduce:transition-none">
-                <CardImage
-                  cardId={card.id}
-                  // 選んでいるカードは、primary の太い縁と白いすき間で囲み、影を濃くして浮かせる
-                  className="aspect-5/7 w-full rounded-xl shadow-md ring-1 ring-foreground/10 ring-offset-background transition-shadow group-data-highlighted/tile:shadow-2xl group-data-highlighted/tile:ring-4 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-3"
-                />
-                <span className="line-clamp-2 text-center text-2xl leading-snug font-semibold text-white text-shadow-sm/50 group-data-highlighted/tile:font-bold">
-                  {card.front.characteristics.name}
-                </span>
-              </div>
-            </CardSearchItem>
+            <Tile key={card.id} card={card} />
           ))}
         </Autocomplete.Row>
       ))}
     </Autocomplete.List>
+  );
+}
+
+/**
+ * カード 1 枚のタイル。部品に分け、続きを読み足したときに、読み終えたタイルを React Compiler が描き直さないようにする。
+ */
+function Tile({ card }: { card: CardSearchResult["items"][number] }) {
+  return (
+    <CardSearchItem
+      card={card}
+      render={<Autocomplete.Item value={card} />}
+      // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
+      // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
+      className="flex scroll-mt-4 scroll-mb-20 cursor-pointer group/tile rounded-2xl p-2 outline-none transition-transform duration-150 ease-out data-highlighted:scale-[1.04] motion-reduce:transition-none motion-reduce:data-highlighted:scale-100"
+    >
+      {/*
+        マウスのボタンか Enter を押している間は中身を縮め、離すと戻す。
+        タイルの拡大と重ならないよう、縮めるのは中身にする
+      */}
+      <div className="flex w-full flex-col items-center gap-3 transition-transform duration-100 ease-out group-active/tile:scale-92 in-data-enter-held:group-data-highlighted/tile:scale-92 motion-reduce:transition-none">
+        <CardImage
+          cardId={card.id}
+          // 選んでいるカードは、primary の太い縁と白いすき間で囲み、影を濃くして浮かせる
+          className="aspect-5/7 w-full rounded-xl shadow-md ring-1 ring-foreground/10 ring-offset-background transition-shadow group-data-highlighted/tile:shadow-2xl group-data-highlighted/tile:ring-4 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-3"
+        />
+        <span className="line-clamp-2 text-center text-2xl leading-snug font-semibold text-white text-shadow-sm/50 group-data-highlighted/tile:font-bold">
+          {card.front.characteristics.name}
+        </span>
+      </div>
+    </CardSearchItem>
   );
 }

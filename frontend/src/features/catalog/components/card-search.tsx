@@ -1,6 +1,5 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -65,17 +64,6 @@ export function CardSearchInput({
 /** 合うカードがなければ children を出す。読み込み中は止まる。 */
 export function CardSearchEmpty({ children }: { children: ReactNode }) {
   return useCardSearchResult().total === 0 ? children : null;
-}
-
-/** 合うカードの数。読み込み中は止まる。 */
-export function CardSearchCount({ className, ...props }: ComponentProps<"p">) {
-  const { total } = useCardSearchResult();
-  if (total === 0) return null;
-  return (
-    <p className={cn("text-sm text-muted-foreground", className)} {...props}>
-      {total} 枚
-    </p>
-  );
 }
 
 /**
