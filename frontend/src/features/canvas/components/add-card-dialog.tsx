@@ -70,8 +70,9 @@ export function AddCardDialog({ onSelect }: { onSelect: (id: CardId) => void }) 
  */
 function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
   const [placed, setPlaced] = useState<readonly CardId[]>([]);
-  // キーを長押しして繰り返し送られている間は true
-  const [repeating, setRepeating] = useState(false);
+  // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
+  // 板をポインターで押すと false
+  const [smoothScroll, setSmoothScroll] = useState(false);
   const place = (id: CardId) => {
     onSelect(id);
     setPlaced((prev) => [...prev, id]);
@@ -90,22 +91,24 @@ function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
             }
             aria-label="カードの名前"
             placeholder="カードの名前"
-            onKeyDown={(event) => setRepeating(event.repeat)}
-            onKeyUp={() => setRepeating(false)}
+            onKeyDown={(event) => setSmoothScroll(!event.repeat)}
           />
         </div>
         {/*
           カードは板の下端まで見せ、スクロールバーの溝にだけ上下の余白を取って、角丸（40px）に切られないようにする。
           矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
           スクロールする要素の scroll-behavior: smooth でなめらかになる。
-          ただし長押しの間は smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
+          smooth にするのはキーで動かしている間だけにする。scroll-behavior は scrollTop への代入にもかかり、
+          Base UI のスクロールバーはドラッグ中に scrollTop へ代入し続けるので、つまみがポインターに追いつかなくなる。
+          長押しの間も smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
           スクロールが追いつかず、タイルが画面の外にはみ出すため。
           shadcn の ScrollArea はスクロールバーとスクロールする要素に className を渡せないので、板から子に当てる
         */}
         <div
-          data-repeating={repeating || undefined}
+          data-smooth-scroll={smoothScroll || undefined}
+          onPointerDown={() => setSmoothScroll(false)}
           className={cn(
-            "min-h-0 flex-1 overflow-hidden rounded-[2.5rem] **:data-[slot=scroll-area-scrollbar]:py-8 **:data-[slot=scroll-area-viewport]:scroll-smooth data-repeating:**:data-[slot=scroll-area-viewport]:scroll-auto motion-reduce:**:data-[slot=scroll-area-viewport]:scroll-auto",
+            "min-h-0 flex-1 overflow-hidden rounded-[2.5rem] **:data-[slot=scroll-area-scrollbar]:py-8 motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth",
             GLASS,
           )}
         >
