@@ -24,13 +24,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("fetchBoard は、id が UUID の形でなければ backend に聞かずに null を返す", async () => {
-  const fetch = respond(200, BOARD);
-
-  expect(await fetchBoard("not-a-uuid")).toBeNull();
-  expect(fetch).not.toHaveBeenCalled();
-});
-
 test("fetchBoard は、ボードがない 404 を null にする", async () => {
   respond(404, { error: "ボードがない" });
 

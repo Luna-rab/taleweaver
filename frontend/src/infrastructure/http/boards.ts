@@ -1,5 +1,4 @@
 import type { InferResponseType } from "hono/client";
-import { z } from "zod";
 
 import type { BoardId } from "@/domain/value-objects/board-id";
 import { backend } from "@/infrastructure/http/backend";
@@ -20,12 +19,8 @@ export async function fetchBoards(page: Page): Promise<BoardPage> {
   return res.json();
 }
 
-/**
- * ボードを 1 つ読む。ないときは null。id は URL から来るので UUID の形でないこともあり、そのときも聞かずに null を返す。
- * backend に送ると 400 になるが、hono の RPC の型は検証の失敗の応答を持たず、404 と同じに扱えないため。
- */
-export async function fetchBoard(id: string): Promise<Board | null> {
-  if (!z.uuid().safeParse(id).success) return null;
+/** ボードを 1 つ読む。ないときは null。 */
+export async function fetchBoard(id: BoardId): Promise<Board | null> {
   const res = await backend.boards[":id"].$get({ param: { id } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`ボードを読めない: ${res.status}`);

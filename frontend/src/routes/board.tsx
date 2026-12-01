@@ -1,33 +1,37 @@
 import { Suspense } from "react";
 import { Link, useParams } from "react-router";
 
+import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
 import { useBoard } from "@/features/board/use-boards";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
 
 export function BoardPage() {
   const { id = "" } = useParams();
+  const boardId = parseBoardId(id);
+  if (boardId === null) return <NoBoard />;
 
   return (
     <Suspense fallback={<p className="p-6 text-muted-foreground">読み込み中…</p>}>
-      <OpenedBoard key={id} id={id} />
+      <OpenedBoard key={boardId} id={boardId} />
     </Suspense>
   );
 }
 
-/** ボードの名前は backend から、中身は collab から読む。backend にないボードは collab につながない。 */
-function OpenedBoard({ id }: { id: string }) {
-  const board = useBoard(id);
+function NoBoard() {
+  return (
+    <div className="flex flex-col gap-2 p-6">
+      <p>ボードがない。消されたか、URL が違う。</p>
+      <Link to="/boards" className="text-sm underline">
+        ボードの一覧へ
+      </Link>
+    </div>
+  );
+}
 
-  if (board === null) {
-    return (
-      <div className="flex flex-col gap-2 p-6">
-        <p>ボードがない。消されたか、URL が違う。</p>
-        <Link to="/boards" className="text-sm underline">
-          ボードの一覧へ
-        </Link>
-      </div>
-    );
-  }
+/** ボードの名前は backend から、中身は collab から読む。backend にないボードは collab につながない。 */
+function OpenedBoard({ id }: { id: BoardId }) {
+  const board = useBoard(id);
+  if (board === null) return <NoBoard />;
 
   return (
     <div className="flex flex-1 flex-col">

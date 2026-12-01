@@ -22,7 +22,7 @@ export function useBoards(page: Page): BoardPage {
 }
 
 /** ボードを 1 つ読む。ないときは null。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
-export function useBoard(id: string): Board | null {
+export function useBoard(id: BoardId): Board | null {
   return useSuspenseQuery({
     queryKey: ["board", "board", id],
     queryFn: () => fetchBoard(id),
