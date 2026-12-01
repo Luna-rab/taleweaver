@@ -1,3 +1,5 @@
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
 import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
@@ -46,10 +48,18 @@ function useCardSearchIn(mode: CardSearchMode, part: string) {
   return search;
 }
 
-/** 検索欄。打った値で探す。止まらない。 */
-export function CardSearchInput(props: Omit<ComponentProps<typeof Input>, "value" | "onChange">) {
+/** 検索欄。打った値で探す。既定は shadcn の Input。render で input 互換の部品に差し替えられる。止まらない。 */
+export function CardSearchInput({
+  render = <Input />,
+  ref,
+  ...props
+}: useRender.ComponentProps<"input">) {
   const { input, setInput } = useCardSearchInput();
-  return <Input value={input} onChange={(e) => setInput(e.target.value)} {...props} />;
+  return useRender({
+    render,
+    ref,
+    props: mergeProps<"input">({ value: input, onChange: (e) => setInput(e.target.value) }, props),
+  });
 }
 
 /** 合うカードがなければ children を出す。読み込み中は止まる。 */
@@ -69,44 +79,56 @@ export function CardSearchCount({ className, ...props }: ComponentProps<"p">) {
 }
 
 /**
- * カードを children に 1 枚ずつ渡して並べる。pages では今のページの分、infinite では読み足した分も含めて並べる。
+ * カードを children に 1 枚ずつ渡して並べる。既定は div で、render で差し替えられる。
+ * pages では今のページの分、infinite では読み足した分も含めて並べる。
  * 読み込み中は止まる。名前やページを変えて次を読んでいる間は data-loading が付くので、
  * `data-loading:opacity-60` のように見た目を変えられる。読み足している間は付かない。
  */
 export function CardSearchList({
+  render,
+  ref,
   children,
   ...props
-}: Omit<ComponentProps<"ul">, "children"> & { children: (card: Card) => ReactNode }) {
+}: Omit<useRender.ComponentProps<"div">, "children"> & {
+  children: (card: Card) => ReactNode;
+}) {
   const { loading } = useCardSearch();
   const { items, total } = useCardSearchResult();
-  if (total === 0) return null;
-  return (
-    <ul data-loading={loading || undefined} {...props}>
-      {items.map((card) => children(card))}
-    </ul>
-  );
+  return useRender({
+    render,
+    ref,
+    enabled: total > 0,
+    // state は data-* になる。true なら data-loading が付き、false なら付かない
+    state: { loading },
+    props: mergeProps<"div">({ children: items.map((card) => children(card)) }, props),
+  });
 }
 
-/** 一覧の 1 枚。押すと CardSearch の onSelect にカードの id を渡す。key は使う側が付ける。止まらない。 */
+/**
+ * 一覧の 1 枚。押すと CardSearch の onSelect にカードの id を渡す。key は使う側が付ける。止まらない。
+ * 既定は button。render で差し替えても、押したときに onSelect を呼ぶ。
+ */
 export function CardSearchItem({
   card,
-  className,
-  children,
+  render,
+  ref,
   ...props
-}: Omit<ComponentProps<"button">, "onClick"> & { card: Card }) {
+}: useRender.ComponentProps<"button"> & { card: Card }) {
   const { select } = useCardSearch();
-  return (
-    <li>
-      <button
-        type="button"
-        className={cn("w-full text-left", className)}
-        onClick={() => select(card.id)}
-        {...props}
-      >
-        {children}
-      </button>
-    </li>
-  );
+  return useRender({
+    render,
+    ref,
+    defaultTagName: "button",
+    props: mergeProps<"button">(
+      {
+        // type は既定の button にだけ付ける。差し替えた要素（Autocomplete.Item の div など）には要らない
+        ...(render === undefined ? { type: "button" as const } : {}),
+        className: "text-left",
+        onClick: () => select(card.id),
+      },
+      props,
+    ),
+  });
 }
 
 /**

@@ -107,6 +107,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** 並んでいるカードのボタン。 */
+const cards = () => screen.queryAllByRole("button", { name: /^Card / });
+
+/** カードを並べている要素。 */
+const list = () => screen.getByRole("button", { name: "Card 0" }).parentElement;
+
 test("初めて読み終えるまで Suspense の fallback を出し、検索欄は止めない", async () => {
   const sent = stubBackend(30);
   renderSearch();
@@ -115,7 +121,7 @@ test("初めて読み終えるまで Suspense の fallback を出し、検索欄
   expect(screen.getByLabelText("名前")).toBeInTheDocument();
   await screen.findByText("Card 0");
   expect(screen.queryByText("読み込み中")).not.toBeInTheDocument();
-  expect(screen.getAllByRole("listitem")).toHaveLength(10);
+  expect(cards()).toHaveLength(10);
   expect(sent()).toEqual([{ limit: "10", offset: "0" }]);
 });
 
@@ -128,9 +134,11 @@ test("次のページを読んでいる間は、fallback に替えず前のペ�
 
   expect(screen.getByText("Card 0")).toBeInTheDocument();
   expect(screen.queryByText("読み込み中")).not.toBeInTheDocument();
-  expect(screen.getByRole("list")).toHaveAttribute("data-loading");
+  expect(list()).toHaveAttribute("data-loading");
   await screen.findByText("Card 10");
-  expect(screen.getByRole("list")).not.toHaveAttribute("data-loading");
+  expect(screen.getByRole("button", { name: "Card 10" }).parentElement).not.toHaveAttribute(
+    "data-loading",
+  );
 });
 
 test("カードを押すと、そのカードの id を onSelect に渡す", async () => {
@@ -185,7 +193,35 @@ test("合うカードがなければ CardSearchEmpty を出し、一覧は出さ
   renderSearch();
 
   await screen.findByText("見つからない");
-  expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  expect(cards()).toHaveLength(0);
+});
+
+test("render で検索欄・一覧・1 枚の要素を差し替えても、打った値で探し、押したカードを渡す", async () => {
+  const sent = stubBackend(3);
+  const onSelect = vi.fn();
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <CardSearch limit={10} onSelect={onSelect}>
+        <CardSearchInput render={<textarea aria-label="名前" />} />
+        <Suspense>
+          <CardSearchList render={<ul />}>
+            {(card) => (
+              <CardSearchItem key={card.id} card={card} render={<li />}>
+                {card.front.characteristics.name}
+              </CardSearchItem>
+            )}
+          </CardSearchList>
+        </Suspense>
+      </CardSearch>
+    </QueryClientProvider>,
+  );
+
+  fireEvent.click(await screen.findByText("Card 1"));
+  fireEvent.change(screen.getByRole("textbox", { name: "名前" }), { target: { value: "champ" } });
+
+  expect(onSelect).toHaveBeenCalledWith("card-1");
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", name: "champ" }));
 });
 
 test("infinite では、目印が見えるまでは最初のページだけを並べる", async () => {
@@ -195,7 +231,7 @@ test("infinite では、目印が見えるまでは最初のページだけを�
 
   await screen.findByText("Card 0");
 
-  expect(screen.getAllByRole("listitem")).toHaveLength(10);
+  expect(cards()).toHaveLength(10);
   expect(sent()).toEqual([{ limit: "10", offset: "0" }]);
 });
 
@@ -209,7 +245,7 @@ test("infinite では、目印が見えたら続きを読み足して後ろに�
   intersection.show();
 
   await screen.findByText("Card 24");
-  expect(screen.getAllByRole("listitem")).toHaveLength(25);
+  expect(cards()).toHaveLength(25);
   expect(screen.queryByText("続き")).not.toBeInTheDocument();
   expect(sent().map((q) => q.offset)).toEqual(["0", "10", "20"]);
 });
