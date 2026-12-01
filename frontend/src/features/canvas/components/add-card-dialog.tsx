@@ -1,5 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { CheckIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { PlusIcon, SearchIcon } from "lucide-react";
 import { type ReactNode, Suspense, useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -60,21 +60,16 @@ export function AddCardDialog({ onSelect }: { onSelect: (id: CardId) => void }) 
 
 /**
  * 検索欄と結果の板。矢印キーでカードを選び、Enter かクリックで置く。
- * 置いたカードは見えている範囲の中央、つまりダイアログの後ろに現れてキャンバスでは見えない。
- * そこで、置いたタイルの右上にチェックの印を付けて知らせる。
- * 置いた記録はダイアログを開いている間だけ持つ。閉じるとこの部品ごと消える。
+ * 置いたカードは見えている範囲の中央、つまり半透明の板の後ろに現れて透けて見える。
  */
 function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
-  const [placed, setPlaced] = useState<readonly CardId[]>([]);
   // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
   // 板をポインターで押すと false
   const [smoothScroll, setSmoothScroll] = useState(false);
-  const place = (id: CardId) => {
-    onSelect(id);
-    setPlaced((prev) => [...prev, id]);
-  };
+  // 検索欄で Enter を押している間は true。選んでいるタイルを押し込んだ形にする
+  const [enterHeld, setEnterHeld] = useState(false);
   return (
-    <CardSearch limit={24} mode="infinite" onSelect={place}>
+    <CardSearch limit={24} mode="infinite" onSelect={onSelect}>
       <SearchAutocomplete>
         <div className={cn("flex shrink-0 items-center rounded-full", GLASS)}>
           <SearchIcon
@@ -87,7 +82,18 @@ function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
             }
             aria-label="カードの名前"
             placeholder="カードの名前"
-            onKeyDown={(event) => setSmoothScroll(!event.repeat)}
+            onKeyDown={(event) => {
+              setSmoothScroll(!event.repeat);
+              if (event.key !== "Enter") return;
+              setEnterHeld(true);
+              // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
+              if (event.repeat) event.preventBaseUIHandler();
+            }}
+            onKeyUp={(event) => {
+              if (event.key === "Enter") setEnterHeld(false);
+            }}
+            // 押したまま検索欄の外へ移ると keyup が届かない
+            onBlur={() => setEnterHeld(false)}
           />
         </div>
         {/*
@@ -102,6 +108,7 @@ function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
         */}
         <div
           data-smooth-scroll={smoothScroll || undefined}
+          data-enter-held={enterHeld || undefined}
           onPointerDown={() => setSmoothScroll(false)}
           className={cn(
             "min-h-0 flex-1 overflow-hidden rounded-[2.5rem] **:data-[slot=scroll-area-scrollbar]:py-8 motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth",
@@ -115,7 +122,7 @@ function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
                 <CardSearchEmpty>
                   <p>見つからない。</p>
                 </CardSearchEmpty>
-                <Tiles placed={placed} />
+                <Tiles />
                 <CardSearchMore className="py-2 text-center">読み込み中…</CardSearchMore>
               </Suspense>
             </div>
@@ -150,10 +157,9 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
 }
 
 /**
- * 結果を COLUMNS 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。
- * placed（開いてから置いたカードの id。置いた順）にあるカードには、置いた印を付ける。読み込み中は止まる。
+ * 結果を COLUMNS 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
  */
-function Tiles({ placed }: { placed: readonly CardId[] }) {
+function Tiles() {
   const { loading } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / COLUMNS) }, (_, row) =>
@@ -166,41 +172,31 @@ function Tiles({ placed }: { placed: readonly CardId[] }) {
     >
       {rows.map((row) => (
         <Autocomplete.Row key={row[0]!.id} className="grid grid-cols-4 gap-8">
-          {row.map((card) => {
-            const count = placed.filter((id) => id === card.id).length;
-            return (
-              <CardSearchItem
-                key={card.id}
-                card={card}
-                render={<Autocomplete.Item value={card} />}
-                // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
-                // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
-                className="flex scroll-mt-4 scroll-mb-20 cursor-pointer group/tile flex-col items-center gap-3 rounded-2xl p-2 outline-none transition-transform duration-150 ease-out data-highlighted:scale-[1.04] motion-reduce:transition-none motion-reduce:data-highlighted:scale-100"
-              >
-                <div className="relative w-full">
-                  <CardImage
-                    cardId={card.id}
-                    // 選んでいるカードは、primary の太い縁と白いすき間で囲み、影を濃くして浮かせる
-                    className="aspect-5/7 w-full rounded-xl shadow-md ring-1 ring-foreground/10 ring-offset-background transition-shadow group-data-highlighted/tile:shadow-2xl group-data-highlighted/tile:ring-4 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-3"
-                  />
-                  {count > 0 && (
-                    <span
-                      // 置くたびに key が変わり、印が出直す。同じカードを続けて置いても気づける
-                      key={count}
-                      role="img"
-                      aria-label="置いた"
-                      className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-3 ring-background animate-in duration-300 ease-out zoom-in-0 motion-reduce:animate-none"
-                    >
-                      <CheckIcon aria-hidden strokeWidth={3} className="size-4.5" />
-                    </span>
-                  )}
-                </div>
+          {row.map((card) => (
+            <CardSearchItem
+              key={card.id}
+              card={card}
+              render={<Autocomplete.Item value={card} />}
+              // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
+              // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
+              className="flex scroll-mt-4 scroll-mb-20 cursor-pointer group/tile rounded-2xl p-2 outline-none transition-transform duration-150 ease-out data-highlighted:scale-[1.04] motion-reduce:transition-none motion-reduce:data-highlighted:scale-100"
+            >
+              {/*
+                マウスのボタンか Enter を押している間は中身を縮め、離すと戻す。
+                タイルの拡大と重ならないよう、縮めるのは中身にする
+              */}
+              <div className="flex w-full flex-col items-center gap-3 transition-transform duration-100 ease-out group-active/tile:scale-92 in-data-enter-held:group-data-highlighted/tile:scale-92 motion-reduce:transition-none">
+                <CardImage
+                  cardId={card.id}
+                  // 選んでいるカードは、primary の太い縁と白いすき間で囲み、影を濃くして浮かせる
+                  className="aspect-5/7 w-full rounded-xl shadow-md ring-1 ring-foreground/10 ring-offset-background transition-shadow group-data-highlighted/tile:shadow-2xl group-data-highlighted/tile:ring-4 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-3"
+                />
                 <span className="line-clamp-2 text-center text-2xl leading-snug font-semibold text-white text-shadow-sm/50 group-data-highlighted/tile:font-bold">
                   {card.front.characteristics.name}
                 </span>
-              </CardSearchItem>
-            );
-          })}
+              </div>
+            </CardSearchItem>
+          ))}
         </Autocomplete.Row>
       ))}
     </Autocomplete.List>
