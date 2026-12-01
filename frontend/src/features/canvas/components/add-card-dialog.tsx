@@ -198,13 +198,14 @@ function Tile({ card }: { card: CardSearchResult["items"][number] }) {
         マウスのボタンか Enter を押している間は中身を縮め、離すと戻す。
         タイルの拡大と重ならないよう、縮めるのは中身にする
       */}
-      <div className="flex w-full flex-col items-center gap-3 transition-transform duration-100 ease-out group-active/tile:scale-92 in-data-enter-held:group-data-highlighted/tile:scale-92 motion-reduce:transition-none">
+      <div className="flex w-full flex-col items-center gap-1 transition-transform duration-100 ease-out group-active/tile:scale-92 in-data-enter-held:group-data-highlighted/tile:scale-92 motion-reduce:transition-none">
         <CardImage
           cardId={card.id}
           // 選んでいるカードは、primary の太い縁と白いすき間で囲み、影を濃くして浮かせる
           className="aspect-5/7 w-full rounded-xl shadow-md ring-1 ring-foreground/10 ring-offset-background transition-shadow group-data-highlighted/tile:shadow-2xl group-data-highlighted/tile:ring-4 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-3"
         />
-        <span className="line-clamp-2 text-center text-2xl leading-snug font-semibold text-white text-shadow-sm/50 group-data-highlighted/tile:font-bold">
+        {/* 画像が主なので名前は薄くし、選んでいるタイルだけ白くする。太さは変えない。字の幅が変わり、文字が揺れるため */}
+        <span className="line-clamp-1 text-center text-sm font-medium text-white/80 text-shadow-sm/50 transition-colors group-data-highlighted/tile:text-white motion-reduce:transition-none">
           {card.front.characteristics.name}
         </span>
       </div>
