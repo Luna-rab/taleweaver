@@ -41,13 +41,9 @@ export function AddCardDialog({ onSelect }: { onSelect: (id: CardId) => void }) 
     <Dialog>
       <DialogTrigger
         aria-label="カードを追加"
-        className="group grid size-14 place-items-center rounded-full bg-primary text-background shadow-lg ring-offset-2 ring-offset-background transition-transform outline-none hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring active:scale-95 motion-reduce:transition-none"
+        className="grid size-14 place-items-center rounded-full bg-primary text-background shadow-lg ring-offset-2 ring-offset-background transition-transform outline-none hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring active:scale-95 motion-reduce:transition-none"
       >
-        <PlusIcon
-          aria-hidden
-          strokeWidth={2.5}
-          className="size-7 transition-transform duration-200 group-data-popup-open:rotate-45 motion-reduce:transition-none"
-        />
+        <PlusIcon aria-hidden strokeWidth={2.5} className="size-7" />
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}

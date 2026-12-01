@@ -80,7 +80,7 @@ function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) 
         <Background />
         <Controls />
         {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
-        <Panel position="bottom-right" className="mb-8!">
+        <Panel position="bottom-right" className="mr-8! mb-8!">
           <AddCardDialog onSelect={placeCard} />
         </Panel>
       </ReactFlow>
