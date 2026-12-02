@@ -18,7 +18,7 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
   const [view, setView] = useState<readonly ObjectFlowNode[]>([]);
   const viewById = new Map(view.map((n) => [n.id, n]));
 
-  const nodes = canvas.objects.map((o): ObjectFlowNode => {
+  const toNode = (o: CanvasObject): ObjectFlowNode => {
     const v = viewById.get(o.id);
     return {
       id: o.id,
@@ -29,7 +29,8 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
       dragging: v?.dragging,
       measured: v?.measured,
     };
-  });
+  };
+  const nodes = canvas.objects.map(toNode);
 
   const onNodesChange: OnNodesChange<ObjectFlowNode> = (changes) => {
     const next = changes.applyTo(nodes);
@@ -49,11 +50,20 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
   /** すべてのオブジェクトを選ぶ。React Flow には、すべてを選ぶ操作がない。 */
   const selectAll = () => setView(nodes.map((n) => ({ ...n, selected: true })));
 
-  /** そのオブジェクトだけを選ぶ。 */
-  const selectOnly = (id: string) => setView(nodes.map((n) => ({ ...n, selected: n.id === id })));
+  /**
+   * 渡したオブジェクトだけを選ぶ。書いたばかりでまだキャンバスに届いていないオブジェクト（貼り付けたもの）も選べる。
+   * 届いたときに、ここで選んだ状態のノードと突き合わせる。
+   */
+  const select = (objects: readonly CanvasObject[]) => {
+    const ids = new Set<string>(objects.map((o) => o.id));
+    setView([
+      ...nodes.filter((n) => !ids.has(n.id)).map((n) => ({ ...n, selected: false })),
+      ...objects.map((o) => ({ ...toNode(o), selected: true })),
+    ]);
+  };
 
   /** 選んでいるオブジェクト。 */
   const selected = nodes.filter((n) => n.selected).map((n) => n.data);
 
-  return { nodes, onNodesChange, selectAll, selectOnly, selected };
+  return { nodes, onNodesChange, selectAll, select, selected };
 }

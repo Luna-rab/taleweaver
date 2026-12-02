@@ -1,18 +1,11 @@
 import * as Y from "yjs";
-import { z } from "zod";
 
-import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
+import { objectFields, type ObjectFieldsInput } from "@/features/canvas/object-fields";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
 const OBJECTS = "objects";
-
-const position = z.object({ x: z.number(), y: z.number() });
-const objectFields = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("card"), position, cardId: z.string().transform(CardId) }),
-]);
-type ObjectFields = z.input<typeof objectFields>;
 
 const objects = (doc: Y.Doc) => doc.getMap<unknown>(OBJECTS);
 
@@ -50,7 +43,7 @@ export function readCanvas(doc: Y.Doc): Canvas {
 export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
   doc.transact(() => {
     items.forEach(({ id, ...fields }) =>
-      objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFields))),
+      objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFieldsInput))),
     );
   }, LOCAL);
 }
