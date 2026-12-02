@@ -13,8 +13,9 @@ export function CardNode({ data, selected }: NodeProps<ObjectFlowNode<CardObject
   return (
     <div
       className={cn(
-        "h-52.5 w-37.5 overflow-hidden rounded-md border-2 bg-card shadow-sm",
-        selected ? "border-primary" : "border-transparent",
+        "h-52.5 w-37.5 overflow-hidden rounded-md bg-card shadow-sm",
+        // カードの縁は黒いので、選んだカードは白いすき間を空けて primary の縁で囲む
+        selected && "ring-3 ring-primary ring-offset-2 ring-offset-background",
       )}
     >
       <CardImage cardId={data.cardId} className="size-full" />

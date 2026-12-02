@@ -4,9 +4,11 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
 } from "@xyflow/react";
 import { useRef } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 
 import "@xyflow/react/dist/style.css";
 
@@ -42,9 +44,11 @@ export function CanvasView({ boardId }: { boardId: BoardId }) {
 }
 
 function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) {
-  const { nodes, onNodesChange } = useObjectFlowNodes(canvas, move);
+  const { nodes, onNodesChange, selectAll } = useObjectFlowNodes(canvas, move);
   const { screenToFlowPosition } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
+  // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
+  useHotkeys("mod+a", selectAll, { preventDefault: true });
 
   /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {
@@ -75,6 +79,15 @@ function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) 
         onNodesChange={onNodesChange}
         // オブジェクトを取り除くコマンドはまだない
         deleteKeyCode={null}
+        // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
+        // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）
+        selectionOnDrag
+        panOnDrag={[1]}
+        panOnScroll
+        // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
+        selectionMode={SelectionMode.Partial}
+        multiSelectionKeyCode="Shift"
+        className="[&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-primary/60 [&_.react-flow\_\_selection]:bg-primary/5"
         fitView
       >
         <Background />

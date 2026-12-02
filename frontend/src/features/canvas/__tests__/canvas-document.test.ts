@@ -1,8 +1,8 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import { addObjects, moveObject, readCanvas } from "@/features/canvas/canvas-document";
+import { addObjects, moveObjects, readCanvas } from "@/features/canvas/canvas-document";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardObject } from "@/features/canvas/domain/model";
 
@@ -26,9 +26,24 @@ test("足したオブジェクトを読め、動かすと位置だけが変わ�
   const doc = new Y.Doc();
 
   addObjects(doc, [card("a"), card("b", 10, 0)]);
-  moveObject(doc, CanvasObjectId("b"), { x: 50, y: 60 });
+  moveObjects(doc, [{ id: CanvasObjectId("b"), to: { x: 50, y: 60 } }]);
 
   expect(readCanvas(doc).objects).toEqual([card("a"), card("b", 50, 60)]);
+});
+
+test("まとめて動かした分は、1 つの変更として他人に届く", () => {
+  const doc = new Y.Doc();
+  addObjects(doc, [card("a"), card("b")]);
+  const onUpdate = vi.fn();
+  doc.on("update", onUpdate);
+
+  moveObjects(doc, [
+    { id: CanvasObjectId("a"), to: { x: 1, y: 2 } },
+    { id: CanvasObjectId("b"), to: { x: 3, y: 4 } },
+  ]);
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  expect(readCanvas(doc).objects).toEqual([card("a", 1, 2), card("b", 3, 4)]);
 });
 
 test("形の合わないオブジェクトと、知らない kind のオブジェクトは、ないとみなす", () => {
@@ -45,7 +60,7 @@ test("形の合わないオブジェクトと、知らない kind のオブジ�
 test("他人が先に消したオブジェクトを動かしても、何も書かない", () => {
   const doc = new Y.Doc();
 
-  moveObject(doc, CanvasObjectId("gone"), { x: 1, y: 1 });
+  moveObjects(doc, [{ id: CanvasObjectId("gone"), to: { x: 1, y: 1 } }]);
 
   expect(doc.getMap("objects").size).toBe(0);
 });
@@ -54,7 +69,7 @@ test("書いた変更は他人に届き、同じキャンバスになる", () =>
   const { mine, theirs } = connected();
 
   addObjects(mine, [card("a")]);
-  moveObject(theirs, CanvasObjectId("a"), { x: 5, y: 6 });
+  moveObjects(theirs, [{ id: CanvasObjectId("a"), to: { x: 5, y: 6 } }]);
 
   expect(readCanvas(mine)).toEqual(readCanvas(theirs));
   expect(readCanvas(mine).objects).toEqual([card("a", 5, 6)]);
@@ -67,7 +82,7 @@ test("同じオブジェクトの別の欄を同時に変えると、両方が�
   Y.applyUpdate(theirs, Y.encodeStateAsUpdate(mine));
 
   // 届け合う前に、それぞれが別の欄を書く
-  moveObject(mine, CanvasObjectId("a"), { x: 5, y: 6 });
+  moveObjects(mine, [{ id: CanvasObjectId("a"), to: { x: 5, y: 6 } }]);
   (theirs.getMap("objects").get("a") as Y.Map<unknown>).set("cardId", "card-2");
   Y.applyUpdate(theirs, Y.encodeStateAsUpdate(mine));
   Y.applyUpdate(mine, Y.encodeStateAsUpdate(theirs));

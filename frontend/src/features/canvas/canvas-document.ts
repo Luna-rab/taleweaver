@@ -39,11 +39,18 @@ export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
   });
 }
 
+/** 動かすオブジェクト 1 つと、動かした先の位置。 */
+export type Move = { readonly id: CanvasObjectId; readonly to: Position };
+
 /**
- * オブジェクトの位置だけを書く。ほかの欄は書かないので、他人が同時にほかの欄を変えても両方残る。
- * 他人が先に消していたら何も書かない。
+ * オブジェクトの位置だけを書く。まとめて動かした分を 1 つの変更として他人に送る。
+ * ほかの欄は書かないので、他人が同時にほかの欄を変えても両方残る。他人が先に消していたものには何も書かない。
  */
-export function moveObject(doc: Y.Doc, id: CanvasObjectId, to: Position): void {
-  const object = objects(doc).get(id);
-  if (object instanceof Y.Map) object.set("position", to);
+export function moveObjects(doc: Y.Doc, moves: readonly Move[]): void {
+  doc.transact(() => {
+    moves.forEach(({ id, to }) => {
+      const object = objects(doc).get(id);
+      if (object instanceof Y.Map) object.set("position", to);
+    });
+  });
 }

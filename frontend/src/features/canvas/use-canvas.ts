@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import type * as Y from "yjs";
 
 import type { BoardId } from "@/domain/value-objects/board-id";
-import { addObjects, moveObject, readCanvas } from "@/features/canvas/canvas-document";
-import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
+import { addObjects, type Move, moveObjects, readCanvas } from "@/features/canvas/canvas-document";
+import type { Canvas, CanvasObject } from "@/features/canvas/domain/model";
 import { openDocument } from "@/infrastructure/collab/collab";
 
 /**
@@ -24,6 +23,6 @@ export function useCanvas(boardId: BoardId) {
   return {
     canvas,
     add: (items: readonly CanvasObject[]) => addObjects(doc, items),
-    move: (id: CanvasObjectId, to: Position) => moveObject(doc, id, to),
+    move: (moves: readonly Move[]) => moveObjects(doc, moves),
   };
 }
