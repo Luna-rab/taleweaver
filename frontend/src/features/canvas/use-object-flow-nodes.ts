@@ -47,11 +47,9 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
     if (moves.length > 0) onMove(moves);
   };
 
-  /** すべてのオブジェクトを選ぶ。React Flow には、すべてを選ぶ操作がない。 */
-  const selectAll = () => setView(nodes.map((n) => ({ ...n, selected: true })));
-
   /**
-   * 渡したオブジェクトだけを選ぶ。書いたばかりでまだキャンバスに届いていないオブジェクト（貼り付けたもの）も選べる。
+   * 渡したオブジェクトだけを選ぶ。React Flow には、すべてを選ぶ操作がないので、それにも使う。
+   * 書いたばかりでまだキャンバスに届いていないオブジェクト（貼り付けたもの）も選べる。
    * 届いたときに、ここで選んだ状態のノードと突き合わせる。
    */
   const select = (objects: readonly CanvasObject[]) => {
@@ -62,8 +60,7 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
     ]);
   };
 
-  /** 選んでいるオブジェクト。 */
   const selected = nodes.filter((n) => n.selected).map((n) => n.data);
 
-  return { nodes, onNodesChange, selectAll, select, selected };
+  return { nodes, onNodesChange, select, selected };
 }

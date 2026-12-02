@@ -15,16 +15,22 @@ import "@xyflow/react/dist/style.css";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
-import { readClipboardObjects, toClipboardText } from "@/features/canvas/clipboard";
+import {
+  alignTopLeft,
+  readClipboardObjects,
+  shiftObjects,
+  writeClipboardObjects,
+} from "@/features/canvas/clipboard";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CARD_HEIGHT, CARD_WIDTH, CardNode } from "@/features/canvas/components/card-node";
 import { ObjectMenu } from "@/features/canvas/components/object-menu";
 import { PaneMenu } from "@/features/canvas/components/pane-menu";
-import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import { newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject, Position } from "@/features/canvas/domain/model";
 import type { ObjectFields } from "@/features/canvas/object-fields";
 import { useCanvas } from "@/features/canvas/use-canvas";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
+
 /** オブジェクトの kind ごとに描くコンポーネント。 */
 const nodeTypes = { card: CardNode } satisfies Record<CanvasObject["kind"], unknown>;
 
@@ -61,43 +67,33 @@ function Flow({
   undo,
   redo,
 }: NonNullable<ReturnType<typeof useCanvas>>) {
-  const { nodes, onNodesChange, selectAll, select, selected } = useObjectFlowNodes(canvas, move);
+  const { nodes, onNodesChange, select, selected } = useObjectFlowNodes(canvas, move);
   const removeObjects = (objects: readonly CanvasObject[]) => remove(objects.map((o) => o.id));
   // コピーしてから貼り付けた回数。貼り付けるたびに少しずつずらし、前に貼り付けたものと重ならないようにする
   const [pasteCount, setPasteCount] = useState(0);
 
   const copyObjects = (objects: readonly CanvasObject[]) => {
-    void navigator.clipboard.writeText(toClipboardText(objects));
+    void writeClipboardObjects(objects);
     setPasteCount(0);
   };
 
-  /** 貼り付けたものを、新しい id で、位置を to で動かして足し、それだけを選ぶ。 */
-  const pasteObjects = (objects: readonly ObjectFields[], to: (from: Position) => Position) => {
-    const pasted = objects.map((o) => ({
-      ...o,
-      id: CanvasObjectId(crypto.randomUUID()),
-      position: to(o.position),
-    }));
+  /**
+   * クリップボードのオブジェクトを place で置き直し、新しい id で足して、それだけを選ぶ。
+   * 貼り付けるものがなければ何もせず false を返す。
+   */
+  const paste = async (place: (objects: readonly ObjectFields[]) => readonly ObjectFields[]) => {
+    const objects = await readClipboardObjects();
+    if (objects.length === 0) return false;
+    const pasted = place(objects).map((o) => ({ ...o, id: newCanvasObjectId() }));
     add(pasted);
     select(pasted);
+    return true;
   };
 
   /** キーで貼り付けたときは、コピーした元から右下にずらす。 */
   const pasteShifted = async () => {
-    const shift = (pasteCount + 1) * PASTE_SHIFT;
-    const objects = await readClipboardObjects();
-    if (objects.length === 0) return;
-    pasteObjects(objects, (p) => ({ x: p.x + shift, y: p.y + shift }));
-    setPasteCount((n) => n + 1);
-  };
-
-  /** メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる。 */
-  const pasteAt = async (at: Position) => {
-    const objects = await readClipboardObjects();
-    if (objects.length === 0) return;
-    const left = Math.min(...objects.map((o) => o.position.x));
-    const top = Math.min(...objects.map((o) => o.position.y));
-    pasteObjects(objects, (p) => ({ x: p.x - left + at.x, y: p.y - top + at.y }));
+    const by = (pasteCount + 1) * PASTE_SHIFT;
+    if (await paste((objects) => shiftObjects(objects, by))) setPasteCount((n) => n + 1);
   };
 
   const { screenToFlowPosition } = useReactFlow();
@@ -108,7 +104,7 @@ function Flow({
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
-  useHotkeys("mod+a", selectAll, { preventDefault: true });
+  useHotkeys("mod+a", () => select(canvas.objects), { preventDefault: true });
   useHotkeys("mod+z", undo, { preventDefault: true });
   useHotkeys("mod+shift+z", redo, { preventDefault: true });
   // Mac のキーボードの delete キーは Backspace として届く
@@ -130,7 +126,7 @@ function Flow({
     const shift = (canvas.objects.length % STAGGER_STEPS) * STAGGER;
     add([
       {
-        id: CanvasObjectId(crypto.randomUUID()),
+        id: newCanvasObjectId(),
         kind: "card",
         cardId,
         position: {
@@ -184,6 +180,8 @@ function Flow({
           // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
           selectionMode={SelectionMode.Partial}
           multiSelectionKeyCode="Shift"
+          // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
+          // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
           className="[&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-primary/60 [&_.react-flow\_\_selection]:bg-primary/5"
           fitView
         >
@@ -195,13 +193,17 @@ function Flow({
           </Panel>
         </ReactFlow>
       </ContextMenuTrigger>
-      {/* 右クリックが当たったものに合わせたメニューの中身 */}
       {(() => {
         switch (menuTarget.kind) {
           case "object":
             return <ObjectMenu objects={selected} onCopy={copyObjects} onRemove={removeObjects} />;
           case "pane":
-            return <PaneMenu onPaste={() => void pasteAt(menuTarget.at)} />;
+            // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
+            return (
+              <PaneMenu
+                onPaste={() => void paste((objects) => alignTopLeft(objects, menuTarget.at))}
+              />
+            );
         }
       })()}
     </ContextMenu>

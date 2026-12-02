@@ -2,7 +2,7 @@ import * as Y from "yjs";
 
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
-import { objectFields, type ObjectFieldsInput } from "@/features/canvas/object-fields";
+import { type ObjectFieldsInput, parseObjectFields } from "@/features/canvas/object-fields";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
 const OBJECTS = "objects";
@@ -25,17 +25,14 @@ export function createHistory(doc: Y.Doc): Y.UndoManager {
   return new Y.UndoManager(objects(doc), { trackedOrigins: new Set([LOCAL]), captureTimeout: 0 });
 }
 
-/**
- * ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わないオブジェクトはないとみなす。
- * 知らない kind も形が合わないものとして読み飛ばす。新しい版のクライアントが足した種類で、キャンバス全体を読めなくしないため。
- */
+/** ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わないオブジェクトはないとみなす。 */
 export function readCanvas(doc: Y.Doc): Canvas {
   return {
-    objects: [...objects(doc).entries()].flatMap(([id, value]) => {
-      if (!(value instanceof Y.Map)) return [];
-      const parsed = objectFields.safeParse(value.toJSON());
-      return parsed.success ? [{ id: CanvasObjectId(id), ...parsed.data }] : [];
-    }),
+    objects: [...objects(doc).entries()].flatMap(([id, value]) =>
+      value instanceof Y.Map
+        ? parseObjectFields(value.toJSON()).map((fields) => ({ id: CanvasObjectId(id), ...fields }))
+        : [],
+    ),
   };
 }
 
@@ -55,7 +52,6 @@ export function removeObjects(doc: Y.Doc, ids: readonly CanvasObjectId[]): void 
   }, LOCAL);
 }
 
-/** 動かすオブジェクト 1 つと、動かした先の位置。 */
 export type Move = { readonly id: CanvasObjectId; readonly to: Position };
 
 /**

@@ -3,20 +3,24 @@ import type { ReactNode } from "react";
 
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+// react-hotkeys-hook が mod を ⌘ と Ctrl のどちらにするか決めるのと同じ判定。見せるキーと登録したキーをそろえる。
+// iPhone と iPad は Mac に入れない
+const isMac = /mac/i.test(navigator.userAgent) && !/iphone|ipad|ipod/i.test(navigator.userAgent);
 
-/** キー 1 つの見せ方。Mac では記号、それ以外では名前で見せる。label は読み上げに使う。 */
-type KeyFace = { readonly mac: ReactNode; readonly other: ReactNode; readonly label: string };
+/**
+ * キー 1 つの見せ方。Mac では記号、それ以外では名前で見せる。
+ * 読み上げには label を使い、なければ other を使う。
+ */
+type KeyFace = { readonly mac: ReactNode; readonly other: string; readonly label?: string };
 
 const faces: Record<string, KeyFace> = {
-  // mod は react-hotkeys-hook と同じく、Mac では ⌘、それ以外では Ctrl
   mod: { mac: <CommandIcon />, other: "Ctrl", label: isMac ? "Command" : "Ctrl" },
-  ctrl: { mac: <ChevronUpIcon />, other: "Ctrl", label: "Ctrl" },
-  shift: { mac: <ArrowBigUpIcon />, other: "Shift", label: "Shift" },
+  ctrl: { mac: <ChevronUpIcon />, other: "Ctrl" },
+  shift: { mac: <ArrowBigUpIcon />, other: "Shift" },
   alt: { mac: <OptionIcon />, other: "Alt", label: isMac ? "Option" : "Alt" },
   // Mac のキーボードの delete キーは、ほかの OS の Backspace にあたる
-  delete: { mac: <DeleteIcon />, other: "Delete", label: "Delete" },
-  backspace: { mac: <DeleteIcon />, other: "Backspace", label: "Backspace" },
+  delete: { mac: <DeleteIcon />, other: "Delete" },
+  backspace: { mac: <DeleteIcon />, other: "Backspace" },
 };
 
 /**
@@ -31,7 +35,7 @@ export function Shortcut({ keys }: { keys: string }) {
         const face = faces[key];
         if (face === undefined) return <Kbd key={key}>{key.toUpperCase()}</Kbd>;
         return (
-          <Kbd key={key} aria-label={face.label}>
+          <Kbd key={key} aria-label={face.label ?? face.other}>
             {isMac ? face.mac : face.other}
           </Kbd>
         );
