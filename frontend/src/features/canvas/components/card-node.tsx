@@ -13,9 +13,10 @@ export function CardNode({ data, selected }: NodeProps<ObjectFlowNode<CardObject
   return (
     <div
       className={cn(
-        "h-52.5 w-37.5 overflow-hidden rounded-md bg-card shadow-sm",
-        // カードの縁は黒いので、選んだカードは白いすき間を空けて primary の縁で囲む
-        selected && "ring-3 ring-primary ring-offset-2 ring-offset-background",
+        // 角の丸さは、実物のカードの角を幅 150px に縮めた大きさにする
+        "h-52.5 w-37.5 overflow-hidden rounded-[7px] bg-card shadow-sm",
+        // カードの縁と同じ色のカードでも線が溶け込まないよう、すき間を 2px 空けて囲む
+        selected && "outline-2 outline-offset-2 outline-selection",
       )}
     >
       <CardImage cardId={data.cardId} className="size-full" />
