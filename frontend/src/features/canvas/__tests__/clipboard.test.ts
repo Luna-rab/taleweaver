@@ -1,12 +1,7 @@
 import { expect, test } from "vitest";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import {
-  alignTopLeft,
-  fromClipboardText,
-  shiftObjects,
-  toClipboardText,
-} from "@/features/canvas/clipboard";
+import { fromClipboardText, toClipboardText } from "@/features/canvas/clipboard";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardObject } from "@/features/canvas/domain/model";
 import type { ObjectFields } from "@/features/canvas/object-fields";
@@ -47,16 +42,4 @@ test("形の合わないオブジェクトと知らない kind のオブジェ�
   });
 
   expect(fromClipboardText(text)).toEqual([fields(5, 6)]);
-});
-
-test("右と下に同じだけずらす", () => {
-  expect(shiftObjects([fields(1, 2), fields(3, 4)], 24)).toEqual([fields(25, 26), fields(27, 28)]);
-});
-
-test("並びを保ったまま、全体の左上を指定した位置に合わせる", () => {
-  // 左端は 1 枚目、上端は 2 枚目で決まる
-  expect(alignTopLeft([fields(10, 50), fields(30, 20)], { x: 100, y: 200 })).toEqual([
-    fields(100, 230),
-    fields(120, 200),
-  ]);
 });

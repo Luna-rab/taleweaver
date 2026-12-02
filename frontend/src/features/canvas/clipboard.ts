@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { CanvasObject, Position } from "@/features/canvas/domain/model";
+import type { CanvasObject } from "@/features/canvas/domain/model";
 import { type ObjectFields, parseObjectFields } from "@/features/canvas/object-fields";
 
 /**
@@ -53,19 +53,4 @@ export async function readClipboardObjects(): Promise<ObjectFields[]> {
     throw error;
   });
   return fromClipboardText(text);
-}
-
-/** オブジェクトを、右と下に by だけずらす。 */
-export function shiftObjects(objects: readonly ObjectFields[], by: number): ObjectFields[] {
-  return objects.map((o) => ({ ...o, position: { x: o.position.x + by, y: o.position.y + by } }));
-}
-
-/** オブジェクトを、並びを保ったまま、全体の左上が at に来るよう動かす。 */
-export function alignTopLeft(objects: readonly ObjectFields[], at: Position): ObjectFields[] {
-  const left = Math.min(...objects.map((o) => o.position.x));
-  const top = Math.min(...objects.map((o) => o.position.y));
-  return objects.map((o) => ({
-    ...o,
-    position: { x: o.position.x - left + at.x, y: o.position.y - top + at.y },
-  }));
 }

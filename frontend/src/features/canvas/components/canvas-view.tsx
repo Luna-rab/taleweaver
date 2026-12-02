@@ -15,37 +15,22 @@ import "@xyflow/react/dist/style.css";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
-import {
-  alignTopLeft,
-  readClipboardObjects,
-  shiftObjects,
-  writeClipboardObjects,
-} from "@/features/canvas/clipboard";
+import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/clipboard";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CARD_HEIGHT, CARD_WIDTH, CardNode } from "@/features/canvas/components/card-node";
 import { ObjectMenu } from "@/features/canvas/components/object-menu";
 import { PaneMenu } from "@/features/canvas/components/pane-menu";
 import { newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject, Position } from "@/features/canvas/domain/model";
-import type { ObjectFields } from "@/features/canvas/object-fields";
+import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/placement";
 import { useCanvas } from "@/features/canvas/use-canvas";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 
 /** オブジェクトの kind ごとに描くコンポーネント。 */
 const nodeTypes = { card: CardNode } satisfies Record<CanvasObject["kind"], unknown>;
 
-/**
- * 続けて置いたカードを、これだけずつ右下にずらす。同じ位置に重ねると、2 枚目から置いたことが見えない。
- * STAGGER_STEPS 枚ごとに元の位置に戻る。
- */
-const STAGGER = 24;
-const STAGGER_STEPS = 8;
-
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
-
-/** 貼り付けたものを、コピーした元からこれだけずつ右下にずらす。元と重なると、貼り付けたことが見えない。 */
-const PASTE_SHIFT = 24;
 
 /** ボードの中身を表示し、動かしたオブジェクトを collab に書く。ボードを替えるときは、呼ぶ側が key に boardId を渡す。 */
 export function CanvasView({ boardId }: { boardId: BoardId }) {
@@ -69,31 +54,20 @@ function Flow({
 }: NonNullable<ReturnType<typeof useCanvas>>) {
   const { nodes, onNodesChange, select, selected } = useObjectFlowNodes(canvas, move);
   const removeObjects = (objects: readonly CanvasObject[]) => remove(objects.map((o) => o.id));
-  // コピーしてから貼り付けた回数。貼り付けるたびに少しずつずらし、前に貼り付けたものと重ならないようにする
-  const [pasteCount, setPasteCount] = useState(0);
-
-  const copyObjects = (objects: readonly CanvasObject[]) => {
-    void writeClipboardObjects(objects);
-    setPasteCount(0);
-  };
 
   /**
-   * クリップボードのオブジェクトを place で置き直し、新しい id で足して、それだけを選ぶ。
-   * 貼り付けるものがなければ何もせず false を返す。
+   * クリップボードのオブジェクトを新しい id で足し、それだけを選ぶ。at を渡せば全体の左上をそこに合わせ、
+   * 渡さなければコピーした元の位置に置く。どちらも、既存のものとぴったり重なればずらす。
    */
-  const paste = async (place: (objects: readonly ObjectFields[]) => readonly ObjectFields[]) => {
+  const paste = async (at?: Position) => {
     const objects = await readClipboardObjects();
-    if (objects.length === 0) return false;
-    const pasted = place(objects).map((o) => ({ ...o, id: newCanvasObjectId() }));
+    if (objects.length === 0) return;
+    const pasted = avoidOverlap(
+      at === undefined ? objects : alignTopLeft(objects, at),
+      canvas.objects,
+    ).map((o) => ({ ...o, id: newCanvasObjectId() }));
     add(pasted);
     select(pasted);
-    return true;
-  };
-
-  /** キーで貼り付けたときは、コピーした元から右下にずらす。 */
-  const pasteShifted = async () => {
-    const by = (pasteCount + 1) * PASTE_SHIFT;
-    if (await paste((objects) => shiftObjects(objects, by))) setPasteCount((n) => n + 1);
   };
 
   const { screenToFlowPosition } = useReactFlow();
@@ -114,31 +88,26 @@ function Flow({
   // Mac のキーボードの delete キーは Backspace として届く
   useHotkeys("delete, backspace", () => removeObjects(selected), hotkeys);
   // 何も選んでいないときは、ページの文字のコピーに任せる
-  useHotkeys("mod+c", () => copyObjects(selected), {
+  useHotkeys("mod+c", () => void writeClipboardObjects(selected), {
     ...hotkeys,
     enabled: hotkeys.enabled && selected.length > 0,
   });
-  useHotkeys("mod+v", () => void pasteShifted(), hotkeys);
+  useHotkeys("mod+v", () => void paste(), hotkeys);
 
-  /** 見えている範囲の中央に、カードの中心が来るように置く。 */
+  /** 見えている範囲の中央に、カードの中心が来るように置く。既存のものとぴったり重なればずらす。 */
   const placeCard = (cardId: CardId) => {
     const rect = pane.current!.getBoundingClientRect();
     const center = screenToFlowPosition({
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
     });
-    const shift = (canvas.objects.length % STAGGER_STEPS) * STAGGER;
-    add([
-      {
-        id: newCanvasObjectId(),
-        kind: "card",
-        cardId,
-        position: {
-          x: center.x - CARD_WIDTH / 2 + shift,
-          y: center.y - CARD_HEIGHT / 2 + shift,
-        },
-      },
-    ]);
+    const card = {
+      id: newCanvasObjectId(),
+      kind: "card",
+      cardId,
+      position: { x: center.x - CARD_WIDTH / 2, y: center.y - CARD_HEIGHT / 2 },
+    } as const;
+    add(avoidOverlap([card], canvas.objects));
   };
 
   return (
@@ -200,14 +169,16 @@ function Flow({
       {(() => {
         switch (menuTarget.kind) {
           case "object":
-            return <ObjectMenu objects={selected} onCopy={copyObjects} onRemove={removeObjects} />;
-          case "pane":
-            // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
             return (
-              <PaneMenu
-                onPaste={() => void paste((objects) => alignTopLeft(objects, menuTarget.at))}
+              <ObjectMenu
+                objects={selected}
+                onCopy={(objects) => void writeClipboardObjects(objects)}
+                onRemove={removeObjects}
               />
             );
+          case "pane":
+            // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
+            return <PaneMenu onPaste={() => void paste(menuTarget.at)} />;
         }
       })()}
     </ContextMenu>
