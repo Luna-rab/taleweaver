@@ -1,7 +1,7 @@
 import type { Node, OnNodesChange } from "@xyflow/react";
 import { useState } from "react";
 
-import type { Move } from "@/features/canvas/canvas-document";
+import type { Move } from "@/features/canvas/adapters/canvas-document";
 import type { Canvas, CanvasObject } from "@/features/canvas/domain/model";
 
 /** オブジェクトの種類ごとのノード。ノードの type に kind を使い、nodeTypes で種類ごとのコンポーネントを選ばせる。 */

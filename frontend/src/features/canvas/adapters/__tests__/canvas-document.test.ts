@@ -8,7 +8,7 @@ import {
   moveObjects,
   readCanvas,
   removeObjects,
-} from "@/features/canvas/canvas-document";
+} from "@/features/canvas/adapters/canvas-document";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardObject } from "@/features/canvas/domain/model";
 

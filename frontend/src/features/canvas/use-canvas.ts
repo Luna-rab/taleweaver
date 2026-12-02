@@ -9,7 +9,7 @@ import {
   moveObjects,
   readCanvas,
   removeObjects,
-} from "@/features/canvas/canvas-document";
+} from "@/features/canvas/adapters/canvas-document";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject } from "@/features/canvas/domain/model";
 import { openDocument } from "@/infrastructure/collab/collab";

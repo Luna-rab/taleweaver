@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { CanvasObject } from "@/features/canvas/domain/model";
-import { type ObjectFields, parseObjectFields } from "@/features/canvas/object-fields";
+import { parseObjectFields } from "@/features/canvas/adapters/object-fields";
+import type { CanvasObject, ObjectFields } from "@/features/canvas/domain/model";
 
 /**
  * クリップボードに書く JSON の印。ほかのアプリでコピーした文字列や、ほかの形の JSON と見分ける。

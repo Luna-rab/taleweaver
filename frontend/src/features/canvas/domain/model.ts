@@ -16,5 +16,8 @@ export type CardObject = ObjectBase<"card"> & { readonly cardId: CardId };
 /** キャンバスの上に描くもの。種類は kind で見分ける。枠などの種類は、ここに足す。 */
 export type CanvasObject = CardObject;
 
+/** id を振る前のオブジェクト。貼り付けるもの、Yjs のドキュメントで id を鍵にして持つ中身。 */
+export type ObjectFields = Omit<CanvasObject, "id">;
+
 /** ボードの中身。ボードの名前などは backend が持ち、中身は collab の Yjs のドキュメントが持つ。 */
 export type Canvas = { readonly objects: readonly CanvasObject[] };

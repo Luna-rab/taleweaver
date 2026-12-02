@@ -1,10 +1,7 @@
 import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import type { CanvasObject } from "@/features/canvas/domain/model";
-
-/** オブジェクトの id 以外の欄。 */
-export type ObjectFields = Omit<CanvasObject, "id">;
+import type { ObjectFields } from "@/features/canvas/domain/model";
 
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。

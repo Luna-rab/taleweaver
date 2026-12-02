@@ -1,8 +1,11 @@
 import * as Y from "yjs";
 
+import {
+  type ObjectFieldsInput,
+  parseObjectFields,
+} from "@/features/canvas/adapters/object-fields";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
-import { type ObjectFieldsInput, parseObjectFields } from "@/features/canvas/object-fields";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
 const OBJECTS = "objects";

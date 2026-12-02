@@ -15,7 +15,7 @@ import "@xyflow/react/dist/style.css";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
-import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/clipboard";
+import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/adapters/clipboard";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CARD_HEIGHT, CARD_WIDTH, CardNode } from "@/features/canvas/components/card-node";
 import { ObjectMenu } from "@/features/canvas/components/object-menu";

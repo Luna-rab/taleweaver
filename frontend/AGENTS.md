@@ -17,6 +17,18 @@
 
 features は画面ごとではなく、業務の区切りごとに分ける。1 つの画面が複数の features を使う。
 
+feature の中は、backend の層に合わせて分ける。使わない場所は作らない。
+
+| 場所              | 置くもの                                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`         | その feature の値の型と、規則を持つ純粋な関数（下の「domain」）                                                                    |
+| `adapters/`       | 外の形とその feature の値を変換して読み書きするもの（Yjs のドキュメント・クリップボード）と、外から来た値を確かめる zod のスキーマ |
+| `components/`     | React のコンポーネント                                                                                                             |
+| 直下の `use-*.ts` | hook。domain と adapters をつなぎ、コンポーネントに渡す                                                                            |
+
+- feature の `adapters/` に置くのは、その feature の domain の型に変換するもの。`src/infrastructure/` は features を import できないため。どの feature の値も知らずに済むもの（collab につなぐ・backend の API を呼ぶ）は `src/infrastructure/` に置く。
+  - `infrastructure/` と名付ける案は退けた。`src/infrastructure/` と同じ名前で別の役目になり、DB やサーバーとのつなぎ込みにも聞こえるため。
+
 テストは backend と同じく、実装のファイルと同じディレクトリの `__tests__/` に置く（`foo.ts` なら `__tests__/foo.test.ts`）。
 
 ## value object

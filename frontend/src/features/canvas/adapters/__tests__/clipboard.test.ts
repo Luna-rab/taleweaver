@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import { fromClipboardText, toClipboardText } from "@/features/canvas/clipboard";
+import { fromClipboardText, toClipboardText } from "@/features/canvas/adapters/clipboard";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { CardObject } from "@/features/canvas/domain/model";
-import type { ObjectFields } from "@/features/canvas/object-fields";
+import type { CardObject, ObjectFields } from "@/features/canvas/domain/model";
 
 const card = (id: string, x = 0, y = 0): CardObject => ({
   id: CanvasObjectId(id),
