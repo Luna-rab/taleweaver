@@ -1,4 +1,4 @@
-import type { Position } from "@/features/canvas/domain/model";
+import type { Position } from "@/features/canvas/domain/position";
 
 /** 置き場所を決めるのに使う、位置を持つもの。id を振る前の貼り付けるものも渡せるよう、位置だけを求める。 */
 type Placed = { readonly position: Position };

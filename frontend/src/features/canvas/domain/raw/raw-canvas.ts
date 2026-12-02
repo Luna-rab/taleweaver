@@ -1,0 +1,46 @@
+import type { CardId } from "@/domain/value-objects/card-id";
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { Position } from "@/features/canvas/domain/position";
+
+// Yjs のドキュメントに持つそのままの形。読んだ値と、これから書く値の両方に使う。
+// 他人の変更と合わせた結果なので、規則を破っていることがある（消えた束を指すカードなど）。
+// 描くときと判断するときは、domain/canvas/canvas.ts の interpretCanvas で読み替えた Canvas を見る。
+
+/** どの種類のオブジェクトも持つもの。position はオブジェクトの左上の位置。 */
+type RawObjectBase<K extends string> = {
+  readonly id: CanvasObjectId;
+  readonly kind: K;
+  readonly position: Position;
+  /**
+   * 重なり順。大きいほど上に描く。上下を比べるためだけの値で、間が空いていてもよい。
+   * 束の中のカードでは、束の中の順に使う。大きいほど束の上にあり、全体を見せる。
+   */
+  readonly z: number;
+};
+
+/**
+ * 置いたカード 1 枚。
+ * 束に入っている間は束の中の決まった位置に描き、position は束が消えたのにカードが残ったときに描く場所に使う。
+ */
+export type RawCard = RawObjectBase<"card"> & {
+  readonly cardId: CardId;
+  /** 入っている束。束がなくなっていれば、束に入っていないとみなす。 */
+  readonly pile: CanvasObjectId | null;
+};
+
+/**
+ * カードを重ねてまとめた束。中のカードの一覧は持たず、カードの側が pile で束を指す。
+ * 2 人が同時に出し入れしても、カードが増えたり消えたりしないため（frontend/docs/board.md）。
+ */
+export type RawPile = RawObjectBase<"pile">;
+
+/** キャンバスに置くもの。種類は kind で見分ける。枠などの種類は、ここに足す。 */
+export type RawCanvasObject = RawCard | RawPile;
+
+type WithoutId<O> = O extends unknown ? Omit<O, "id"> : never;
+
+/** id を除いた中身。Yjs のドキュメントで id を鍵にして持つ中身。 */
+export type RawObjectFields = WithoutId<RawCanvasObject>;
+
+/** ボードの中身。ボードの名前などは backend が持ち、中身は collab の Yjs のドキュメントが持つ。 */
+export type RawCanvas = { readonly objects: readonly RawCanvasObject[] };

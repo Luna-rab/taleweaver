@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import type { ObjectFields } from "@/features/canvas/domain/model";
+import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
+
+const position = z.object({ x: z.number(), y: z.number() });
+// 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
+const stackOrder = z.number().default(0);
 
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。
@@ -10,19 +15,33 @@ import type { ObjectFields } from "@/features/canvas/domain/model";
 const objectFields = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("card"),
-    position: z.object({ x: z.number(), y: z.number() }),
+    position,
+    z: stackOrder,
     cardId: z.string().transform(CardId),
+    // 束を持つ前に書いたカードは、束に入っていないとみなす
+    pile: z.string().transform(CanvasObjectId).nullable().default(null),
   }),
-]) satisfies z.ZodType<ObjectFields>;
+  z.object({ kind: z.literal("pile"), position, z: stackOrder }),
+]) satisfies z.ZodType<RawObjectFields>;
 
-/** 書くときの形（cardId はただの string）。 */
+/** 書くときの形（id はただの string）。 */
 export type ObjectFieldsInput = z.input<typeof objectFields>;
 
 /**
  * 読んだ値を確かめ、形が合えば 1 つ、合わなければ空の配列で返す。flatMap で、合わないものを読み飛ばすのに使う。
  * 知らない kind も形が合わないものとして読み飛ばす。新しい版のクライアントが足した種類で、全体を読めなくしないため。
  */
-export function parseObjectFields(value: unknown): ObjectFields[] {
+export function parseObjectFields(value: unknown): RawObjectFields[] {
   const parsed = objectFields.safeParse(value);
   return parsed.success ? [parsed.data] : [];
+}
+
+const withId = z.object({ id: z.string().transform(CanvasObjectId) });
+
+/** id を含めて読む。parseObjectFields と同じく、合わなければ空の配列で返す。 */
+export function parseCanvasObject(value: unknown): RawCanvasObject[] {
+  const id = withId.safeParse(value);
+  return id.success
+    ? parseObjectFields(value).map((fields) => ({ ...fields, id: id.data.id }))
+    : [];
 }

@@ -5,7 +5,8 @@ import {
   parseObjectFields,
 } from "@/features/canvas/adapters/object-fields";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasObject, Position } from "@/features/canvas/domain/model";
+import type { CanvasChange } from "@/features/canvas/domain/raw/change";
+import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
 const OBJECTS = "objects";
@@ -29,7 +30,7 @@ export function createHistory(doc: Y.Doc): Y.UndoManager {
 }
 
 /** ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わないオブジェクトはないとみなす。 */
-export function readCanvas(doc: Y.Doc): Canvas {
+export function readRawCanvas(doc: Y.Doc): RawCanvas {
   return {
     objects: [...objects(doc).entries()].flatMap(([id, value]) =>
       value instanceof Y.Map
@@ -39,33 +40,28 @@ export function readCanvas(doc: Y.Doc): Canvas {
   };
 }
 
-/** オブジェクトを足す。まとめて 1 つの変更として他人に送る。 */
-export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
-  doc.transact(() => {
-    items.forEach(({ id, ...fields }) =>
-      objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFieldsInput))),
-    );
-  }, LOCAL);
+/**
+ * キャンバスを書き換える。1 つの transaction の中で今の値を読み、decide で書く変更を決めて書く。
+ * 画面が最後に描いたときの値ではなく、書く直前の値で決めるため。まとめて 1 つの変更として他人に送り、
+ * 元に戻すときも 1 回で戻る。
+ */
+export function updateCanvas(doc: Y.Doc, decide: (raw: RawCanvas) => CanvasChange): void {
+  doc.transact(() => writeChange(doc, decide(readRawCanvas(doc))), LOCAL);
 }
-
-/** オブジェクトを消す。まとめて 1 つの変更として他人に送る。他人が先に消していたものは何もしない。 */
-export function removeObjects(doc: Y.Doc, ids: readonly CanvasObjectId[]): void {
-  doc.transact(() => {
-    ids.forEach((id) => objects(doc).delete(id));
-  }, LOCAL);
-}
-
-export type Move = { readonly id: CanvasObjectId; readonly to: Position };
 
 /**
- * オブジェクトの位置だけを書く。まとめて動かした分を 1 つの変更として他人に送る。
- * ほかの欄は書かないので、他人が同時にほかの欄を変えても両方残る。他人が先に消していたものには何も書かない。
+ * 変更を書く。足す・書き換える・消すの順に書く。
+ * 書き換えは渡した欄だけを書くので、他人が同時にほかの欄を変えても両方残る。
+ * 他人が先に消していたものは、書き換えも消すこともしない。
  */
-export function moveObjects(doc: Y.Doc, moves: readonly Move[]): void {
-  doc.transact(() => {
-    moves.forEach(({ id, to }) => {
-      const object = objects(doc).get(id);
-      if (object instanceof Y.Map) object.set("position", to);
-    });
-  }, LOCAL);
+function writeChange(doc: Y.Doc, change: CanvasChange): void {
+  change.add.forEach(({ id, ...fields }) =>
+    objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFieldsInput))),
+  );
+  change.update.forEach(({ id, ...fields }) => {
+    const object = objects(doc).get(id);
+    if (!(object instanceof Y.Map)) return;
+    Object.entries(fields).forEach(([key, value]) => object.set(key, value));
+  });
+  change.remove.forEach((id) => objects(doc).delete(id));
 }
