@@ -103,18 +103,22 @@ function Flow({
   const [menuTarget, setMenuTarget] = useState<MenuTarget>({ kind: "object" });
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
+  const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
+  // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
+  // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
+  const hotkeys = { enabled: !addCardDialogOpen, preventDefault: true };
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
-  useHotkeys("mod+a", () => select(canvas.objects), { preventDefault: true });
-  useHotkeys("mod+z", undo, { preventDefault: true });
-  useHotkeys("mod+shift+z", redo, { preventDefault: true });
+  useHotkeys("mod+a", () => select(canvas.objects), hotkeys);
+  useHotkeys("mod+z", undo, hotkeys);
+  useHotkeys("mod+shift+z", redo, hotkeys);
   // Mac のキーボードの delete キーは Backspace として届く
-  useHotkeys("delete, backspace", () => removeObjects(selected), { preventDefault: true });
+  useHotkeys("delete, backspace", () => removeObjects(selected), hotkeys);
   // 何も選んでいないときは、ページの文字のコピーに任せる
   useHotkeys("mod+c", () => copyObjects(selected), {
-    enabled: selected.length > 0,
-    preventDefault: true,
+    ...hotkeys,
+    enabled: hotkeys.enabled && selected.length > 0,
   });
-  useHotkeys("mod+v", () => void pasteShifted(), { preventDefault: true });
+  useHotkeys("mod+v", () => void pasteShifted(), hotkeys);
 
   /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {
@@ -189,7 +193,7 @@ function Flow({
           <Controls />
           {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
           <Panel position="bottom-right" className="mr-8! mb-8!">
-            <AddCardDialog onSelect={placeCard} />
+            <AddCardDialog onSelect={placeCard} onOpenChange={setAddCardDialogOpen} />
           </Panel>
         </ReactFlow>
       </ContextMenuTrigger>
