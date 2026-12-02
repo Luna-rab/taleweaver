@@ -35,11 +35,17 @@ const GLASS =
 /**
  * 右下の丸い「＋」ボタンと、押すと開くカードを探すダイアログ。
  * ダイアログはカードの絵柄が見えるよう画面の中央に大きく開き、検索欄と結果の板を離して上下に置く。
- * 外を押すか Esc で閉じる。
+ * 外を押すか Esc で閉じる。開いたことと閉じたことを onOpenChange で知らせる。
  */
-export function AddCardDialog({ onSelect }: { onSelect: (id: CardId) => void }) {
+export function AddCardDialog({
+  onSelect,
+  onOpenChange,
+}: {
+  onSelect: (id: CardId) => void;
+  onOpenChange?: (open: boolean) => void;
+}) {
   return (
-    <Dialog>
+    <Dialog onOpenChange={onOpenChange}>
       <DialogTrigger
         aria-label="カードを追加"
         className="grid size-14 place-items-center rounded-full bg-primary text-background shadow-lg ring-offset-2 ring-offset-background transition-transform outline-none hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring active:scale-95 motion-reduce:transition-none"
