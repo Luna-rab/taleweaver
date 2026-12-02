@@ -1,0 +1,53 @@
+import { useHotkeys } from "react-hotkeys-hook";
+
+import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/adapters/clipboard";
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import {
+  type Canvas,
+  type CanvasItem,
+  interpretCanvas,
+} from "@/features/canvas/domain/canvas/canvas";
+import { copyOf, withNewIds } from "@/features/canvas/domain/clipboard/copy";
+import type { Position } from "@/features/canvas/domain/position";
+import type { CanvasEdit } from "@/features/canvas/use-canvas";
+
+/**
+ * 選んでいるものをコピーし、クリップボードのものを貼り付ける。Ctrl+C・Ctrl+V（Mac では ⌘）でも動かす。
+ * shortcuts は、ほかのショートカットと同じ条件で効かせるために受け取る。
+ */
+export function useCanvasClipboard({
+  canvas,
+  selected,
+  edit,
+  select,
+  shortcuts,
+}: {
+  canvas: Canvas;
+  selected: readonly CanvasItem[];
+  edit: CanvasEdit;
+  select: (ids: readonly CanvasObjectId[]) => void;
+  shortcuts: { readonly enabled: boolean; readonly preventDefault: boolean };
+}) {
+  const copy = (items: readonly CanvasItem[]) => void writeClipboardObjects(copyOf(canvas, items));
+
+  /**
+   * クリップボードのものを新しい id で足し、それだけを選ぶ。at を渡せば全体の左上をそこに合わせ、
+   * null ならコピーした元の位置に置く。
+   */
+  const paste = async (at: Position | null) => {
+    const objects = withNewIds(await readClipboardObjects());
+    if (objects.length === 0) return;
+    edit.paste(objects, at);
+    // 貼り付けたものはまだキャンバスに届いていないので、貼り付けたものだけを読み替えて、束に入っていないものを選ぶ
+    select(interpretCanvas({ objects }).items.map((i) => i.id));
+  };
+
+  // 何も選んでいないときは、ページの文字のコピーに任せる
+  useHotkeys("mod+c", () => copy(selected), {
+    ...shortcuts,
+    enabled: shortcuts.enabled && selected.length > 0,
+  });
+  useHotkeys("mod+v", () => void paste(null), shortcuts);
+
+  return { copy, paste };
+}

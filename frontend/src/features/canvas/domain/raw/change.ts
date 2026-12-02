@@ -1,0 +1,44 @@
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { Position } from "@/features/canvas/domain/position";
+import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+
+/** オブジェクトの欄のうち、書き換えるものだけ。書かない欄は、他人が同時に変えても残る。 */
+export type ObjectPatch = {
+  readonly id: CanvasObjectId;
+  readonly position?: Position;
+  readonly z?: number;
+  readonly pile?: CanvasObjectId | null;
+};
+
+/** 1 回の操作でキャンバスに書く変更。まとめて 1 つの変更として他人に送り、元に戻すときも 1 回で戻す。 */
+export type CanvasChange = {
+  readonly add: readonly RawCanvasObject[];
+  readonly update: readonly ObjectPatch[];
+  readonly remove: readonly CanvasObjectId[];
+};
+
+export const noChange: CanvasChange = { add: [], update: [], remove: [] };
+
+/** 2 つの変更を、a の後に b を書く 1 つの変更にする。同じ欄を両方が書けば b が残る。 */
+export function combine(a: CanvasChange, b: CanvasChange): CanvasChange {
+  return {
+    add: [...a.add, ...b.add],
+    update: [...a.update, ...b.update],
+    remove: [...a.remove, ...b.remove],
+  };
+}
+
+/** 変更を書いた後のキャンバス。書く前に、変更の結果を確かめるのに使う。 */
+export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
+  const removed = new Set(change.remove);
+  const patch = (o: RawCanvasObject): RawCanvasObject =>
+    change.update
+      .filter((p) => p.id === o.id)
+      .reduce<RawCanvasObject>((acc, { id: _id, pile, ...fields }) => {
+        const patched = { ...acc, ...fields };
+        return patched.kind === "card" && pile !== undefined ? { ...patched, pile } : patched;
+      }, o);
+  return {
+    objects: [...raw.objects, ...change.add].filter((o) => !removed.has(o.id)).map(patch),
+  };
+}

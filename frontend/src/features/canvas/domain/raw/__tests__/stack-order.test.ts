@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { compareStackOrder, raise } from "@/features/canvas/domain/stack-order";
+import { compareStackOrder, raise } from "@/features/canvas/domain/raw/stack-order";
 
 const at = (id: string, z: number) => ({ id, z });
 

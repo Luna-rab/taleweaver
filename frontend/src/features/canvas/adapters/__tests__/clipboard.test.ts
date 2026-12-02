@@ -3,27 +3,23 @@ import { expect, test } from "vitest";
 import { CardId } from "@/domain/value-objects/card-id";
 import { fromClipboardText, toClipboardText } from "@/features/canvas/adapters/clipboard";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { CardObject, ObjectFields } from "@/features/canvas/domain/model";
+import type { RawCard, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
 
-const card = (id: string, x = 0, y = 0): CardObject => ({
+const card = (id: string, x = 0, y = 0, pile: string | null = null): RawCard => ({
   id: CanvasObjectId(id),
   kind: "card",
   cardId: CardId("card-1"),
   position: { x, y },
   z: 0,
+  pile: pile === null ? null : CanvasObjectId(pile),
 });
 
-const fields = (x: number, y: number): ObjectFields => ({
-  kind: "card",
-  cardId: CardId("card-1"),
-  position: { x, y },
-  z: 0,
-});
+const pile: RawPile = { id: CanvasObjectId("p"), kind: "pile", position: { x: 0, y: 0 }, z: 0 };
 
-test("コピーしたオブジェクトを、id を除いて読み戻せる", () => {
-  const text = toClipboardText([card("a", 1, 2), card("b", 3, 4)]);
+test("コピーしたオブジェクトを、束との関係ごと読み戻せる", () => {
+  const objects = [pile, card("a", 1, 2, "p"), card("b", 3, 4)];
 
-  expect(fromClipboardText(text)).toEqual([fields(1, 2), fields(3, 4)]);
+  expect(fromClipboardText(toClipboardText(objects))).toEqual(objects);
 });
 
 test("このアプリがコピーした文字列でなければ空の配列を返す", () => {
@@ -36,11 +32,12 @@ test("形の合わないオブジェクトと知らない kind のオブジェ�
   const text = JSON.stringify({
     format: "taleweaver/canvas-objects",
     objects: [
-      { kind: "card", cardId: "card-1", position: { x: "0", y: 0 } },
-      { kind: "frame", position: { x: 0, y: 0 } },
-      { kind: "card", cardId: "card-1", position: { x: 5, y: 6 } },
+      { id: "x", kind: "card", cardId: "card-1", position: { x: "0", y: 0 } },
+      { id: "y", kind: "frame", position: { x: 0, y: 0 } },
+      { kind: "card", cardId: "card-1", position: { x: 0, y: 0 } },
+      { id: "a", kind: "card", cardId: "card-1", position: { x: 5, y: 6 } },
     ],
   });
 
-  expect(fromClipboardText(text)).toEqual([fields(5, 6)]);
+  expect(fromClipboardText(text)).toEqual([card("a", 5, 6)]);
 });

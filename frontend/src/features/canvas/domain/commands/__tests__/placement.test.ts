@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/placement";
+import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/commands/placement";
 
 const at = (x: number, y: number) => ({ position: { x, y } });
 

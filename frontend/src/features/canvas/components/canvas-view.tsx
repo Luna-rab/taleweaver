@@ -5,7 +5,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
-  useReactFlow,
 } from "@xyflow/react";
 import { useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -15,19 +14,23 @@ import "@xyflow/react/dist/style.css";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
-import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/adapters/clipboard";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
-import { CARD_HEIGHT, CARD_WIDTH, CardNode } from "@/features/canvas/components/card-node";
-import { ObjectMenu } from "@/features/canvas/components/object-menu";
-import { PaneMenu } from "@/features/canvas/components/pane-menu";
-import { newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { CanvasObject, Position } from "@/features/canvas/domain/model";
-import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/placement";
+import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
+import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
+import { CardNode } from "@/features/canvas/components/nodes/card-node";
+import { PileNode } from "@/features/canvas/components/nodes/pile-node";
+import type { CanvasItem } from "@/features/canvas/domain/canvas/canvas";
+import { cardAt, topLevelAmong } from "@/features/canvas/domain/canvas/queries";
+import type { Position } from "@/features/canvas/domain/position";
 import { useCanvas } from "@/features/canvas/use-canvas";
+import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
+import { useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
+import { useOpenPile } from "@/features/canvas/use-open-pile";
+import { usePileDrop } from "@/features/canvas/use-pile-drop";
 
-/** オブジェクトの kind ごとに描くコンポーネント。 */
-const nodeTypes = { card: CardNode } satisfies Record<CanvasObject["kind"], unknown>;
+/** 描くものの kind ごとに描くコンポーネント。 */
+const nodeTypes = { card: CardNode, pile: PileNode } satisfies Record<CanvasItem["kind"], unknown>;
 
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
@@ -44,72 +47,46 @@ export function CanvasView({ boardId }: { boardId: BoardId }) {
   );
 }
 
-function Flow({
-  canvas,
-  add,
-  move,
-  remove,
-  undo,
-  redo,
-}: NonNullable<ReturnType<typeof useCanvas>>) {
-  const { nodes, onNodesChange, select, selected } = useObjectFlowNodes(canvas, move);
-  const removeObjects = (objects: readonly CanvasObject[]) => remove(objects.map((o) => o.id));
+function Flow({ canvas, edit, undo, redo }: NonNullable<ReturnType<typeof useCanvas>>) {
+  const flowPoint = useFlowPoint();
+  const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
+  // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
+  // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
+  const shortcuts = { enabled: !addCardDialogOpen, preventDefault: true };
 
-  /**
-   * クリップボードのオブジェクトを新しい id で足し、それだけを選ぶ。at を渡せば全体の左上をそこに合わせ、
-   * 渡さなければコピーした元の位置に置く。どちらも、既存のものとぴったり重なればずらす。
-   */
-  const paste = async (at?: Position) => {
-    const objects = await readClipboardObjects();
-    if (objects.length === 0) return;
-    const pasted = avoidOverlap(
-      at === undefined ? objects : alignTopLeft(objects, at),
-      canvas.objects,
-    ).map((o) => ({ ...o, id: newCanvasObjectId() }));
-    add(pasted);
-    select(pasted);
-  };
+  const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
+  const { armed, onDragOver, onDrop } = usePileDrop({ canvas, edit });
+  const { nodes, onNodesChange, onDrag, onDragStop, select, selected } = useObjectFlowNodes({
+    canvas,
+    openPile,
+    dropTarget: armed,
+    onMove: edit.move,
+    onDragOver,
+    onDrop,
+  });
+  const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
-  const { screenToFlowPosition } = useReactFlow();
+  // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
+  useHotkeys("mod+a", () => select(canvas.items.map((i) => i.id)), shortcuts);
+  useHotkeys("mod+z", undo, shortcuts);
+  useHotkeys("mod+shift+z", redo, shortcuts);
+  // Mac のキーボードの delete キーは Backspace として届く
+  useHotkeys("delete, backspace", () => edit.remove(selected), shortcuts);
+
   const pane = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
   const [menuTarget, setMenuTarget] = useState<MenuTarget>({ kind: "object" });
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
-  const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
-  // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
-  // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
-  const hotkeys = { enabled: !addCardDialogOpen, preventDefault: true };
-  // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
-  useHotkeys("mod+a", () => select(canvas.objects), hotkeys);
-  useHotkeys("mod+z", undo, hotkeys);
-  useHotkeys("mod+shift+z", redo, hotkeys);
-  // Mac のキーボードの delete キーは Backspace として届く
-  useHotkeys("delete, backspace", () => removeObjects(selected), hotkeys);
-  // 何も選んでいないときは、ページの文字のコピーに任せる
-  useHotkeys("mod+c", () => void writeClipboardObjects(selected), {
-    ...hotkeys,
-    enabled: hotkeys.enabled && selected.length > 0,
-  });
-  useHotkeys("mod+v", () => void paste(), hotkeys);
 
-  /** 見えている範囲の中央に、カードの中心が来るように置く。既存のものとぴったり重なればずらす。 */
+  /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {
     const rect = pane.current!.getBoundingClientRect();
-    const center = screenToFlowPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    });
-    const card = {
-      id: newCanvasObjectId(),
-      kind: "card",
+    edit.addCard(
       cardId,
-      position: { x: center.x - CARD_WIDTH / 2, y: center.y - CARD_HEIGHT / 2 },
-      // 重なり順は add がいちばん上に決め直す
-      z: 0,
-    } as const;
-    add(avoidOverlap([card], canvas.objects));
+      flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
+    );
   };
 
   return (
@@ -130,23 +107,38 @@ function Flow({
           nodes={nodes}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
+          // 選んだものを囲む枠をドラッグしたときも、React Flow は onNodeDragStop を呼ぶ。
+          // onSelectionDragStop にも渡すと、1 回のドラッグを 2 回書いてしまう
+          onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
+          onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
+          onNodeDoubleClick={(event, node) => {
+            if (node.type !== "pile") return;
+            // 束を開き、ダブルクリックした位置のカードを選ぶ
+            openPileOf(node.data.id);
+            const card = cardAt(node.data, flowPoint(event));
+            if (card !== undefined) select([card.id]);
+          }}
+          onNodeClick={(_, node) => {
+            // 開いている束の外を押したら閉じる
+            if (node.parentId !== openPile) closePile();
+          }}
+          onPaneClick={closePile}
           // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
           onNodeContextMenu={(_, node) => {
             pointedAt.current = { kind: "object" };
             // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
-            if (!node.selected) select([node.data]);
+            if (!node.selected) select([node.data.id]);
           }}
           onSelectionContextMenu={() => {
             pointedAt.current = { kind: "object" };
           }}
           onPaneContextMenu={(event) => {
-            pointedAt.current = {
-              kind: "pane",
-              at: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-            };
+            pointedAt.current = { kind: "pane", at: flowPoint(event) };
           }}
           // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
           deleteKeyCode={null}
+          // ダブルクリックは束を開くのに使う
+          zoomOnDoubleClick={false}
           // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
           // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）
           selectionOnDrag
@@ -176,9 +168,15 @@ function Flow({
           case "object":
             return (
               <ObjectMenu
-                objects={selected}
-                onCopy={(objects) => void writeClipboardObjects(objects)}
-                onRemove={removeObjects}
+                items={selected}
+                gatherable={topLevelAmong(
+                  canvas,
+                  selected.map((i) => i.id),
+                )}
+                onCopy={copy}
+                onGather={edit.gather}
+                onDissolve={edit.dissolve}
+                onRemove={edit.remove}
               />
             );
           case "pane":
