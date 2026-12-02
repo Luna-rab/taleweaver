@@ -46,18 +46,56 @@ describe("GET /", () => {
     });
   });
 
-  it.each(["limit=0", "limit=101", "limit=abc", "limit=1.5", "offset=-1"])(
-    "%s は 400 にし、query を呼ばない",
-    async (q) => {
-      const { routes, catalog } = setup();
+  it("name の前後の空白を除いて渡す", async () => {
+    const { routes, catalog } = setup();
 
-      const res = await routes.request(`/?${q}`);
+    const res = await routes.request(`/?name=${encodeURIComponent("  nameless champ  ")}`);
 
-      expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: expect.any(String) });
-      expect(catalog.listCards).not.toHaveBeenCalled();
-    },
-  );
+    expect(res.status).toBe(200);
+    expect(catalog.listCards).toHaveBeenCalledWith({
+      limit: 50,
+      offset: 0,
+      name: "nameless champ",
+    });
+  });
+
+  it.each([
+    ["空白だけ", "   "],
+    ["空", ""],
+  ])("name が%sなら、name を付けなかったものとして渡す", async (_, name) => {
+    const { routes, catalog } = setup();
+
+    await routes.request(`/?name=${encodeURIComponent(name)}`);
+
+    expect(catalog.listCards.mock.calls[0]![0]).toStrictEqual({
+      limit: 50,
+      offset: 0,
+      name: undefined,
+    });
+  });
+
+  it("name は 100 文字まで受け付ける", async () => {
+    const { routes } = setup();
+
+    expect((await routes.request(`/?name=${"a".repeat(100)}`)).status).toBe(200);
+  });
+
+  it.each([
+    "limit=0",
+    "limit=101",
+    "limit=abc",
+    "limit=1.5",
+    "offset=-1",
+    `name=${"a".repeat(101)}`,
+  ])("%s は 400 にし、query を呼ばない", async (q) => {
+    const { routes, catalog } = setup();
+
+    const res = await routes.request(`/?${q}`);
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+    expect(catalog.listCards).not.toHaveBeenCalled();
+  });
 });
 
 describe("GET /:id", () => {

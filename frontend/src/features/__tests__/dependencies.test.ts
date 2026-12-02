@@ -6,7 +6,8 @@ import { expect, test } from "vitest";
  * feature ごとの許可を lint に書くと、ほかの禁止と組み合わせて書き直すことになる。ここで 1 か所に持つ。
  */
 const ALLOWED: Record<string, readonly string[]> = {
-  board: ["catalog"],
+  board: [],
+  canvas: ["catalog"],
   catalog: [],
 };
 

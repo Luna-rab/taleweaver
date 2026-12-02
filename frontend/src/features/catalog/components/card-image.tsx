@@ -2,9 +2,10 @@ import { cn } from "cn";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import type { CardId } from "@/domain/value-objects/card-id";
 import { useCard } from "@/features/catalog/use-card";
 
-type Props = { cardId: string; className?: string };
+type Props = { cardId: CardId; className?: string };
 
 /** カードの既定のエディションの表の画像。読み込み中は Skeleton を、画像をまだ取得していなければ名前を出す。 */
 export function CardImage({ cardId, className }: Props) {

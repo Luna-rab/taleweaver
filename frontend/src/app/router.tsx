@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 
 import { Layout } from "@/app/layout/layout";
 import { BoardPage } from "@/routes/board";
+import { BoardsPage } from "@/routes/boards";
 import { Home } from "@/routes/home";
 
 export const routes: RouteObject[] = [
@@ -14,7 +15,11 @@ export const routes: RouteObject[] = [
         element: <Home />,
       },
       {
-        path: "board",
+        path: "boards",
+        element: <BoardsPage />,
+      },
+      {
+        path: "boards/:id",
         element: <BoardPage />,
       },
     ],

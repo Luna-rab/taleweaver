@@ -7,6 +7,7 @@
 - [CardSet 集約の設計](docs/card-set-aggregate.md)
 - [Image 集約の設計](docs/image-aggregate.md)
 - [Board 集約の設計](docs/board-aggregate.md)
+- [カードを名前で探す](docs/catalog-search.md)
 
 ## 層
 

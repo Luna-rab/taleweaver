@@ -4,40 +4,79 @@
 
 ## 置き場所
 
-| 場所               | 置くもの                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `app/`             | アプリを起動するときに組み立てるもの。ルーター・レイアウト・全体の CSS・TanStack Query の全体の設定 |
-| `routes/`          | 画面。URL を読み、features を並べる。ロジックを持たない                                             |
-| `features/<機能>/` | 業務の区切りごとの domain・hook・コンポーネント                                                     |
-| `infrastructure/`  | 外とのやり取り。backend の API（`http/`）、IndexedDB など                                           |
-| `components/ui/`   | shadcn の部品                                                                                       |
-| `lib/`             | 業務に関わらない小さな関数                                                                          |
+| 場所                    | 置くもの                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `app/`                  | アプリを起動するときに組み立てるもの。ルーター・レイアウト・全体の CSS・TanStack Query の全体の設定 |
+| `routes/`               | 画面。URL を読み、features を並べる。ロジックを持たない                                             |
+| `features/<機能>/`      | 業務の区切りごとの domain・hook・コンポーネント                                                     |
+| `domain/value-objects/` | 複数の feature と infrastructure が使う value object（ボードやカードの id など）                    |
+| `infrastructure/`       | 外とのやり取り。backend の API（`http/`）、collab（`collab/`）、IndexedDB など                      |
+| `components/ui/`        | shadcn の部品                                                                                       |
+| `lib/`                  | 業務に関わらない小さな関数                                                                          |
 
 features は画面ごとではなく、業務の区切りごとに分ける。1 つの画面が複数の features を使う。
 
 テストは backend と同じく、実装のファイルと同じディレクトリの `__tests__/` に置く（`foo.ts` なら `__tests__/foo.test.ts`）。
 
+## value object
+
+- id など、取り違えると困る値は Branded Type にし、`lib/brand.ts` の `createBrand` で作る関数と同じ名前で置く（backend と同じ書き方）。
+- 置き場所は、どこから import されるかで決める。
+
+  | 置き場所                  | 置くもの                                                  | 例                                                                                                    |
+  | ------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+  | `domain/value-objects/`   | 複数の feature か infrastructure が使うもの               | `BoardId`（board・canvas・`infrastructure/http`）、`CardId`（catalog・canvas・`infrastructure/http`） |
+  | `features/<機能>/domain/` | その feature の中だけで使うもの。feature の外には出さない | `CanvasObjectId`（canvas の中で振り、Yjs のドキュメントにだけ書く）                                   |
+  - feature の domain に置いたものを、ほかの feature や infrastructure が使い始めたら、`domain/value-objects/` に移す。feature の domain に置いたままだと、使う側がその feature を import することになる。feature 同士の依存の向き（`features/__tests__/dependencies.test.ts`）に逆らうことがあり、infrastructure は features を import できない。
+  - backend の API に出てくる id（backend と同じ値を表すもの）は、使う feature が 1 つでも `domain/value-objects/` に置く。`infrastructure/http` が必ず使うため。
+  - `domain/value-objects/` のファイルは `lib/` と `@taleweaver/backend/api` の型だけを import する。features・infrastructure を import すると、どこからでも import できる場所でなくなる。
+
+- backend と同じ値を表すもの（例: `BoardId`）は、型を `@taleweaver/backend/api` から import し、作る関数だけを frontend で `createBrand` から作る。frontend で型を宣言し直すと、名前の書き間違いや backend での改名で、API の応答に入っている value object と別の型になる。
+  - backend の作る関数は使わない。backend の value object のファイルが frontend のバンドルに入り、それが Node の機能を import したときに frontend のビルドが壊れるため。backend は型だけを公開する。
+- frontend だけの value object も、backend の `Brand`（`lib/brand.ts`）で作る。
+- 外から来た文字列（URL・Yjs のドキュメント）は、境界で確かめてから value object にする。内側の関数は value object で受ける。
+
 ## infrastructure
 
-- React も TanStack Query も知らない async 関数にする。
+- React も TanStack Query も知らない関数にする。backend の API は async 関数、collab はドキュメントを開いて閉じる関数を返す関数にする。
 - backend の API は hono の RPC で呼び、通信は ky で行う。応答の型は backend の `AppType` から取り、frontend で書き直さない。
 - 業務上ありうる応答（例: カードがない 404）は `null` などの値で返し、それ以外は例外にする。
 - 試し直しは ky だけが行う。TanStack Query では試し直さない。
 
 ## hook と TanStack Query
 
-- feature の hook は `features/<機能>/use-*.ts` に置く。TanStack Query を import してよいのは、この hook のファイルと `app/` だけ。コンポーネントは hook を呼び、キャッシュのキーや TanStack Query の API を知らない。
+- feature の hook は `features/<機能>/use-*.ts` に置く。TanStack Query を import してよいのは、この hook のファイルと `app/`、テスト（`QueryClientProvider` で包むため）だけ。テストの `QueryClient` は、アプリと同じ設定になるよう `app/query-client.ts` の `createQueryClient` で作る。コンポーネントは hook を呼び、キャッシュのキーや TanStack Query の API を知らない。
 - キャッシュのキーは export しない。キャッシュを共有する hook（例: `useCard` と、読んだカードを `useCard` のキャッシュに入れる `useCards`）は 1 つのファイルに置く。
 - Suspense を使う hook は、JSDoc に「呼ぶ側が Suspense で囲む」と書く。
+
+## 組み合わせて使う部品
+
+使う側ごとに並べ方や見た目を変えたい部品（例: カードの検索 `features/catalog/components/card-search.tsx`）は、shadcn の Combobox と同じく、部品を配って使う側に組ませる。
+
+- 状態を持つ親の部品（`CardSearch`）が context で配り、子の部品（`CardSearchInput`・`CardSearchList` など）がそれを読む。使う側は親で包み、子を好きな場所に並べる。検索欄を上に固定して結果だけをスクロールさせる、といった置き方ができる。
+- 子の部品は `className` などの props をそのまま受け取り、見た目を使う側が決められるようにする。一覧は、1 件ずつの描き方を children の関数で受け取る。
+- 描く要素の差し替えは、Base UI と同じく `render` で受ける（`useRender` と `mergeProps`）。children で要素を受けると `cloneElement` で props を書き足すことになり、React が勧めない書き方になる。差し替えられるよう、子の部品は要素 1 つを描く。
+- キーボードで選ばせたいときは、使う側が Base UI の Autocomplete で組む（例: `features/canvas/components/add-card-dialog.tsx`）。配る側に Autocomplete 用の部品は置かない。Autocomplete は検索欄の値を自分の Root で持つので、検索欄を `render` で差し替えるだけでは動かず、Root の `value` と `onValueChange` を `useCardSearchInput` につなぐ。
+- 部品は `features/<機能>/components/` の 1 つのファイルに、context と、それを読む hook は `features/<機能>/use-*.ts` に置く。部品と hook を 1 つのファイルから export すると、React の Fast Refresh が効かない。hook は、配った部品で足りないときに使う側が自分で部品を作るために export する。
+- 打つたびに変わる値（検索欄の値）は、ほかの状態と別の context に入れる。同じ context に入れると、1 文字打つたびに一覧の全部の項目が描き直される。
+- 親は何を読むか（問い合わせ）だけを context に入れ、結果は読まない。結果は、それを使う子が Suspense の hook で読む。親が結果を読むと、親が止まって下が全部止まり、検索欄まで読み込み中の表示に替わる。
+- 使う側は、結果を使う子だけを `<Suspense>` で囲み、検索欄は囲みの外に置く。囲み忘れると外の Suspense まで止まるので、止まる子は JSDoc に「読み込み中は止まる」と書く。
+- 前の結果を出したまま次を読むには、親が問い合わせの値を `useDeferredValue` で遅らせる。`useDeferredValue` は `Object.is` で比べるので、問い合わせのオブジェクトではなく文字列や数を遅らせる。
+- 見せ方の違い（例: ページ送りと無限スクロール）は、親の prop（`mode`）で選ばせる。読む hook は見せ方によらず 1 つにする。見せ方で呼ぶ hook を替えると、hook を条件で呼ぶことになる。その見せ方に合わない子を置いたら例外を投げる。置いても何もしない部品になり、置き間違いに気づけないため。
 
 ## features の依存
 
 依存は一方向にし、循環させない。feature ごとに import してよい feature を `src/features/__tests__/dependencies.test.ts` に書き、テストで確かめる。feature を足したら、そこにも足す。
 
-- features 同士の import を禁止して routes で組み合わせる案（Bulletproof React）は退けた。ボードのカードは React Flow の `nodeTypes` の奥で描かれ、routes から差し込めないため。
+- features 同士の import を禁止して routes で組み合わせる案（Bulletproof React）は退けた。キャンバスのカードは React Flow の `nodeTypes` の奥で描かれ、routes から差し込めないため。
 
 ## domain
 
-- `features/<機能>/domain/` には、業務の規則を持つ純粋な関数と型だけを置く。規則を持たない feature には作らない。
+- `features/<機能>/domain/` には、frontend が正本を持つ値（キャンバスなど Yjs のドキュメント）の型と、その規則を持つ純粋な関数を置く。
+  - backend が正本を持つ値（ボード・カード）の feature には作らない。規則は backend の集約が守らせ、frontend はコマンドを送って結果を表示するだけにする。
+- Yjs の値には集約の class を作らない。Yjs は届いた変更をすべて取り込むので書くときに断れず、手元で規則を確かめて書いても、他人の変更と合わせた結果が規則を破りうるため。代わりに次の 2 種類の関数を置く。
+  - 解釈する関数: 合わせた後の生の値を、規則を守った形に読み替える（例: 親の枠がなければ、枠の外にあるとみなす）。規則を守らせるのはこの関数。
+  - 何を書くか決める関数: 今の値と操作から、書く値の一覧を返す。手元で規則に合わない操作はここで断る。合わせた後の結果までは保証しない。
+- 規則のない操作（値を置き換えるだけのもの）の関数は domain に置かず、Yjs に書く側で値を組み立てる。
 - domain は `react`・`@xyflow/react`・`yjs`・infrastructure を import しない。Yjs の読み書きは domain の外で行い、domain には素の値を渡す。
 - 選択・ズーム・ドラッグ中の位置は domain に入れず、React Flow に持たせる。サーバーから読む値は TanStack Query に持たせる。

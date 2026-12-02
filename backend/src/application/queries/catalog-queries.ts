@@ -112,8 +112,19 @@ export function displayEdition<E extends EditionToShow>(editions: readonly E[]):
 
 /** カタログを読む。どれも 1 つの読み取り専用のトランザクションで読み、途中で同期が書いても混ざらない。 */
 export interface CatalogQueries {
-  /** 取り下げていないカードを、表の面の名前の順（同じ名前は id の順）に並べて 1 ページ分返す。 */
-  listCards(page: { readonly limit: number; readonly offset: number }): Promise<CardPage>;
+  /**
+   * 取り下げていないカードを 1 ページ分返す。total は条件に合うカードの数。
+   *
+   * name がなければ、表の面の名前の順（同じ名前は id の順）に並べる。
+   * name があれば、どちらかの面の名前が name に似ているカードだけを返す。似ているとは、名前が name を含む
+   * （大文字と小文字は区別しない）か、name と名前の中の語の似かたが閾値以上であること。並べる順は、
+   * 名前が name を含むものを先にし、次に似ている順、同じなら表の面の名前の順、同じ名前は id の順。
+   */
+  listCards(query: {
+    readonly limit: number;
+    readonly offset: number;
+    readonly name?: string;
+  }): Promise<CardPage>;
   /** 取り下げたカードも返す。デッキなどが id で参照し続けるため。 */
   findCard(id: CardId): Promise<CardView | null>;
   /** 取り下げたエディションも返す。 */
