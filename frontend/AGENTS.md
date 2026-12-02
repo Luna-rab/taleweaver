@@ -12,6 +12,7 @@
 | `domain/value-objects/` | 複数の feature と infrastructure が使う value object（ボードやカードの id など）                    |
 | `infrastructure/`       | 外とのやり取り。backend の API（`http/`）、collab（`collab/`）、IndexedDB など                      |
 | `components/ui/`        | shadcn の部品                                                                                       |
+| `components/`           | 業務に関わらない自前の部品（ショートカットのキーの表示など）。shadcn の部品を組み合わせて作る       |
 | `lib/`                  | 業務に関わらない小さな関数                                                                          |
 
 features は画面ごとではなく、業務の区切りごとに分ける。1 つの画面が複数の features を使う。
