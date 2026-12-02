@@ -11,6 +11,8 @@ const objectFields = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("card"),
     position: z.object({ x: z.number(), y: z.number() }),
+    // 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
+    z: z.number().default(0),
     cardId: z.string().transform(CardId),
   }),
 ]) satisfies z.ZodType<ObjectFields>;

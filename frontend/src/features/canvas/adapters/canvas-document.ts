@@ -55,17 +55,19 @@ export function removeObjects(doc: Y.Doc, ids: readonly CanvasObjectId[]): void 
   }, LOCAL);
 }
 
-export type Move = { readonly id: CanvasObjectId; readonly to: Position };
+export type Move = { readonly id: CanvasObjectId; readonly to: Position; readonly z: number };
 
 /**
- * オブジェクトの位置だけを書く。まとめて動かした分を 1 つの変更として他人に送る。
+ * オブジェクトの位置と重なり順だけを書く。まとめて動かした分を 1 つの変更として他人に送る。
  * ほかの欄は書かないので、他人が同時にほかの欄を変えても両方残る。他人が先に消していたものには何も書かない。
  */
 export function moveObjects(doc: Y.Doc, moves: readonly Move[]): void {
   doc.transact(() => {
-    moves.forEach(({ id, to }) => {
+    moves.forEach(({ id, to, z }) => {
       const object = objects(doc).get(id);
-      if (object instanceof Y.Map) object.set("position", to);
+      if (!(object instanceof Y.Map)) return;
+      object.set("position", to);
+      object.set("z", z);
     });
   }, LOCAL);
 }

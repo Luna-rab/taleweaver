@@ -8,6 +8,8 @@ type ObjectBase<K extends string> = {
   readonly id: CanvasObjectId;
   readonly kind: K;
   readonly position: Position;
+  /** 重なり順。大きいほど上に描く。上下を比べるためだけの値で、間が空いていてもよい。 */
+  readonly z: number;
 };
 
 /** 置いたカード 1 枚。 */

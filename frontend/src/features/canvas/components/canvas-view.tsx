@@ -106,6 +106,8 @@ function Flow({
       kind: "card",
       cardId,
       position: { x: center.x - CARD_WIDTH / 2, y: center.y - CARD_HEIGHT / 2 },
+      // 重なり順は add がいちばん上に決め直す
+      z: 0,
     } as const;
     add(avoidOverlap([card], canvas.objects));
   };
@@ -153,6 +155,9 @@ function Flow({
           // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
           selectionMode={SelectionMode.Partial}
           multiSelectionKeyCode="Shift"
+          // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
+          // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
+          elevateNodesOnSelect={false}
           // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
           // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
           className="[&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-primary/60 [&_.react-flow\_\_selection]:bg-primary/5"

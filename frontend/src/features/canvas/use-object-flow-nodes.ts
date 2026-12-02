@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { Move } from "@/features/canvas/adapters/canvas-document";
 import type { Canvas, CanvasObject } from "@/features/canvas/domain/model";
+import { compareStackOrder } from "@/features/canvas/domain/stack-order";
 
 /** オブジェクトの種類ごとのノード。ノードの type に kind を使い、nodeTypes で種類ごとのコンポーネントを選ばせる。 */
 export type ObjectFlowNode<O extends CanvasObject = CanvasObject> = O extends CanvasObject
@@ -30,7 +31,13 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
       measured: v?.measured,
     };
   };
-  const nodes = canvas.objects.map(toNode);
+  // 重なり順の下から並べ、その番号を zIndex にする。ドラッグしているものは、落とす前から上に描く。
+  // 落とすと動かしたものとしていちばん上に重なるので、落としたときに上下が入れ替わって見えない
+  const objectCount = canvas.objects.length;
+  const nodes = canvas.objects.toSorted(compareStackOrder).map((o, i) => {
+    const node = toNode(o);
+    return { ...node, zIndex: node.dragging ? objectCount + i : i };
+  });
 
   const onNodesChange: OnNodesChange<ObjectFlowNode> = (changes) => {
     const next = changes.applyTo(nodes);
@@ -43,7 +50,7 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
     // React Flow のノードの id はただの string なので、data に持たせたオブジェクトの id を使う
     const moves = next
       .filter((n) => settled.has(n.id))
-      .map((n) => ({ id: n.data.id, to: n.position }));
+      .map((n) => ({ id: n.data.id, to: n.position, z: n.data.z }));
     if (moves.length > 0) onMove(moves);
   };
 

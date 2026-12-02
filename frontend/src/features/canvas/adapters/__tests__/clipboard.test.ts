@@ -10,12 +10,14 @@ const card = (id: string, x = 0, y = 0): CardObject => ({
   kind: "card",
   cardId: CardId("card-1"),
   position: { x, y },
+  z: 0,
 });
 
 const fields = (x: number, y: number): ObjectFields => ({
   kind: "card",
   cardId: CardId("card-1"),
   position: { x, y },
+  z: 0,
 });
 
 test("コピーしたオブジェクトを、id を除いて読み戻せる", () => {
