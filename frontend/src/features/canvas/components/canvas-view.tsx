@@ -43,12 +43,14 @@ export function CanvasView({ boardId }: { boardId: BoardId }) {
   );
 }
 
-function Flow({ canvas, add, move }: NonNullable<ReturnType<typeof useCanvas>>) {
+function Flow({ canvas, add, move, undo, redo }: NonNullable<ReturnType<typeof useCanvas>>) {
   const { nodes, onNodesChange, selectAll } = useObjectFlowNodes(canvas, move);
   const { screenToFlowPosition } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
   useHotkeys("mod+a", selectAll, { preventDefault: true });
+  useHotkeys("mod+z", undo, { preventDefault: true });
+  useHotkeys("mod+shift+z", redo, { preventDefault: true });
 
   /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {

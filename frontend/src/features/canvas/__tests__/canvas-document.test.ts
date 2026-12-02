@@ -1,8 +1,13 @@
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as Y from "yjs";
 
 import { CardId } from "@/domain/value-objects/card-id";
-import { addObjects, moveObjects, readCanvas } from "@/features/canvas/canvas-document";
+import {
+  addObjects,
+  createHistory,
+  moveObjects,
+  readCanvas,
+} from "@/features/canvas/canvas-document";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardObject } from "@/features/canvas/domain/model";
 
@@ -89,4 +94,76 @@ test("同じオブジェクトの別の欄を同時に変えると、両方が�
 
   expect(readCanvas(mine).objects).toEqual([{ ...card("a", 5, 6), cardId: CardId("card-2") }]);
   expect(readCanvas(theirs)).toEqual(readCanvas(mine));
+});
+
+describe("元に戻す・やり直す", () => {
+  test("置いたカードを元に戻すと消え、やり直すとまた現れる", () => {
+    const doc = new Y.Doc();
+    const history = createHistory(doc);
+
+    addObjects(doc, [card("a")]);
+    history.undo();
+    expect(readCanvas(doc).objects).toEqual([]);
+
+    history.redo();
+    expect(readCanvas(doc).objects).toEqual([card("a")]);
+  });
+
+  test("続けて置いたカードは、1 回に 1 枚ずつ戻る", () => {
+    const doc = new Y.Doc();
+    const history = createHistory(doc);
+
+    addObjects(doc, [card("a")]);
+    addObjects(doc, [card("b")]);
+    history.undo();
+
+    expect(readCanvas(doc).objects).toEqual([card("a")]);
+  });
+
+  test("まとめて動かしたカードは、1 回で元の位置に戻る", () => {
+    const doc = new Y.Doc();
+    addObjects(doc, [card("a"), card("b", 10, 0)]);
+    const history = createHistory(doc);
+
+    moveObjects(doc, [
+      { id: CanvasObjectId("a"), to: { x: 1, y: 2 } },
+      { id: CanvasObjectId("b"), to: { x: 3, y: 4 } },
+    ]);
+    history.undo();
+
+    expect(readCanvas(doc).objects).toEqual([card("a"), card("b", 10, 0)]);
+  });
+
+  test("他人が置いたカードは、元に戻しても消えない", () => {
+    const { mine, theirs } = connected();
+    const history = createHistory(mine);
+
+    addObjects(theirs, [card("a")]);
+    history.undo();
+
+    expect(readCanvas(mine).objects).toEqual([card("a")]);
+  });
+
+  test("自分が動かしたカードを後から他人が動かしたら、元に戻しても他人の位置が残る", () => {
+    const { mine, theirs } = connected();
+    addObjects(mine, [card("a")]);
+    const history = createHistory(mine);
+
+    moveObjects(mine, [{ id: CanvasObjectId("a"), to: { x: 1, y: 1 } }]);
+    moveObjects(theirs, [{ id: CanvasObjectId("a"), to: { x: 9, y: 9 } }]);
+    history.undo();
+
+    expect(readCanvas(mine).objects).toEqual([card("a", 9, 9)]);
+    expect(readCanvas(theirs)).toEqual(readCanvas(mine));
+  });
+
+  test("元に戻した結果は、他人にも届く", () => {
+    const { mine, theirs } = connected();
+    const history = createHistory(mine);
+
+    addObjects(mine, [card("a")]);
+    history.undo();
+
+    expect(readCanvas(theirs).objects).toEqual([]);
+  });
 });

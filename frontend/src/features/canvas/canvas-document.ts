@@ -17,6 +17,22 @@ type ObjectFields = z.input<typeof objectFields>;
 const objects = (doc: Y.Doc) => doc.getMap<unknown>(OBJECTS);
 
 /**
+ * 自分の操作で書いた変更に付ける印（transaction の origin）。元に戻すのは、この印の付いた変更だけにする。
+ * 他人の変更は collab から届くときに provider の印が付くので、元に戻す対象に入らない。
+ */
+const LOCAL = Symbol("local");
+
+/**
+ * 自分の操作を元に戻し、やり直す履歴を作る。他人の変更は戻さない。
+ * 自分が書いた欄を後から他人が書き換えていたら、Yjs はその欄を戻さず、他人の変更を残す。
+ * 操作 1 回（1 つの transaction）を 1 段にする。Yjs の既定は 500ms 以内の変更を 1 段にまとめるので、
+ * 続けて置いた 2 枚のカードが 1 回で消えてしまう。
+ */
+export function createHistory(doc: Y.Doc): Y.UndoManager {
+  return new Y.UndoManager(objects(doc), { trackedOrigins: new Set([LOCAL]), captureTimeout: 0 });
+}
+
+/**
  * ドキュメントからキャンバスを読む。他人のクライアントが書いた値なので確かめ、形が合わないオブジェクトはないとみなす。
  * 知らない kind も形が合わないものとして読み飛ばす。新しい版のクライアントが足した種類で、キャンバス全体を読めなくしないため。
  */
@@ -36,7 +52,7 @@ export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
     items.forEach(({ id, ...fields }) =>
       objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFields))),
     );
-  });
+  }, LOCAL);
 }
 
 /** 動かすオブジェクト 1 つと、動かした先の位置。 */
@@ -52,5 +68,5 @@ export function moveObjects(doc: Y.Doc, moves: readonly Move[]): void {
       const object = objects(doc).get(id);
       if (object instanceof Y.Map) object.set("position", to);
     });
-  });
+  }, LOCAL);
 }
