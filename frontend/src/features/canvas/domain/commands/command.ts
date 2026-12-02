@@ -1,6 +1,7 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { addCard, move, paste } from "@/features/canvas/domain/commands/arrange";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import { dissolve, drop, gather } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
 import type { Position } from "@/features/canvas/domain/position";
@@ -10,9 +11,6 @@ import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/ra
 // 何を書くか決める関数は、Yjs から読んだそのままの RawCanvas を受け取る。
 // 重なり順は、描かない空の束も含めたすべての z と比べて決め、後片付け（tidy）は変更を当てた後の生の値を読み替え直すため。
 // 判断には、受け取った値を interpretCanvas で読み替えた Canvas を使う。
-
-/** 動かすものと、動かした先のキャンバスの上の位置。 */
-export type Move = { readonly id: CanvasObjectId; readonly to: Position };
 
 /**
  * 画面からキャンバスに書く操作を頼む値。何を書くかは、書く直前の値を読んでから decide で決める。

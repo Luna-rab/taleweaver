@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/commands/command";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import { dropTargetAt } from "@/features/canvas/domain/commands/pile";
 import type { CanvasEdit } from "@/features/canvas/use-canvas";
 import { useDwell } from "@/features/canvas/use-dwell";

@@ -2,7 +2,7 @@ import type { CardId } from "@/domain/value-objects/card-id";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { drawOrder, pileById } from "@/features/canvas/domain/canvas/queries";
-import type { Move } from "@/features/canvas/domain/commands/command";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/commands/placement";
 import { raiseAsDrawn, tidy } from "@/features/canvas/domain/commands/shared";
 import { CARD_HEIGHT, CARD_WIDTH, memberPositions } from "@/features/canvas/domain/layout";

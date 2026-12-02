@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/commands/command";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import { pileSize } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import type { Pointer } from "@/features/canvas/use-flow-point";
@@ -153,13 +153,17 @@ export function useObjectFlowNodes({
    */
   const select = (ids: readonly CanvasObjectId[]) => {
     const selecting = new Set<string>(ids);
-    const shown = new Set(nodes.map((n) => n.id));
-    setView([
-      ...nodes.map((n) => ({ ...n, selected: selecting.has(n.id) })),
-      ...ids
-        .filter((id) => !shown.has(id))
-        .map((id) => ({ id, position: { x: 0, y: 0 }, selected: true })),
-    ]);
+    // 貼り付けは、クリップボードを読むのを待ってから呼ぶ。待つ間に React Flow が測った大きさを消さないよう、
+    // 描いたときの nodes ではなく、今の view の selected だけを書き換える
+    setView((prev) => {
+      const known = new Set(prev.map((v) => v.id));
+      return [
+        ...prev.map((v) => ({ ...v, selected: selecting.has(v.id) })),
+        ...ids
+          .filter((id) => !known.has(id))
+          .map((id) => ({ id, position: { x: 0, y: 0 }, selected: true })),
+      ];
+    });
   };
 
   const selected = nodes.filter((n) => n.selected).map((n) => n.data);

@@ -6,7 +6,7 @@ import {
 } from "@/features/canvas/domain/canvas/canvas";
 import { drawOrder, itemAt, topLevelAmong } from "@/features/canvas/domain/canvas/queries";
 import { move } from "@/features/canvas/domain/commands/arrange";
-import type { Move } from "@/features/canvas/domain/commands/command";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import { raiseAsDrawn, tidy } from "@/features/canvas/domain/commands/shared";
 import { memberPositions } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
@@ -111,14 +111,14 @@ function join(
   ];
   const raisedCards = raiseAsDrawn(raw, joining);
 
-  // 相手が束なら、その束に入れる。カードなら、そのカードの位置と重なり順に新しい束を作り、相手を下にする
-  const targetZ = raw.objects.find((o) => o.id === target.id)?.z ?? 0;
+  // 相手が束なら、その束に入れる。カードなら、そのカードの位置に新しい束を作り、相手を下にする。
+  // どちらも、束は置いたものとしていちばん上に重ねる
   const into =
     target.kind === "pile"
       ? { id: target.id, bottom: target.cards.filter((c) => !ids.has(c.id)), isNew: false }
       : { id: newId(), bottom: [target], isNew: true };
   const [pile] = raise<RawPile>(
-    [{ id: into.id, kind: "pile", position: target.position, z: targetZ }],
+    [{ id: into.id, kind: "pile", position: target.position, z: 0 }],
     [...raw.objects, ...raisedCards],
   );
   const positions = memberPositions([...into.bottom, ...raisedCards], pile.position);

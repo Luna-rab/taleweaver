@@ -14,7 +14,8 @@ import {
   interpretCanvas,
   type Pile,
 } from "@/features/canvas/domain/canvas/canvas";
-import { type Command, decide, type Move } from "@/features/canvas/domain/commands/command";
+import { type Command, decide } from "@/features/canvas/domain/commands/command";
+import type { Move } from "@/features/canvas/domain/commands/move";
 import type { Position } from "@/features/canvas/domain/position";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import { openDocument } from "@/infrastructure/collab/collab";
