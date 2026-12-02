@@ -8,7 +8,9 @@ import {
   type Move,
   moveObjects,
   readCanvas,
+  removeObjects,
 } from "@/features/canvas/canvas-document";
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject } from "@/features/canvas/domain/model";
 import { openDocument } from "@/infrastructure/collab/collab";
 
@@ -43,6 +45,7 @@ export function useCanvas(boardId: BoardId) {
     canvas,
     add: (items: readonly CanvasObject[]) => addObjects(doc, items),
     move: (moves: readonly Move[]) => moveObjects(doc, moves),
+    remove: (ids: readonly CanvasObjectId[]) => removeObjects(doc, ids),
     undo: () => history.undo(),
     redo: () => history.redo(),
   };

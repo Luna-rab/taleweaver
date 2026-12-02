@@ -49,5 +49,8 @@ export function useObjectFlowNodes(canvas: Canvas, onMove: (moves: readonly Move
   /** すべてのオブジェクトを選ぶ。React Flow には、すべてを選ぶ操作がない。 */
   const selectAll = () => setView(nodes.map((n) => ({ ...n, selected: true })));
 
-  return { nodes, onNodesChange, selectAll };
+  /** 選んでいるオブジェクトの id。 */
+  const selectedIds = nodes.filter((n) => n.selected).map((n) => n.data.id);
+
+  return { nodes, onNodesChange, selectAll, selectedIds };
 }

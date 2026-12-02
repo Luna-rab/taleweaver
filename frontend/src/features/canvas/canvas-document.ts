@@ -55,6 +55,13 @@ export function addObjects(doc: Y.Doc, items: readonly CanvasObject[]): void {
   }, LOCAL);
 }
 
+/** オブジェクトを消す。まとめて 1 つの変更として他人に送る。他人が先に消していたものは何もしない。 */
+export function removeObjects(doc: Y.Doc, ids: readonly CanvasObjectId[]): void {
+  doc.transact(() => {
+    ids.forEach((id) => objects(doc).delete(id));
+  }, LOCAL);
+}
+
 /** 動かすオブジェクト 1 つと、動かした先の位置。 */
 export type Move = { readonly id: CanvasObjectId; readonly to: Position };
 

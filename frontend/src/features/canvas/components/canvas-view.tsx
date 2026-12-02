@@ -43,14 +43,23 @@ export function CanvasView({ boardId }: { boardId: BoardId }) {
   );
 }
 
-function Flow({ canvas, add, move, undo, redo }: NonNullable<ReturnType<typeof useCanvas>>) {
-  const { nodes, onNodesChange, selectAll } = useObjectFlowNodes(canvas, move);
+function Flow({
+  canvas,
+  add,
+  move,
+  remove,
+  undo,
+  redo,
+}: NonNullable<ReturnType<typeof useCanvas>>) {
+  const { nodes, onNodesChange, selectAll, selectedIds } = useObjectFlowNodes(canvas, move);
   const { screenToFlowPosition } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
   useHotkeys("mod+a", selectAll, { preventDefault: true });
   useHotkeys("mod+z", undo, { preventDefault: true });
   useHotkeys("mod+shift+z", redo, { preventDefault: true });
+  // Mac のキーボードの delete キーは Backspace として届く
+  useHotkeys("delete, backspace", () => remove(selectedIds), { preventDefault: true });
 
   /** 見えている範囲の中央に、カードの中心が来るように置く。 */
   const placeCard = (cardId: CardId) => {
@@ -79,7 +88,7 @@ function Flow({ canvas, add, move, undo, redo }: NonNullable<ReturnType<typeof u
         nodes={nodes}
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
-        // オブジェクトを取り除くコマンドはまだない
+        // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
         deleteKeyCode={null}
         // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
         // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）
