@@ -1,10 +1,8 @@
 import { useState } from "react";
 
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropTargetAt } from "@/features/canvas/domain/commands/pile";
-import type { CanvasEdit } from "@/features/canvas/use-canvas";
+import type { CanvasEdit, OpenedCanvas } from "@/features/canvas/use-canvas";
 import { useDwell } from "@/features/canvas/use-dwell";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 
@@ -16,15 +14,26 @@ const PILE_DWELL_MS = 500;
  * カードの上を通っただけで束にならないようにするため。
  * armed は束にしてよいと決まった相手で、白い膜をかけて見せるのに使う。
  */
-export function usePileDrop({ canvas, edit }: { canvas: Canvas; edit: CanvasEdit }) {
+export function usePileDrop({
+  dropTargetAt,
+  edit,
+}: {
+  dropTargetAt: OpenedCanvas["dropTargetAt"];
+  edit: CanvasEdit;
+}) {
   const flowPoint = useFlowPoint();
   // ドラッグしている間にマウスの先にある、離すと束になりうる相手
   const [hovered, setHovered] = useState<CanvasObjectId | null>(null);
   const armed = useDwell(hovered, PILE_DWELL_MS);
   return {
     armed,
-    onDragOver: (dragged: readonly CanvasObjectId[], pointer: Pointer) =>
-      setHovered(dropTargetAt(canvas, dragged, flowPoint(pointer))?.id ?? null),
+    onDragOver: (moves: readonly Move[], pointer: Pointer) =>
+      setHovered(
+        dropTargetAt(
+          moves.map((m) => m.id),
+          flowPoint(pointer),
+        )?.id ?? null,
+      ),
     // 離したときのマウスの先にあるものを見て、束に入れるか動かすかを決める
     onDrop: (moves: readonly Move[], pointer: Pointer) => {
       setHovered(null);

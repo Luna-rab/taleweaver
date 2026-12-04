@@ -25,9 +25,17 @@ type Landing =
   /** target の上に重ねて束にする。 */
   | { readonly kind: "join"; readonly target: CanvasItem };
 
-/** point に描かれているもののうち、いちばん上のもので決める。ドラッグしているものは見ない。 */
-function landingAt(canvas: Canvas, dragged: readonly CanvasObjectId[], point: Position): Landing {
-  const target = itemAt(canvas, point, new Set(dragged));
+/**
+ * point に描かれているもののうち、いちばん上のもので決める。ドラッグしているものと、
+ * ほかの人がドラッグしていてロックしているもの（locked）は見ない。
+ */
+function landingAt(
+  canvas: Canvas,
+  dragged: readonly CanvasObjectId[],
+  point: Position,
+  locked: ReadonlySet<CanvasObjectId>,
+): Landing {
+  const target = itemAt(canvas, point, new Set([...dragged, ...locked]));
   if (target === undefined) return { kind: "empty" };
   const inTarget = new Set(target.kind === "pile" ? target.cards.map((c) => c.id) : []);
   return dragged.every((id) => inTarget.has(id)) ? { kind: "same-pile" } : { kind: "join", target };
@@ -38,8 +46,9 @@ export function dropTargetAt(
   canvas: Canvas,
   dragged: readonly CanvasObjectId[],
   point: Position,
+  locked: ReadonlySet<CanvasObjectId>,
 ): CanvasItem | undefined {
-  const landing = landingAt(canvas, dragged, point);
+  const landing = landingAt(canvas, dragged, point, locked);
   return landing.kind === "join" ? landing.target : undefined;
 }
 
@@ -49,18 +58,23 @@ export function dropTargetAt(
  *   落としたのが束なら、中のカードを入れる。
  * - 束の中のカードを、同じ束の上に落としたら、何もしない。
  * - それ以外は、落とした位置に動かす。カードの上でも、重ねて置くだけにする。束の中のカードは束から出る。
+ *
+ * ほかの人がドラッグしているもの（locked）は、先にあっても見ない。Yjs の上ではドラッグを始める前の位置にあり、
+ * 見えている位置と違うため。
  */
 export function drop(
   raw: RawCanvas,
   moves: readonly Move[],
   point: Position,
   armed: CanvasObjectId | null,
+  locked: ReadonlySet<CanvasObjectId>,
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
   const landing = landingAt(
     interpretCanvas(raw),
     moves.map((m) => m.id),
     point,
+    locked,
   );
   switch (landing.kind) {
     case "same-pile":

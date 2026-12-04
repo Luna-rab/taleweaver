@@ -4,7 +4,9 @@ import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
 
-const position = z.object({ x: z.number(), y: z.number() });
+/** キャンバスの上の位置。Yjs のドキュメント・クリップボード・awareness で共通に使う。 */
+export const position = z.object({ x: z.number(), y: z.number() });
+export const objectId = z.string().transform(CanvasObjectId);
 // 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
 const stackOrder = z.number().default(0);
 
@@ -19,7 +21,7 @@ const objectFields = z.discriminatedUnion("kind", [
     z: stackOrder,
     cardId: z.string().transform(CardId),
     // 束を持つ前に書いたカードは、束に入っていないとみなす
-    pile: z.string().transform(CanvasObjectId).nullable().default(null),
+    pile: objectId.nullable().default(null),
   }),
   z.object({ kind: z.literal("pile"), position, z: stackOrder }),
 ]) satisfies z.ZodType<RawObjectFields>;
@@ -36,7 +38,7 @@ export function parseObjectFields(value: unknown): RawObjectFields[] {
   return parsed.success ? [parsed.data] : [];
 }
 
-const withId = z.object({ id: z.string().transform(CanvasObjectId) });
+const withId = z.object({ id: objectId });
 
 /** id を含めて読む。parseObjectFields と同じく、合わなければ空の配列で返す。 */
 export function parseCanvasObject(value: unknown): RawCanvasObject[] {
