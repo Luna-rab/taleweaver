@@ -18,20 +18,25 @@ import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
+import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { PileNode } from "@/features/canvas/components/nodes/pile-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
-import type { CanvasItem } from "@/features/canvas/domain/canvas/canvas";
+import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 import { cardAt, topLevelAmong } from "@/features/canvas/domain/canvas/queries";
 import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
+import { CanvasEditContext } from "@/features/canvas/use-canvas-edit";
 import { useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { useOpenPile } from "@/features/canvas/use-open-pile";
 import { usePileDrop } from "@/features/canvas/use-pile-drop";
 
 /** 描くものの kind ごとに描くコンポーネント。 */
-const nodeTypes = { card: CardNode, pile: PileNode } satisfies Record<CanvasItem["kind"], unknown>;
+const nodeTypes = { card: CardNode, pile: PileNode, frame: FrameNode } satisfies Record<
+  CanvasObject["kind"],
+  unknown
+>;
 
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
@@ -53,6 +58,7 @@ function Flow({
   draggedByOthers,
   locked,
   dropTargetAt,
+  dropPreview,
   edit,
   // presence をまるごと関数に閉じ込めない。ほかの人が動くたびに presence は作り直されるので、
   // onSelectionChange が作り直され、React Flow が同じ選択を送り直すため
@@ -67,9 +73,10 @@ function Flow({
   const shortcuts = { enabled: !addCardDialogOpen, preventDefault: true };
 
   const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
-  const { armed, onDragOver, onDrop } = usePileDrop({ dropTargetAt, edit });
+  const { armed, preview, onDragOver, onDrop } = usePileDrop({ dropTargetAt, dropPreview, edit });
   const { nodes, onNodesChange, onDrag, onDragStop, select, selected } = useObjectFlowNodes({
     canvas,
+    preview,
     openPile,
     dropTarget: armed,
     others,
@@ -89,7 +96,11 @@ function Flow({
   const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
-  useHotkeys("mod+a", () => select(canvas.items.map((i) => i.id)), shortcuts);
+  useHotkeys(
+    "mod+a",
+    () => select([...canvas.frames, ...canvas.items].map((o) => o.id)),
+    shortcuts,
+  );
   useHotkeys("mod+z", undo, shortcuts);
   useHotkeys("mod+shift+z", redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
@@ -130,67 +141,79 @@ function Flow({
         onPointerMove={(event) => setCursor(flowPoint(event))}
         onPointerLeave={() => setCursor(null)}
       >
-        <ReactFlow
-          nodes={nodes}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onSelectionChange={({ nodes: chosen }) => setSelection(chosen.map((n) => n.data.id))}
-          // 選んだものを囲む枠をドラッグしたときも、React Flow は onNodeDragStop を呼ぶ。
-          // onSelectionDragStop にも渡すと、1 回のドラッグを 2 回書いてしまう
-          onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
-          onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
-          onNodeDoubleClick={(event, node) => {
-            if (node.type !== "pile") return;
-            // 束を開き、ダブルクリックした位置のカードを選ぶ
-            openPileOf(node.data.id);
-            const card = cardAt(node.data, flowPoint(event));
-            if (card !== undefined) select([card.id]);
-          }}
-          onNodeClick={(_, node) => {
-            // 開いている束の外を押したら閉じる
-            if (node.parentId !== openPile) closePile();
-          }}
-          onPaneClick={closePile}
-          // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
-          onNodeContextMenu={(_, node) => {
-            pointedAt.current = { kind: "object" };
-            // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
-            if (!node.selected) select([node.data.id]);
-          }}
-          onSelectionContextMenu={() => {
-            pointedAt.current = { kind: "object" };
-          }}
-          onPaneContextMenu={(event) => {
-            pointedAt.current = { kind: "pane", at: flowPoint(event) };
-          }}
-          // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
-          deleteKeyCode={null}
-          // ダブルクリックは束を開くのに使う
-          zoomOnDoubleClick={false}
-          // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
-          // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）
-          selectionOnDrag
-          panOnDrag={[1]}
-          panOnScroll
-          // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
-          selectionMode={SelectionMode.Partial}
-          multiSelectionKeyCode="Shift"
-          // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
-          // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
-          elevateNodesOnSelect={false}
-          // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
-          // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-          className="[&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-primary/60 [&_.react-flow\_\_selection]:bg-primary/5"
-          fitView
-        >
-          <Background />
-          <Controls />
-          <RemoteCursors cursors={cursors} />
-          {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
-          <Panel position="bottom-right" className="mr-8! mb-8!">
-            <AddCardDialog onSelect={placeCard} onOpenChange={setAddCardDialogOpen} />
-          </Panel>
-        </ReactFlow>
+        <CanvasEditContext value={edit}>
+          <ReactFlow
+            nodes={nodes}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onSelectionChange={({ nodes: chosen }) => setSelection(chosen.map((n) => n.data.id))}
+            // 選んだものを囲む枠をドラッグしたときも、React Flow は onNodeDragStop を呼ぶ。
+            // onSelectionDragStop にも渡すと、1 回のドラッグを 2 回書いてしまう
+            onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
+            onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
+            onNodeDoubleClick={(event, node) => {
+              if (node.type !== "pile") return;
+              // 束を開き、ダブルクリックした位置のカードを選ぶ
+              openPileOf(node.data.id);
+              const card = cardAt(node.data, flowPoint(event));
+              if (card !== undefined) select([card.id]);
+            }}
+            onNodeClick={(event, node) => {
+              // 開いている束の外を押したら閉じる
+              if (node.parentId !== openPile) closePile();
+              // 枠は囲んで選ばないよう selectable を外しているので、帯を押したときにここで選ぶ。
+              // Shift なら、ほかのものと同じく、選んでいなければ足し、選んでいれば外す
+              if (node.type === "frame") {
+                const rest = selected.map((o) => o.id).filter((id) => id !== node.data.id);
+                select(
+                  event.shiftKey
+                    ? [...rest, ...(node.selected ? [] : [node.data.id])]
+                    : [node.data.id],
+                );
+              }
+            }}
+            onPaneClick={closePile}
+            // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
+            onNodeContextMenu={(_, node) => {
+              pointedAt.current = { kind: "object" };
+              // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
+              if (!node.selected) select([node.data.id]);
+            }}
+            onSelectionContextMenu={() => {
+              pointedAt.current = { kind: "object" };
+            }}
+            onPaneContextMenu={(event) => {
+              pointedAt.current = { kind: "pane", at: flowPoint(event) };
+            }}
+            // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
+            deleteKeyCode={null}
+            // ダブルクリックは束を開くのに使う
+            zoomOnDoubleClick={false}
+            // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
+            // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）
+            selectionOnDrag
+            panOnDrag={[1]}
+            panOnScroll
+            // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
+            selectionMode={SelectionMode.Partial}
+            multiSelectionKeyCode="Shift"
+            // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
+            // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
+            elevateNodesOnSelect={false}
+            // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
+            // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
+            className="[&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-primary/60 [&_.react-flow\_\_selection]:bg-primary/5"
+            fitView
+          >
+            <Background />
+            <Controls />
+            <RemoteCursors cursors={cursors} />
+            {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
+            <Panel position="bottom-right" className="mr-8! mb-8!">
+              <AddCardDialog onSelect={placeCard} onOpenChange={setAddCardDialogOpen} />
+            </Panel>
+          </ReactFlow>
+        </CanvasEditContext>
       </ContextMenuTrigger>
       {(() => {
         switch (menuTarget.kind) {
@@ -210,7 +233,13 @@ function Flow({
             );
           case "pane":
             // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
-            return <PaneMenu onPaste={() => void paste(menuTarget.at)} />;
+            return (
+              <PaneMenu
+                onPaste={() => void paste(menuTarget.at)}
+                // 枠の左上を、右クリックした位置に合わせる
+                onAddFrame={() => edit.addFrame(menuTarget.at)}
+              />
+            );
         }
       })()}
     </ContextMenu>

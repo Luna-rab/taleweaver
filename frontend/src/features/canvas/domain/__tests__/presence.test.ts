@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { card, id, pile, raw } from "@/features/canvas/domain/__tests__/fixtures";
+import { card, frame, id, pile, raw } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { draggedBy, lockedBy, type Presence } from "@/features/canvas/domain/presence";
 
@@ -27,5 +27,22 @@ test("ほかの人がドラッグしているものと、ドラッグしてい�
 
   expect(lockedBy(draggedBy([dragging(["a", 0]), dragging(["p", 0])]), canvas)).toEqual(
     new Set([id("a"), id("p"), id("c"), id("d")]),
+  );
+});
+
+test("ほかの人がドラッグしている枠の中のものと、その中の束のカードをロックする", () => {
+  const canvas = interpretCanvas(
+    raw(
+      frame("f"),
+      card("a", { frame: "f" }),
+      pile("p", { frame: "f" }),
+      card("c", { pile: "p" }),
+      card("d", { z: 1, pile: "p" }),
+      card("outside"),
+    ),
+  );
+
+  expect(lockedBy(draggedBy([dragging(["f", 0])]), canvas)).toEqual(
+    new Set([id("f"), id("a"), id("p"), id("c"), id("d")]),
   );
 });

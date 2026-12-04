@@ -1,7 +1,12 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { drawOrder, pileById } from "@/features/canvas/domain/canvas/queries";
+import {
+  drawOrder,
+  frameById,
+  frameContaining,
+  pileById,
+} from "@/features/canvas/domain/canvas/queries";
 import type { Move } from "@/features/canvas/domain/commands/move";
 import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/commands/placement";
 import { raiseAsDrawn, tidy } from "@/features/canvas/domain/commands/shared";
@@ -10,6 +15,9 @@ import type { Position } from "@/features/canvas/domain/position";
 import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import { raise } from "@/features/canvas/domain/raw/stack-order";
+
+/** 新しく作った枠の名前。 */
+const NEW_FRAME_NAME = "枠";
 
 /** カードを、中心が center に来るよう、いちばん上に置く。既存のものとぴったり重なればずらす。 */
 export function addCard(
@@ -27,8 +35,24 @@ export function addCard(
       // 重なり順は place がいちばん上に決め直す
       z: 0,
       pile: null,
+      frame: null,
     },
   ]);
+}
+
+/** 空の枠を、左上が at に来るよう置く。 */
+export function addFrame(
+  raw: RawCanvas,
+  at: Position,
+  newId: () => CanvasObjectId = newCanvasObjectId,
+): CanvasChange {
+  return place(raw, [{ id: newId(), kind: "frame", position: at, z: 0, name: NEW_FRAME_NAME }]);
+}
+
+/** 枠の名前を変える。空白だけの名前にはしない。 */
+export function renameFrame(id: CanvasObjectId, name: string): CanvasChange {
+  const trimmed = name.trim();
+  return trimmed === "" ? noChange : { ...noChange, update: [{ id, name: trimmed }] };
 }
 
 /**
@@ -45,26 +69,36 @@ export function paste(
 
 /** 新しいオブジェクトを、既存のものとぴったり重なればずらして、いちばん上に置く。 */
 function place(raw: RawCanvas, objects: readonly RawCanvasObject[]): CanvasChange {
-  const placed = avoidOverlap(objects, drawOrder(interpretCanvas(raw)));
-  return { ...noChange, add: raise(placed, raw.objects) };
+  const canvas = interpretCanvas(raw);
+  const placed = avoidOverlap(objects, [...canvas.frames, ...drawOrder(canvas)]);
+  return tidy(raw, { ...noChange, add: raise(placed, raw.objects) });
 }
 
 /**
- * オブジェクトを動かし、いちばん上に重ねる。束の中のカードを動かすと、束から出る。
+ * オブジェクトを動かし、いちばん上に重ねる。束の中のカードを動かすと束から出て、枠の中のものを動かすと枠から出る。
  * 束を動かすと、中のカードの position も描いている位置に書き直す。束が消えたのにカードが残ったときに、
  * 束のあった場所に描くため。
+ * 枠を動かすと、中のものも一緒に動く。動かした枠の中のものが moves に入っていても、枠から出さない。
  */
 export function move(raw: RawCanvas, moves: readonly Move[]): CanvasChange {
   const canvas = interpretCanvas(raw);
-  const moved = raiseAsDrawn(raw, moves);
+  const frames = new Set(
+    moves.flatMap((m) => (frameById(canvas, m.id) === undefined ? [] : [m.id])),
+  );
+  const own = moves.filter((m) => {
+    const frame = frameContaining(canvas, m.id);
+    return frame === undefined || !frames.has(frame.id);
+  });
+  const moved = raiseAsDrawn(raw, own);
   return tidy(raw, {
     ...noChange,
     update: moved.flatMap(({ id, to, z }): ObjectPatch[] => {
+      if (frames.has(id)) return [{ id, position: to, z }];
       const pile = pileById(canvas, id);
       return pile === undefined
-        ? [{ id, position: to, z, pile: null }]
+        ? [{ id, position: to, z, pile: null, frame: null }]
         : [
-            { id, position: to, z },
+            { id, position: to, z, frame: null },
             ...memberPositions(pile.cards, to).map(({ card, position }) => ({
               id: card.id,
               position,

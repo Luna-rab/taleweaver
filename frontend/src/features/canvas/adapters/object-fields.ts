@@ -9,6 +9,8 @@ export const position = z.object({ x: z.number(), y: z.number() });
 export const objectId = z.string().transform(CanvasObjectId);
 // 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
 const stackOrder = z.number().default(0);
+// 枠を持つ前に書いたカードと束は、枠に入っていないとみなす
+const inFrame = objectId.nullable().default(null);
 
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。
@@ -22,8 +24,10 @@ const objectFields = z.discriminatedUnion("kind", [
     cardId: z.string().transform(CardId),
     // 束を持つ前に書いたカードは、束に入っていないとみなす
     pile: objectId.nullable().default(null),
+    frame: inFrame,
   }),
-  z.object({ kind: z.literal("pile"), position, z: stackOrder }),
+  z.object({ kind: z.literal("pile"), position, z: stackOrder, frame: inFrame }),
+  z.object({ kind: z.literal("frame"), position, z: stackOrder, name: z.string() }),
 ]) satisfies z.ZodType<RawObjectFields>;
 
 /** 書くときの形（id はただの string）。 */

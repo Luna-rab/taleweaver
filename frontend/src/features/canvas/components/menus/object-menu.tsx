@@ -7,7 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
-import type { CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
+import type { CanvasItem, CanvasObject, Pile } from "@/features/canvas/domain/canvas/canvas";
 
 /**
  * キャンバスで選んでいるものを右クリックしたときのメニューの中身。ContextMenu の中に置く。
@@ -22,15 +22,15 @@ export function ObjectMenu({
   onRemove,
 }: {
   /** 選んでいるもの。メニューの操作の対象。 */
-  items: readonly CanvasItem[];
+  items: readonly CanvasObject[];
   /** items のうち、束にまとめられるもの（束に入っていないカードと束）。 */
   gatherable: readonly CanvasItem[];
-  onCopy: (items: readonly CanvasItem[]) => void;
+  onCopy: (items: readonly CanvasObject[]) => void;
   /** 束にまとめる。gatherable が 2 つ以上あるときだけ出す。 */
   onGather: (items: readonly CanvasItem[]) => void;
   /** 束を解く。選んでいるものに束があるときだけ出す。 */
   onDissolve: (piles: readonly Pile[]) => void;
-  onRemove: (items: readonly CanvasItem[]) => void;
+  onRemove: (items: readonly CanvasObject[]) => void;
 }) {
   const piles = items.filter((i) => i.kind === "pile");
   return (

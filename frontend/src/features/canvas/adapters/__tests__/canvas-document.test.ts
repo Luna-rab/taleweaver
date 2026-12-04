@@ -23,6 +23,7 @@ const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   position: { x, y },
   z,
   pile: null,
+  frame: null,
 });
 
 const pile = (id: string): RawPile => ({
@@ -30,6 +31,7 @@ const pile = (id: string): RawPile => ({
   kind: "pile",
   position: { x: 0, y: 0 },
   z: 0,
+  frame: null,
 });
 
 /** 今の値によらず、決まった変更を書く。 */

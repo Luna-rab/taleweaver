@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { CardId } from "@/domain/value-objects/card-id";
 import { fromClipboardText, toClipboardText } from "@/features/canvas/adapters/clipboard";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { RawCard, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
+import type { RawCard, RawFrame, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
 
 const card = (id: string, x = 0, y = 0, pile: string | null = null): RawCard => ({
   id: CanvasObjectId(id),
@@ -12,12 +12,27 @@ const card = (id: string, x = 0, y = 0, pile: string | null = null): RawCard => 
   position: { x, y },
   z: 0,
   pile: pile === null ? null : CanvasObjectId(pile),
+  frame: null,
 });
 
-const pile: RawPile = { id: CanvasObjectId("p"), kind: "pile", position: { x: 0, y: 0 }, z: 0 };
+const frame: RawFrame = {
+  id: CanvasObjectId("f"),
+  kind: "frame",
+  position: { x: 0, y: 0 },
+  z: 0,
+  name: "メインデッキ",
+};
 
-test("コピーしたオブジェクトを、束との関係ごと読み戻せる", () => {
-  const objects = [pile, card("a", 1, 2, "p"), card("b", 3, 4)];
+const pile: RawPile = {
+  id: CanvasObjectId("p"),
+  kind: "pile",
+  position: { x: 0, y: 0 },
+  z: 0,
+  frame: frame.id,
+};
+
+test("コピーしたオブジェクトを、束や枠との関係ごと読み戻せる", () => {
+  const objects = [frame, pile, card("a", 1, 2, "p"), card("b", 3, 4)];
 
   expect(fromClipboardText(toClipboardText(objects))).toEqual(objects);
 });

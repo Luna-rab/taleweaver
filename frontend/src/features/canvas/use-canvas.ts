@@ -12,15 +12,17 @@ import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type Canvas,
   type CanvasItem,
+  type CanvasObject,
+  type Frame,
   interpretCanvas,
   type Pile,
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropTargetAt } from "@/features/canvas/domain/commands/pile";
+import { dropPreview, dropTargetAt } from "@/features/canvas/domain/commands/pile";
 import type { Position } from "@/features/canvas/domain/position";
 import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
-import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import { usePresence } from "@/features/canvas/use-presence";
 import { type Awareness, openDocument } from "@/infrastructure/collab/collab";
 
@@ -37,6 +39,7 @@ export function useCanvas(boardId: BoardId) {
     doc: Y.Doc;
     history: Y.UndoManager;
     awareness: Awareness;
+    raw: RawCanvas;
     canvas: Canvas;
   } | null>(null);
   // 同期し終えるまではキャンバスを描かないので、ほかの人の状態もそれまで配らない
@@ -47,14 +50,16 @@ export function useCanvas(boardId: BoardId) {
     const history = createHistory(doc);
     // onChange は同期し終えてから呼ばれるので、そのときには connection が入っている。
     // キャンバスはドキュメントが変わったときだけ読み替える。ほかの人のカーソルが動くたびに読み替えないため
-    const connection = openDocument(boardId, doc, () =>
+    const connection = openDocument(boardId, doc, () => {
+      const raw = readRawCanvas(doc);
       setOpened({
         doc,
         history,
         awareness: connection.awareness,
-        canvas: interpretCanvas(readRawCanvas(doc)),
-      }),
-    );
+        raw,
+        canvas: interpretCanvas(raw),
+      });
+    });
     return () => {
       connection.close();
       history.destroy();
@@ -63,7 +68,7 @@ export function useCanvas(boardId: BoardId) {
   }, [boardId]);
 
   if (opened === null) return null;
-  const { doc, history, canvas } = opened;
+  const { doc, history, raw, canvas } = opened;
   const dispatch = (command: Command) => updateCanvas(doc, (latest) => decide(latest, command));
   const draggedByOthers = draggedBy(presence.others);
   // ほかの人がドラッグしているもの。domain の判定から外すのはここだけで、React Flow の操作から外すのは
@@ -76,8 +81,14 @@ export function useCanvas(boardId: BoardId) {
     /** ドラッグしたものを point で離すと束に入る相手。ロックしているものは相手にしない。 */
     dropTargetAt: (ids: readonly CanvasObjectId[], point: Position) =>
       dropTargetAt(canvas, ids, point, locked),
+    /** ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。 */
+    dropPreview: (moves: readonly Move[], point: Position) =>
+      dropPreview(raw, moves, point, locked),
     edit: {
       addCard: (cardId: CardId, center: Position) => dispatch({ kind: "add-card", cardId, center }),
+      addFrame: (at: Position) => dispatch({ kind: "add-frame", at }),
+      renameFrame: (frame: Frame, name: string) =>
+        dispatch({ kind: "rename-frame", id: frame.id, name }),
       paste: (objects: readonly RawCanvasObject[], at: Position | null) =>
         dispatch({ kind: "paste", objects, at }),
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
@@ -85,7 +96,7 @@ export function useCanvas(boardId: BoardId) {
         dispatch({ kind: "drop", moves, point, armed, locked }),
       gather: (items: readonly CanvasItem[]) => dispatch({ kind: "gather", ids: ids(items) }),
       dissolve: (piles: readonly Pile[]) => dispatch({ kind: "dissolve", piles: ids(piles) }),
-      remove: (items: readonly CanvasItem[]) => dispatch({ kind: "remove", ids: ids(items) }),
+      remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
     },
     presence,
     undo: () => history.undo(),

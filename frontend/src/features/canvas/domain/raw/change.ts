@@ -8,6 +8,8 @@ export type ObjectPatch = {
   readonly position?: Position;
   readonly z?: number;
   readonly pile?: CanvasObjectId | null;
+  readonly frame?: CanvasObjectId | null;
+  readonly name?: string;
 };
 
 /** 1 回の操作でキャンバスに書く変更。まとめて 1 つの変更として他人に送り、元に戻すときも 1 回で戻す。 */
@@ -34,9 +36,25 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
   const patch = (o: RawCanvasObject): RawCanvasObject =>
     change.update
       .filter((p) => p.id === o.id)
-      .reduce<RawCanvasObject>((acc, { id: _id, pile, ...fields }) => {
-        const patched = { ...acc, ...fields };
-        return patched.kind === "card" && pile !== undefined ? { ...patched, pile } : patched;
+      .reduce<RawCanvasObject>((acc, { id: _id, position, z, pile, frame, name }) => {
+        const patched = {
+          ...acc,
+          ...(position === undefined ? {} : { position }),
+          ...(z === undefined ? {} : { z }),
+        };
+        // 種類の持たない欄は書かない
+        switch (patched.kind) {
+          case "card":
+            return {
+              ...patched,
+              ...(pile === undefined ? {} : { pile }),
+              ...(frame === undefined ? {} : { frame }),
+            };
+          case "pile":
+            return { ...patched, ...(frame === undefined ? {} : { frame }) };
+          case "frame":
+            return { ...patched, ...(name === undefined ? {} : { name }) };
+        }
       }, o);
   return {
     objects: [...raw.objects, ...change.add].filter((o) => !removed.has(o.id)).map(patch),

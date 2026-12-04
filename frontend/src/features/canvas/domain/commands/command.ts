@@ -1,6 +1,12 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import { addCard, move, paste } from "@/features/canvas/domain/commands/arrange";
+import {
+  addCard,
+  addFrame,
+  move,
+  paste,
+  renameFrame,
+} from "@/features/canvas/domain/commands/arrange";
 import type { Move } from "@/features/canvas/domain/commands/move";
 import { dissolve, drop, gather } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
@@ -15,10 +21,13 @@ import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/ra
 /**
  * 画面からキャンバスに書く操作を頼む値。何を書くかは、書く直前の値を読んでから decide で決める。
  * 画面が見ている Canvas の値は入れず、id と位置だけを入れる。描いた後に他人の変更が届いていても、
- * 書く直前の値で決めるため。貼り付けるもの（paste）だけは、クリップボードから読んだ生の値で渡す。
+ * 書く直前の値で決めるため。まだキャンバスにないものは例外で、貼り付けるもの（paste）はクリップボードから
+ * 読んだ生の値で、枠の新しい名前（rename-frame）は打った文字列で渡す。
  */
 export type Command =
   | { readonly kind: "add-card"; readonly cardId: CardId; readonly center: Position }
+  | { readonly kind: "add-frame"; readonly at: Position }
+  | { readonly kind: "rename-frame"; readonly id: CanvasObjectId; readonly name: string }
   | {
       readonly kind: "paste";
       readonly objects: readonly RawCanvasObject[];
@@ -42,6 +51,10 @@ export function decide(raw: RawCanvas, command: Command): CanvasChange {
   switch (command.kind) {
     case "add-card":
       return addCard(raw, command.cardId, command.center);
+    case "add-frame":
+      return addFrame(raw, command.at);
+    case "rename-frame":
+      return renameFrame(command.id, command.name);
     case "paste":
       return paste(raw, command.objects, command.at);
     case "move":

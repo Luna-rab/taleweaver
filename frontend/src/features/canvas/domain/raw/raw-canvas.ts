@@ -26,16 +26,28 @@ export type RawCard = RawObjectBase<"card"> & {
   readonly cardId: CardId;
   /** 入っている束。束がなくなっていれば、束に入っていないとみなす。 */
   readonly pile: CanvasObjectId | null;
+  /** 入っている枠。束に入っている間は見ず、束の枠に従う。 */
+  readonly frame: CanvasObjectId | null;
 };
 
 /**
  * カードを重ねてまとめた束。中のカードの一覧は持たず、カードの側が pile で束を指す。
  * 2 人が同時に出し入れしても、カードが増えたり消えたりしないため（frontend/docs/board.md）。
  */
-export type RawPile = RawObjectBase<"pile">;
+export type RawPile = RawObjectBase<"pile"> & {
+  /** 入っている枠。枠がなくなっていれば、枠に入っていないとみなす。 */
+  readonly frame: CanvasObjectId | null;
+};
 
-/** キャンバスに置くもの。種類は kind で見分ける。枠などの種類は、ここに足す。 */
-export type RawCanvasObject = RawCard | RawPile;
+/**
+ * カードと束をまとめて並べる枠。中のものの一覧は持たず、中のものの側が frame で枠を指す。
+ * 中のものの位置と枠の大きさは持たず、読み替えるときに中のものから決める。
+ * 枠の中の並ぶ順は、中のものの z で決める。
+ */
+export type RawFrame = RawObjectBase<"frame"> & { readonly name: string };
+
+/** キャンバスに置くもの。種類は kind で見分ける。 */
+export type RawCanvasObject = RawCard | RawPile | RawFrame;
 
 type WithoutId<O> = O extends unknown ? Omit<O, "id"> : never;
 

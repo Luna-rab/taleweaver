@@ -4,7 +4,7 @@ import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/a
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type Canvas,
-  type CanvasItem,
+  type CanvasObject,
   interpretCanvas,
 } from "@/features/canvas/domain/canvas/canvas";
 import { copyOf, withNewIds } from "@/features/canvas/domain/clipboard/copy";
@@ -23,12 +23,13 @@ export function useCanvasClipboard({
   shortcuts,
 }: {
   canvas: Canvas;
-  selected: readonly CanvasItem[];
+  selected: readonly CanvasObject[];
   edit: CanvasEdit;
   select: (ids: readonly CanvasObjectId[]) => void;
   shortcuts: { readonly enabled: boolean; readonly preventDefault: boolean };
 }) {
-  const copy = (items: readonly CanvasItem[]) => void writeClipboardObjects(copyOf(canvas, items));
+  const copy = (objects: readonly CanvasObject[]) =>
+    void writeClipboardObjects(copyOf(canvas, objects));
 
   /**
    * クリップボードのものを新しい id で足し、それだけを選ぶ。at を渡せば全体の左上をそこに合わせ、
@@ -39,7 +40,8 @@ export function useCanvasClipboard({
     if (objects.length === 0) return;
     edit.paste(objects, at);
     // 貼り付けたものはまだキャンバスに届いていないので、貼り付けたものだけを読み替えて、束に入っていないものを選ぶ
-    select(interpretCanvas({ objects }).items.map((i) => i.id));
+    const pasted = interpretCanvas({ objects });
+    select([...pasted.frames, ...pasted.items].map((o) => o.id));
   };
 
   // 何も選んでいないときは、ページの文字のコピーに任せる
