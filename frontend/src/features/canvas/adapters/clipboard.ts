@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { parseCanvasObject } from "@/features/canvas/adapters/object-fields";
 import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import { parseJson } from "@/lib/parse-json";
 
 /**
  * クリップボードに書く JSON の印。ほかのアプリでコピーした文字列や、ほかの形の JSON と見分ける。
@@ -26,14 +27,6 @@ export function toClipboardText(objects: readonly RawCanvasObject[]): string {
 export function fromClipboardText(text: string): RawCanvasObject[] {
   const parsed = clipboard.safeParse(parseJson(text));
   return parsed.success ? parsed.data.objects.flatMap(parseCanvasObject) : [];
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
 }
 
 /** オブジェクトをクリップボードに書く。 */

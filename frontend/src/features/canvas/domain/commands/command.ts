@@ -30,6 +30,8 @@ export type Command =
       readonly moves: readonly Move[];
       readonly point: Position;
       readonly armed: CanvasObjectId | null;
+      /** ほかの人がドラッグしていて、束にする相手から外すもの。 */
+      readonly locked: ReadonlySet<CanvasObjectId>;
     }
   | { readonly kind: "gather"; readonly ids: readonly CanvasObjectId[] }
   | { readonly kind: "dissolve"; readonly piles: readonly CanvasObjectId[] }
@@ -45,7 +47,7 @@ export function decide(raw: RawCanvas, command: Command): CanvasChange {
     case "move":
       return move(raw, command.moves);
     case "drop":
-      return drop(raw, command.moves, command.point, command.armed);
+      return drop(raw, command.moves, command.point, command.armed, command.locked);
     case "gather":
       return gather(raw, command.ids);
     case "dissolve":

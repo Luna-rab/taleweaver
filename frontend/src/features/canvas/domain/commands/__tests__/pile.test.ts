@@ -19,6 +19,7 @@ describe("落とす", () => {
       [{ id: id("a"), to: { x: 210, y: 5 } }],
       { x: 260, y: 50 },
       id("b"),
+      new Set(),
       newIds(),
     );
 
@@ -36,15 +37,47 @@ describe("落とす", () => {
       card("c", { x: 300, z: 6 }),
     );
 
-    const change = drop(before, [{ id: id("c"), to: { x: 0, y: 0 } }], { x: 50, y: 50 }, id("p"));
+    const change = drop(
+      before,
+      [{ id: id("c"), to: { x: 0, y: 0 } }],
+      { x: 50, y: 50 },
+      id("p"),
+      new Set(),
+    );
 
     expect(drawn(before, change)).toEqual([["a", "b", "c"]]);
+  });
+
+  test("ほかの人がドラッグしているものが上にあっても見ず、その下の相手と束にする", () => {
+    // c は Yjs の上では b に重なっているが、ほかの人がドラッグしていて、見えている位置は別の場所
+    const before = raw(
+      card("a", { x: 500, z: 1 }),
+      card("b", { x: 200, z: 2 }),
+      card("c", { x: 200, z: 3 }),
+    );
+
+    const change = drop(
+      before,
+      [{ id: id("a"), to: { x: 210, y: 5 } }],
+      { x: 260, y: 50 },
+      id("b"),
+      new Set([id("c")]),
+      newIds(),
+    );
+
+    expect(drawn(before, change)).toEqual(["c", ["b", "a"]]);
   });
 
   test("束にしてよいと決まっていない相手の上に落とすと、重ねて置くだけにする", () => {
     const before = raw(card("a", { x: 50, z: 1 }), card("b", { x: 200, z: 2 }));
 
-    const change = drop(before, [{ id: id("a"), to: { x: 210, y: 5 } }], { x: 260, y: 50 }, null);
+    const change = drop(
+      before,
+      [{ id: id("a"), to: { x: 210, y: 5 } }],
+      { x: 260, y: 50 },
+      null,
+      new Set(),
+    );
 
     expect(drawn(before, change)).toEqual(["b", "a"]);
     expect(applyChange(before, change).objects.find((o) => o.id === "a")?.position).toEqual({
@@ -63,7 +96,13 @@ describe("落とす", () => {
       card("d", { z: 2, pile: "q" }),
     );
 
-    const change = drop(before, [{ id: id("q"), to: { x: 0, y: 0 } }], { x: 50, y: 50 }, id("p"));
+    const change = drop(
+      before,
+      [{ id: id("q"), to: { x: 0, y: 0 } }],
+      { x: 50, y: 50 },
+      id("p"),
+      new Set(),
+    );
 
     expect(drawn(before, change)).toEqual([["a", "b", "c", "d"]]);
     expect(change.remove).toEqual([id("q")]);
@@ -76,7 +115,13 @@ describe("落とす", () => {
       card("b", { z: 2, pile: "p" }),
     );
 
-    const change = drop(before, [{ id: id("b"), to: { x: 500, y: 0 } }], { x: 550, y: 50 }, null);
+    const change = drop(
+      before,
+      [{ id: id("b"), to: { x: 500, y: 0 } }],
+      { x: 550, y: 50 },
+      null,
+      new Set(),
+    );
 
     expect(drawn(before, change)).toEqual(["a", "b"]);
     const after = applyChange(before, change);
@@ -87,7 +132,13 @@ describe("落とす", () => {
   test("束の中のカードを同じ束の上に落としても、何も変えない", () => {
     const before = raw(pile("p"), card("a", { pile: "p" }), card("b", { z: 1, pile: "p" }));
 
-    const change = drop(before, [{ id: id("a"), to: { x: 0, y: 40 } }], { x: 50, y: 50 }, null);
+    const change = drop(
+      before,
+      [{ id: id("a"), to: { x: 0, y: 40 } }],
+      { x: 50, y: 50 },
+      null,
+      new Set(),
+    );
 
     expect(change).toEqual({ add: [], update: [], remove: [] });
   });
@@ -103,10 +154,13 @@ describe("落とす", () => {
       ),
     );
 
-    expect(dropTargetAt(canvas, [id("d")], { x: 120, y: 50 })?.id).toBe("b");
-    expect(dropTargetAt(canvas, [id("b")], { x: 120, y: 50 })?.id).toBe("a");
-    expect(dropTargetAt(canvas, [id("d")], { x: 450, y: 50 })).toBeUndefined();
-    expect(dropTargetAt(canvas, [id("a")], { x: 900, y: 50 })).toBeUndefined();
+    expect(dropTargetAt(canvas, [id("d")], { x: 120, y: 50 }, new Set())?.id).toBe("b");
+    expect(dropTargetAt(canvas, [id("b")], { x: 120, y: 50 }, new Set())?.id).toBe("a");
+    expect(dropTargetAt(canvas, [id("d")], { x: 450, y: 50 }, new Set())).toBeUndefined();
+    expect(dropTargetAt(canvas, [id("a")], { x: 900, y: 50 }, new Set())).toBeUndefined();
+
+    // ほかの人がドラッグしている b は見ず、その下の a を相手にする
+    expect(dropTargetAt(canvas, [id("d")], { x: 120, y: 50 }, new Set([id("b")]))?.id).toBe("a");
   });
 
   test("落とさなかったものには触れない", () => {
@@ -121,6 +175,7 @@ describe("落とす", () => {
       [{ id: id("a"), to: { x: 200, y: 0 } }],
       { x: 250, y: 50 },
       id("b"),
+      new Set(),
       newIds(),
     );
 
