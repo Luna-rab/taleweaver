@@ -20,6 +20,7 @@ import {
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
 import type { Move } from "@/features/canvas/domain/commands/move";
 import { dropPreview, dropTargetAt } from "@/features/canvas/domain/commands/pile";
+import type { FrameColor } from "@/features/canvas/domain/frame-color";
 import type { Position } from "@/features/canvas/domain/position";
 import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
@@ -89,6 +90,8 @@ export function useCanvas(boardId: BoardId) {
       addFrame: (at: Position) => dispatch({ kind: "add-frame", at }),
       renameFrame: (frame: Frame, name: string) =>
         dispatch({ kind: "rename-frame", id: frame.id, name }),
+      recolorFrame: (frame: Frame, color: FrameColor) =>
+        dispatch({ kind: "recolor-frame", id: frame.id, color }),
       paste: (objects: readonly RawCanvasObject[], at: Position | null) =>
         dispatch({ kind: "paste", objects, at }),
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),

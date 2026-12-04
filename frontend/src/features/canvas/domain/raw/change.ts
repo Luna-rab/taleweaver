@@ -1,4 +1,5 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { FrameColor } from "@/features/canvas/domain/frame-color";
 import type { Position } from "@/features/canvas/domain/position";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 
@@ -10,6 +11,7 @@ export type ObjectPatch = {
   readonly pile?: CanvasObjectId | null;
   readonly frame?: CanvasObjectId | null;
   readonly name?: string;
+  readonly color?: FrameColor;
 };
 
 /** 1 回の操作でキャンバスに書く変更。まとめて 1 つの変更として他人に送り、元に戻すときも 1 回で戻す。 */
@@ -36,7 +38,7 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
   const patch = (o: RawCanvasObject): RawCanvasObject =>
     change.update
       .filter((p) => p.id === o.id)
-      .reduce<RawCanvasObject>((acc, { id: _id, position, z, pile, frame, name }) => {
+      .reduce<RawCanvasObject>((acc, { id: _id, position, z, pile, frame, name, color }) => {
         const patched = {
           ...acc,
           ...(position === undefined ? {} : { position }),
@@ -53,7 +55,11 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
           case "pile":
             return { ...patched, ...(frame === undefined ? {} : { frame }) };
           case "frame":
-            return { ...patched, ...(name === undefined ? {} : { name }) };
+            return {
+              ...patched,
+              ...(name === undefined ? {} : { name }),
+              ...(color === undefined ? {} : { color }),
+            };
         }
       }, o);
   return {

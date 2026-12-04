@@ -74,7 +74,7 @@ test("枠を動かすと、中のものも一緒に動き、position を並べ�
 
 test("新しい枠は、名前を「枠」にして、左上を at に置く", () => {
   expect(addFrame(raw(), { x: 10, y: 20 }, () => id("f")).add).toEqual([
-    { id: id("f"), kind: "frame", position: { x: 10, y: 20 }, z: 1, name: "枠" },
+    { id: id("f"), kind: "frame", position: { x: 10, y: 20 }, z: 1, name: "枠", color: "gray" },
   ]);
 });
 

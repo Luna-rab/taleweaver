@@ -10,6 +10,7 @@ import {
 import type { Move } from "@/features/canvas/domain/commands/move";
 import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/commands/placement";
 import { raiseAsDrawn, tidy } from "@/features/canvas/domain/commands/shared";
+import { DEFAULT_FRAME_COLOR, type FrameColor } from "@/features/canvas/domain/frame-color";
 import { CARD_HEIGHT, CARD_WIDTH, memberPositions } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
@@ -46,13 +47,27 @@ export function addFrame(
   at: Position,
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
-  return place(raw, [{ id: newId(), kind: "frame", position: at, z: 0, name: NEW_FRAME_NAME }]);
+  return place(raw, [
+    {
+      id: newId(),
+      kind: "frame",
+      position: at,
+      z: 0,
+      name: NEW_FRAME_NAME,
+      color: DEFAULT_FRAME_COLOR,
+    },
+  ]);
 }
 
 /** 枠の名前を変える。空白だけの名前にはしない。 */
 export function renameFrame(id: CanvasObjectId, name: string): CanvasChange {
   const trimmed = name.trim();
   return trimmed === "" ? noChange : { ...noChange, update: [{ id, name: trimmed }] };
+}
+
+/** 枠の色を変える。 */
+export function recolorFrame(id: CanvasObjectId, color: FrameColor): CanvasChange {
+  return { ...noChange, update: [{ id, color }] };
 }
 
 /**

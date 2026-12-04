@@ -56,6 +56,7 @@ export const frame = (name: string, { x = 0, y = 0, z = 0 } = {}): RawFrame => (
   position: { x, y },
   z,
   name: `枠 ${name}`,
+  color: "gray",
 });
 
 export const raw = (...objects: RawCanvas["objects"]): RawCanvas => ({ objects });

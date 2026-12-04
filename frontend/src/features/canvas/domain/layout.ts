@@ -20,8 +20,8 @@ export type Size = { readonly width: number; readonly height: number };
 
 /** 枠の 1 行に並べる数。並べる数を決めておき、中のものが増えたら枠を下に伸ばす。 */
 export const FRAME_COLUMNS = 6;
-/** 枠の上の帯（名前と枚数を出し、つかんで動かすところ）の高さ。 */
-export const FRAME_HEADER = 40;
+/** 枠の上の、名前と枚数を出し、つかんで動かすところの高さ。枠の上の線は、この高さの真ん中を通る。 */
+export const FRAME_HEADER = 32;
 /** 枠の縁と中のものの間、中のもの同士の間。 */
 export const FRAME_GAP = 16;
 

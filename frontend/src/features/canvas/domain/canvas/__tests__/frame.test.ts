@@ -37,6 +37,7 @@ test("枠の中のものは、z の順に左から並べ、FRAME_COLUMNS 個で�
       kind: "frame",
       id: "f",
       name: "枠 f",
+      color: "gray",
       position: { x: 0, y: 0 },
       size: {
         width: FRAME_COLUMNS * CARD_WIDTH + (FRAME_COLUMNS + 1) * FRAME_GAP,

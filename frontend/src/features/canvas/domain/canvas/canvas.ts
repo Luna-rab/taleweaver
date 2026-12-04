@@ -1,5 +1,6 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import type { FrameColor } from "@/features/canvas/domain/frame-color";
 import { frameLayout, memberPositions, pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import type {
@@ -38,6 +39,7 @@ export type Frame = {
   readonly kind: "frame";
   readonly id: CanvasObjectId;
   readonly name: string;
+  readonly color: FrameColor;
   readonly position: Position;
   /** 中のものを並べた大きさ。中のものの数で決まる。 */
   readonly size: Size;
@@ -112,6 +114,7 @@ export function interpretCanvas(raw: RawCanvas): Canvas {
       kind: "frame",
       id: frame.id,
       name: frame.name,
+      color: frame.color,
       position: frame.position,
       size,
       members: cells.map(({ member }) => member.object.id),

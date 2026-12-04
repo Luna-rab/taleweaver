@@ -31,7 +31,7 @@ export function copyOf(canvas: Canvas, objects: readonly CanvasObject[]): RawCan
   return objects.flatMap((o): RawCanvasObject[] => {
     if (o.kind !== "frame") return insideCopied(o.id) ? [] : itemOf(o, null);
     return [
-      { id: o.id, kind: "frame", position: o.position, z: 0, name: o.name },
+      { id: o.id, kind: "frame", position: o.position, z: 0, name: o.name, color: o.color },
       ...frameMembers(canvas, o).flatMap((i) => itemOf(i, o.id)),
     ];
   });
