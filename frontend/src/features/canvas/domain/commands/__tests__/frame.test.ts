@@ -8,13 +8,15 @@ import {
   newIds,
   pile,
   raw,
+  catalogOf,
+  emptyCatalog,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { dissolve, drop, dropPreview } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
 import { CARD_WIDTH, FRAME_GAP, FRAME_HEADER } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
-import { applyChange } from "@/features/canvas/domain/raw/change";
+import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
 
 /** a・b・c が並んだ枠 f と、枠の外の x。 */
@@ -36,11 +38,84 @@ const cell = (column: number, dx = 0) => ({
 });
 
 /** name のカードを、左上が at に来るようにつかんで離す。 */
-const dropAt = (before: RawCanvas, name: string, at: Position) =>
-  drop(before, [{ id: id(name), to: at }], { x: at.x + 20, y: at.y + 20 }, null, nothingLocked);
+const dropAt = (before: RawCanvas, name: string, at: Position, catalog = emptyCatalog) =>
+  drop(
+    before,
+    catalog,
+    [{ id: id(name), to: at }],
+    { x: at.x + 20, y: at.y + 20 },
+    null,
+    nothingLocked,
+  );
 
 /** 隣のカードの中心まで、端が届くのに動かす距離。 */
 const toNeighbourCenter = FRAME_GAP + CARD_WIDTH / 2;
+
+/** board の枠を名前順にしたもの。名前順では b・c・a と並び、x は b と c の間に入る。 */
+const nameBoard = () =>
+  raw(
+    frame("f", { sort: "name" }),
+    card("a", { z: 1, frame: "f" }),
+    card("b", { z: 2, frame: "f" }),
+    card("c", { z: 3, frame: "f" }),
+    card("x", { x: 2000, z: 4 }),
+  );
+const catalog = catalogOf({
+  "card-a": "Cherry",
+  "card-b": "Apple",
+  "card-c": "Banana",
+  "card-x": "Avocado",
+});
+
+const sortOf = (before: RawCanvas, change: CanvasChange) =>
+  interpretCanvas(applyChange(before, change), catalog).frames[0].sort;
+
+describe("名前順の枠に離す", () => {
+  test("外から入れたものは、離した位置によらず名前の位置に入り、名前順のまま", () => {
+    const before = nameBoard();
+
+    const change = dropAt(before, "x", cell(2, 20), catalog);
+
+    expect(framed(before, change, catalog)).toEqual({ f: ["b", "x", "c", "a"] });
+    expect(sortOf(before, change)).toBe("name");
+  });
+
+  test("中のものを手で並べ替えると、並べ替えた後の並びのまま手で並べた順になる", () => {
+    const before = nameBoard();
+
+    const change = dropAt(before, "a", cell(0, -20), catalog);
+
+    // 名前がなくても、書いた z だけで同じ並びになる
+    expect(framed(before, change)).toEqual({ f: ["a", "b", "c"] });
+    expect(sortOf(before, change)).toBe("custom");
+  });
+
+  test("中のものと外のものを一緒に入れても、中のものの並びが変わらなければ名前順のまま", () => {
+    const before = nameBoard();
+
+    // 中の a を元の場所に、外の x をその右に一緒に離す
+    const change = drop(
+      before,
+      catalog,
+      [
+        { id: id("a"), to: cell(2) },
+        { id: id("x"), to: cell(3) },
+      ],
+      { x: cell(2).x + 20, y: cell(2).y + 20 },
+      null,
+      nothingLocked,
+    );
+
+    expect(sortOf(before, change)).toBe("name");
+    expect(framed(before, change, catalog)).toEqual({ f: ["b", "x", "c", "a"] });
+  });
+
+  test("中のものを元の場所に離しても、名前順のまま", () => {
+    const before = nameBoard();
+
+    expect(sortOf(before, dropAt(before, "a", cell(2), catalog))).toBe("name");
+  });
+});
 
 describe("離したものを枠に入れる", () => {
   test("枠の外から入れると、カードの中心に近いマスの間に入る", () => {
@@ -92,6 +167,7 @@ describe("離したものを枠に入れる", () => {
     const at = cell(1, 20);
     const preview = dropPreview(
       before,
+      emptyCatalog,
       [{ id: id("x"), to: at }],
       { x: at.x + 20, y: at.y + 20 },
       nothingLocked,
@@ -107,6 +183,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("f"), to: { x: 0, y: 0 } }],
       { x: 50, y: 20 },
       id("x"),
@@ -124,6 +201,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("b"), to: { x: 3000, y: 0 } }],
       { x: 3050, y: 50 },
       null,
@@ -142,6 +220,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("x"), to: cell(1, 10) }],
       cell(1, 10),
       id("b"),
@@ -164,6 +243,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("p-top"), to: { x: 3000, y: 0 } }],
       { x: 3050, y: 50 },
       null,
@@ -178,6 +258,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("g"), to: cell(0, 10) }],
       cell(0, 10),
       null,
@@ -194,6 +275,7 @@ describe("離したものを枠に入れる", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("x"), to: cell(1, 10) }],
       cell(1, 10),
       null,
@@ -212,17 +294,19 @@ test("枠の中の束を解くと、中のカードは同じ枠に残る", () =>
     card("b", { z: 1, pile: "p" }),
   );
 
-  expect(framed(before, dissolve(before, [id("p")]))).toEqual({ f: ["a", "b"] });
+  expect(framed(before, dissolve(before, emptyCatalog, [id("p")]))).toEqual({ f: ["a", "b"] });
 });
 
 describe("枠を消す", () => {
   test("中のものは消さず、描いていた位置のまま枠の外に出す", () => {
     const before = board();
-    const drawn = new Map(interpretCanvas(before).items.map((i) => [i.id, i.position]));
+    const drawn = new Map(
+      interpretCanvas(before, emptyCatalog).items.map((i) => [i.id, i.position]),
+    );
 
-    const after = applyChange(before, remove(before, [id("f")]));
+    const after = applyChange(before, remove(before, emptyCatalog, [id("f")]));
 
-    expect(interpretCanvas(after).frames).toEqual([]);
+    expect(interpretCanvas(after, emptyCatalog).frames).toEqual([]);
     expect(after.objects.map((o) => [o.id, o.position])).toEqual(
       ["a", "b", "c", "x"].map((n) => [n, drawn.get(id(n))]),
     );
@@ -231,7 +315,7 @@ describe("枠を消す", () => {
   test("一緒に選んでいた中のものは消す", () => {
     const before = board();
 
-    const after = applyChange(before, remove(before, [id("f"), id("b")]));
+    const after = applyChange(before, remove(before, emptyCatalog, [id("f"), id("b")]));
 
     expect(after.objects.map((o) => o.id)).toEqual(["a", "c", "x"]);
   });

@@ -1,6 +1,6 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { FrameColor } from "@/features/canvas/domain/frame-color";
+import type { FrameSettings } from "@/features/canvas/domain/frame-settings";
 import type { Position } from "@/features/canvas/domain/position";
 
 // Yjs のドキュメントに持つそのままの形。読んだ値と、これから書く値の両方に使う。
@@ -45,10 +45,7 @@ export type RawPile = RawObjectBase<"pile"> & {
  * 中のものの位置と枠の大きさは持たず、読み替えるときに中のものから決める。
  * 枠の中の並ぶ順は、中のものの z で決める。
  */
-export type RawFrame = RawObjectBase<"frame"> & {
-  readonly name: string;
-  readonly color: FrameColor;
-};
+export type RawFrame = RawObjectBase<"frame"> & FrameSettings;
 
 /** キャンバスに置くもの。種類は kind で見分ける。 */
 export type RawCanvasObject = RawCard | RawPile | RawFrame;
@@ -58,5 +55,5 @@ type WithoutId<O> = O extends unknown ? Omit<O, "id"> : never;
 /** id を除いた中身。Yjs のドキュメントで id を鍵にして持つ中身。 */
 export type RawObjectFields = WithoutId<RawCanvasObject>;
 
-/** ボードの中身。ボードの名前などは backend が持ち、中身は collab の Yjs のドキュメントが持つ。 */
+/** Yjs のドキュメントに持つ、ボードの中身。ボードの名前などは backend が持つ。 */
 export type RawCanvas = { readonly objects: readonly RawCanvasObject[] };

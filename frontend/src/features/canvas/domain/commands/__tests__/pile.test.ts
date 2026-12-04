@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { card, drawn, id, newIds, pile, raw } from "@/features/canvas/domain/__tests__/fixtures";
+import {
+  card,
+  drawn,
+  id,
+  newIds,
+  pile,
+  raw,
+  emptyCatalog,
+} from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { dissolve, drop, dropTargetAt, gather } from "@/features/canvas/domain/commands/pile";
 import { PILE_STEP } from "@/features/canvas/domain/layout";
@@ -16,6 +24,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("a"), to: { x: 210, y: 5 } }],
       { x: 260, y: 50 },
       id("b"),
@@ -39,6 +48,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("c"), to: { x: 0, y: 0 } }],
       { x: 50, y: 50 },
       id("p"),
@@ -58,6 +68,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("a"), to: { x: 210, y: 5 } }],
       { x: 260, y: 50 },
       id("b"),
@@ -73,6 +84,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("a"), to: { x: 210, y: 5 } }],
       { x: 260, y: 50 },
       null,
@@ -98,6 +110,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("q"), to: { x: 0, y: 0 } }],
       { x: 50, y: 50 },
       id("p"),
@@ -117,6 +130,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("b"), to: { x: 500, y: 0 } }],
       { x: 550, y: 50 },
       null,
@@ -134,6 +148,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("a"), to: { x: 0, y: 40 } }],
       { x: 50, y: 50 },
       null,
@@ -152,6 +167,7 @@ describe("落とす", () => {
         card("c", { pile: "p" }),
         card("d", { z: 1, pile: "p" }),
       ),
+      emptyCatalog,
     );
 
     expect(dropTargetAt(canvas, [id("d")], { x: 120, y: 50 }, new Set())?.id).toBe("b");
@@ -172,6 +188,7 @@ describe("落とす", () => {
 
     const change = drop(
       before,
+      emptyCatalog,
       [{ id: id("a"), to: { x: 200, y: 0 } }],
       { x: 250, y: 50 },
       id("b"),
@@ -196,7 +213,7 @@ describe("まとめる", () => {
       card("e", { x: 900, z: 4 }),
     );
 
-    const change = gather(before, [id("a"), id("b"), id("p")], newIds());
+    const change = gather(before, emptyCatalog, [id("a"), id("b"), id("p")], newIds());
 
     // まとめた束は、置いたものとしていちばん上に重なる
     expect(drawn(before, change)).toEqual(["e", ["b", "c", "d", "a"]]);
@@ -209,7 +226,7 @@ describe("まとめる", () => {
   test("まとめるものが 1 つなら何もしない", () => {
     const before = raw(card("a"), card("b", { x: 300 }));
 
-    expect(gather(before, [id("a")])).toEqual({ add: [], update: [], remove: [] });
+    expect(gather(before, emptyCatalog, [id("a")])).toEqual({ add: [], update: [], remove: [] });
   });
 });
 
@@ -221,7 +238,7 @@ test("束を解くと、中のカードは描いていた位置と上下のま�
     card("c", { x: 500, z: 1 }),
   );
 
-  const change = dissolve(before, [id("p")]);
+  const change = dissolve(before, emptyCatalog, [id("p")]);
 
   expect(drawn(before, change)).toEqual(["c", "b", "a"]);
   expect(applyChange(before, change).objects.map((o) => o.position)).toEqual([

@@ -39,8 +39,9 @@ export function useCanvasClipboard({
     const objects = withNewIds(await readClipboardObjects());
     if (objects.length === 0) return;
     edit.paste(objects, at);
-    // 貼り付けたものはまだキャンバスに届いていないので、貼り付けたものだけを読み替えて、束に入っていないものを選ぶ
-    const pasted = interpretCanvas({ objects });
+    // 貼り付けたものはまだキャンバスに届いていないので、貼り付けたものだけを読み替えて、束に入っていないものを選ぶ。
+    // 選ぶものを知りたいだけで、枠の中の並び順は関わらないので、カタログは空で渡す
+    const pasted = interpretCanvas({ objects }, new Map());
     select([...pasted.frames, ...pasted.items].map((o) => o.id));
   };
 

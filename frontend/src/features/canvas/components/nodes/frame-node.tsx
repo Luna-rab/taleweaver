@@ -1,6 +1,13 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
-import { ChevronDownIcon, PaletteIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import {
+  ArrowDownAZIcon,
+  ChevronDownIcon,
+  Columns3Icon,
+  PaletteIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -15,8 +22,10 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Slider, SliderLabel } from "@/components/ui/slider";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import { FRAME_COLORS, type FrameColor } from "@/features/canvas/domain/frame-color";
+import { FRAME_SORTS, type FrameSort } from "@/features/canvas/domain/frame-sort";
 import { frameColors } from "@/features/canvas/frame-colors";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
@@ -29,7 +38,7 @@ import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
  * 右クリックしたりできるようにする。
  */
 export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNode<Frame>>) {
-  const { renameFrame, recolorFrame, remove } = useCanvasEdit();
+  const { renameFrame, recolorFrame, setFrameColumns, sortFrame, remove } = useCanvasEdit();
   const [editing, setEditing] = useState(false); // ほかの人がドラッグしている枠は、帯も名前のところも押せないようにする
   const grab = draggable && "pointer-events-auto cursor-grab";
   return (
@@ -111,6 +120,29 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <ArrowDownAZIcon />
+                    並び順
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={data.sort}
+                      onValueChange={(sort: FrameSort) => sortFrame(data, sort)}
+                    >
+                      {FRAME_SORTS.map((sort) => (
+                        <DropdownMenuRadioItem key={sort} value={sort} closeOnClick>
+                          {sortLabels[sort]}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
+                <ColumnsSlider
+                  columns={data.columns}
+                  onCommit={(columns) => setFrameColumns(data, columns)}
+                />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => remove([data])}>
                   <Trash2Icon />
@@ -122,5 +154,51 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
         </legend>
       </fieldset>
     </div>
+  );
+}
+
+const sortLabels = { custom: "カスタム順", name: "名前順" } satisfies Record<FrameSort, string>;
+
+/** つまみが 1 つのスライダーの値。Base UI は、つまみの数によらず配列か数で渡してくる。 */
+const thumb = (value: number | readonly number[]) => (typeof value === "number" ? value : value[0]);
+
+/** スライダーの右の端。ここまで動かすと、横の枚数を決めずに 1 行に並べる。 */
+const UNLIMITED = 21;
+
+/**
+ * 横の枚数を選ぶスライダー。動かしている間は数だけを変え、離したときに書く。
+ * 動かすたびに書くと、元に戻す履歴が 1 目盛りずつ積まれるため。
+ */
+function ColumnsSlider({
+  columns,
+  onCommit,
+}: {
+  columns: number | null;
+  onCommit: (columns: number | null) => void;
+}) {
+  // ドラッグしている間だけ、つまみの位置を持つ。それ以外は枠の値を出し、ほかの人が変えた数もすぐ出す
+  const [dragging, setDragging] = useState<number | null>(null);
+  const shown = dragging ?? (columns === null ? UNLIMITED : Math.min(columns, UNLIMITED - 1));
+  return (
+    <Slider
+      className="nodrag flex flex-col gap-2 px-1.5 py-1.5"
+      min={1}
+      max={UNLIMITED}
+      value={[shown]}
+      onValueChange={(value) => setDragging(thumb(value))}
+      onValueCommitted={(value) => {
+        const committed = thumb(value);
+        setDragging(null);
+        onCommit(committed === UNLIMITED ? null : committed);
+      }}
+    >
+      <div className="flex items-center justify-between text-sm">
+        <SliderLabel className="flex items-center gap-1.5">
+          <Columns3Icon className="size-4 text-muted-foreground" />
+          横の枚数
+        </SliderLabel>
+        <span className="tabular-nums">{shown === UNLIMITED ? "∞" : shown}</span>
+      </div>
+    </Slider>
   );
 }

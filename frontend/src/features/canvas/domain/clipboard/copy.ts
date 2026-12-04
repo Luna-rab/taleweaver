@@ -6,6 +6,7 @@ import {
   frameMembers,
   pileContaining,
 } from "@/features/canvas/domain/canvas/queries";
+import { frameSettingsOf } from "@/features/canvas/domain/frame-settings";
 import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 
 /**
@@ -31,7 +32,7 @@ export function copyOf(canvas: Canvas, objects: readonly CanvasObject[]): RawCan
   return objects.flatMap((o): RawCanvasObject[] => {
     if (o.kind !== "frame") return insideCopied(o.id) ? [] : itemOf(o, null);
     return [
-      { id: o.id, kind: "frame", position: o.position, z: 0, name: o.name, color: o.color },
+      { ...frameSettingsOf(o), id: o.id, kind: "frame", position: o.position, z: 0 },
       ...frameMembers(canvas, o).flatMap((i) => itemOf(i, o.id)),
     ];
   });

@@ -32,8 +32,8 @@ export const frameContaining = (canvas: Canvas, id: CanvasObjectId): Frame | und
 
 /** 枠に入っているカードと束を、枠の中の並ぶ順に並べたもの。 */
 export const frameMembers = (canvas: Canvas, frame: Frame): CanvasItem[] => {
-  const members = new Set(frame.members);
-  return canvas.items.filter((i) => members.has(i.id));
+  const byId = new Map(canvas.items.map((i) => [i.id, i]));
+  return frame.members.flatMap((id) => byId.get(id) ?? []);
 };
 
 /** point にある枠のうち、いちばん上のもの。except に入れたものは見ない。 */

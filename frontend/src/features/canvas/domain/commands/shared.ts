@@ -1,6 +1,7 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { drawOrder, pileById } from "@/features/canvas/domain/canvas/queries";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import {
   applyChange,
   type CanvasChange,
@@ -20,14 +21,24 @@ import { raise } from "@/features/canvas/domain/raw/stack-order";
  */
 export function raiseAsDrawn<O extends { readonly id: CanvasObjectId }>(
   raw: RawCanvas,
+  catalog: CardCatalog,
   objects: readonly O[],
 ): (O & { readonly z: number })[] {
-  const order = new Map(drawOrder(interpretCanvas(raw)).map((i, index) => [i.id, index]));
+  const order = new Map(drawOrder(interpretCanvas(raw, catalog)).map((i, index) => [i.id, index]));
   return raise(
     objects.map((o) => ({ ...o, z: order.get(o.id) ?? -1 })),
     raw.objects,
   );
 }
+
+/**
+ * 枠の中のものに、order の並びのまま、いちばん上に重なる z を振る。枠の中の並ぶ順は z で決めるため。
+ */
+export const restack = <I>(order: readonly I[], raw: RawCanvas) =>
+  raise(
+    order.map((item, index) => ({ item, z: index })),
+    raw.objects,
+  );
 
 /**
  * 変更の後始末。どの操作も、書く前にこれを通す。
@@ -36,9 +47,9 @@ export function raiseAsDrawn<O extends { readonly id: CanvasObjectId }>(
  * - 枠の中のものの位置を、枠の中に並べた位置に書き直す。枠が消えたのに中のものが残ったとき
  *   （枠を消すのと同時に、ほかの人がその枠にカードを入れたとき）に、枠のあった場所に描くため。
  */
-export function tidy(raw: RawCanvas, change: CanvasChange): CanvasChange {
+export function tidy(raw: RawCanvas, catalog: CardCatalog, change: CanvasChange): CanvasChange {
   const after = applyChange(raw, change);
-  const canvas = interpretCanvas(after);
+  const canvas = interpretCanvas(after, catalog);
   const lonely = after.objects.flatMap((o) => {
     if (o.kind !== "pile") return [];
     const cards = pileById(canvas, o.id)?.cards ?? [];
@@ -54,12 +65,15 @@ export function tidy(raw: RawCanvas, change: CanvasChange): CanvasChange {
     ),
     remove: lonely.map(({ pile }) => pile.id),
   });
-  return combine(untangled, { ...noChange, update: settle(applyChange(raw, untangled)) });
+  return combine(untangled, {
+    ...noChange,
+    update: settle(applyChange(raw, untangled), catalog),
+  });
 }
 
 /** 枠の中のものと、その中の束のカードのうち、生の位置が並べた位置と違うものを書き直す。 */
-function settle(raw: RawCanvas): ObjectPatch[] {
-  const canvas = interpretCanvas(raw);
+function settle(raw: RawCanvas, catalog: CardCatalog): ObjectPatch[] {
+  const canvas = interpretCanvas(raw, catalog);
   const framed = new Set(canvas.frames.flatMap((f) => f.members));
   const stored = new Map(raw.objects.map((o) => [o.id, o.position]));
   return drawOrder({ ...canvas, items: canvas.items.filter((i) => framed.has(i.id)) })

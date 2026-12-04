@@ -13,6 +13,7 @@ import {
   itemAt,
   topLevelAmong,
 } from "@/features/canvas/domain/canvas/queries";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import { move } from "@/features/canvas/domain/commands/arrange";
 import { enterFrame } from "@/features/canvas/domain/commands/frame";
 import type { Move } from "@/features/canvas/domain/commands/move";
@@ -83,13 +84,14 @@ export function dropTargetAt(
  */
 export function drop(
   raw: RawCanvas,
+  catalog: CardCatalog,
   moves: readonly Move[],
   point: Position,
   armed: CanvasObjectId | null,
   locked: ReadonlySet<CanvasObjectId>,
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
-  const canvas = interpretCanvas(raw);
+  const canvas = interpretCanvas(raw, catalog);
   const landing = landingAt(
     canvas,
     moves.map((m) => m.id),
@@ -98,11 +100,11 @@ export function drop(
   );
   if (landing.kind === "same-pile") return noChange;
   if (landing.kind === "join" && landing.target.id === armed) {
-    return join(raw, moves, landing.target, newId);
+    return join(raw, catalog, moves, landing.target, newId);
   }
   return landing.frame === undefined
-    ? move(raw, moves)
-    : enterFrame(raw, canvas, landing.frame, moves, point);
+    ? move(raw, catalog, moves)
+    : enterFrame(raw, catalog, canvas, landing.frame, moves, point);
 }
 
 /**
@@ -111,11 +113,12 @@ export function drop(
  */
 export function dropPreview(
   raw: RawCanvas,
+  catalog: CardCatalog,
   moves: readonly Move[],
   point: Position,
   locked: ReadonlySet<CanvasObjectId>,
 ): Canvas {
-  return interpretCanvas(applyChange(raw, drop(raw, moves, point, null, locked)));
+  return interpretCanvas(applyChange(raw, drop(raw, catalog, moves, point, null, locked)), catalog);
 }
 
 /**
@@ -125,13 +128,15 @@ export function dropPreview(
  */
 export function gather(
   raw: RawCanvas,
+  catalog: CardCatalog,
   ids: readonly CanvasObjectId[],
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
-  const [bottom, ...rest] = topLevelAmong(interpretCanvas(raw), ids);
+  const [bottom, ...rest] = topLevelAmong(interpretCanvas(raw, catalog), ids);
   if (bottom === undefined || rest.length === 0) return noChange;
   return join(
     raw,
+    catalog,
     rest.map((i) => ({ id: i.id, to: i.position })),
     bottom,
     newId,
@@ -141,11 +146,12 @@ export function gather(
 /** ドラッグしたものを target の上に重ねて、1 つの束にする。 */
 function join(
   raw: RawCanvas,
+  catalog: CardCatalog,
   moves: readonly Move[],
   target: CanvasItem,
   newId: () => CanvasObjectId,
 ): CanvasChange {
-  const canvas = interpretCanvas(raw);
+  const canvas = interpretCanvas(raw, catalog);
   const ids = new Set(moves.map((m) => m.id));
   const dragged = drawOrder(canvas).filter((i) => ids.has(i.id));
   // 束とその中のカードを両方ドラッグすると、同じカードが 2 回入るので 1 回にする
@@ -154,7 +160,7 @@ function join(
       dragged.flatMap((i) => (i.kind === "pile" ? i.cards : [i])).map((c) => [c.id, c]),
     ).values(),
   ];
-  const raisedCards = raiseAsDrawn(raw, joining);
+  const raisedCards = raiseAsDrawn(raw, catalog, joining);
 
   // 相手が束なら、その束に入れる。カードなら、そのカードの位置に新しい束を作り、相手を下にする。
   // どちらも、束は置いたものとしていちばん上に重ねる。ただし相手が枠の中にいたら、枠の中の並びで相手のいた場所に
@@ -176,7 +182,7 @@ function join(
   const positions = memberPositions([...into.bottom, ...raisedCards], pile.position);
   const zOf = new Map(raisedCards.map((c) => [c.id, c.z]));
 
-  return tidy(raw, {
+  return tidy(raw, catalog, {
     add: into.isNew ? [pile] : [],
     update: [
       ...(into.isNew ? [] : [{ id: pile.id, z: pile.z }]),
@@ -197,8 +203,12 @@ function join(
  * 束を解き、中のカードを、描いていた位置のまま、ばらばらのカードに戻す。
  * 枠の中の束なら、中のカードは同じ枠に残り、枠の中の並びの終わりに並ぶ。
  */
-export function dissolve(raw: RawCanvas, piles: readonly CanvasObjectId[]): CanvasChange {
-  const canvas = interpretCanvas(raw);
+export function dissolve(
+  raw: RawCanvas,
+  catalog: CardCatalog,
+  piles: readonly CanvasObjectId[],
+): CanvasChange {
+  const canvas = interpretCanvas(raw, catalog);
   const dissolving = topLevelAmong(canvas, piles).flatMap((i) => (i.kind === "pile" ? [i] : []));
   const frameOf = new Map(
     dissolving.flatMap((p) => {
@@ -208,9 +218,10 @@ export function dissolve(raw: RawCanvas, piles: readonly CanvasObjectId[]): Canv
   );
   const raised = raiseAsDrawn(
     raw,
+    catalog,
     dissolving.flatMap((p) => p.cards),
   );
-  return tidy(raw, {
+  return tidy(raw, catalog, {
     add: [],
     update: raised.map((c) => ({
       id: c.id,

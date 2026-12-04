@@ -2,7 +2,9 @@ import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import { DEFAULT_FRAME_COLOR, FRAME_COLORS } from "@/features/canvas/domain/frame-color";
+import { FRAME_COLORS } from "@/features/canvas/domain/frame-color";
+import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
+import { FRAME_SORTS } from "@/features/canvas/domain/frame-sort";
 import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
 
 /** キャンバスの上の位置。Yjs のドキュメント・クリップボード・awareness で共通に使う。 */
@@ -35,7 +37,10 @@ const objectFields = z.discriminatedUnion("kind", [
     name: z.string(),
     // 色を持つ前に書いた枠と、新しい版のクライアントが足した知らない色は、決まった色で描く。
     // 知らない色で枠ごと読み飛ばすと、中のものが枠から出てしまうため
-    color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_COLOR),
+    color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_SETTINGS.color),
+    // 横の枚数と並び順を持つ前に書いた枠も、新しい枠と同じく並べる
+    columns: z.number().int().min(1).nullable().catch(DEFAULT_FRAME_SETTINGS.columns),
+    sort: z.enum(FRAME_SORTS).catch(DEFAULT_FRAME_SETTINGS.sort),
   }),
 ]) satisfies z.ZodType<RawObjectFields>;
 

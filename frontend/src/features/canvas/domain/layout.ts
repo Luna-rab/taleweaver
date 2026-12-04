@@ -18,8 +18,6 @@ export const pileSize = (count: number) => ({
 /** 描く大きさ。 */
 export type Size = { readonly width: number; readonly height: number };
 
-/** 枠の 1 行に並べる数。並べる数を決めておき、中のものが増えたら枠を下に伸ばす。 */
-export const FRAME_COLUMNS = 6;
 /** 枠の上の、名前と枚数を出し、つかんで動かすところの高さ。枠の上の線は、この高さの真ん中を通る。 */
 export const FRAME_HEADER = 32;
 /** 枠の縁と中のものの間、中のもの同士の間。 */
@@ -27,15 +25,17 @@ export const FRAME_GAP = 16;
 
 /**
  * 枠の中のものを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。
- * 左から FRAME_COLUMNS 個ずつ並べ、行の高さはその行でいちばん高いもの（束）に合わせる。
+ * 左から columns 個ずつ並べ、行の高さはその行でいちばん高いもの（束）に合わせる。columns が null なら 1 行に並べる。
  * 空の枠は、カード 1 枚分の場所を空けて描く。
  */
 export function frameLayout<M>(
   members: readonly { readonly member: M; readonly size: Size }[],
   at: Position,
+  columns: number | null,
 ): { readonly cells: { readonly member: M; readonly position: Position }[]; readonly size: Size } {
-  const rows = Array.from({ length: Math.ceil(members.length / FRAME_COLUMNS) }, (_, r) =>
-    members.slice(r * FRAME_COLUMNS, (r + 1) * FRAME_COLUMNS),
+  const limit = Math.max(1, columns ?? members.length);
+  const rows = Array.from({ length: Math.ceil(members.length / limit) }, (_, r) =>
+    members.slice(r * limit, (r + 1) * limit),
   );
   const heights = rows.map((row) => Math.max(...row.map((m) => m.size.height)));
   const top = (r: number) =>
@@ -43,7 +43,7 @@ export function frameLayout<M>(
     FRAME_HEADER +
     FRAME_GAP +
     heights.slice(0, r).reduce((sum, h) => sum + h + FRAME_GAP, 0);
-  const columns = Math.max(1, Math.min(members.length, FRAME_COLUMNS));
+  const widest = Math.max(1, Math.min(members.length, limit));
   const contentHeight =
     rows.length === 0
       ? CARD_HEIGHT
@@ -56,7 +56,7 @@ export function frameLayout<M>(
       })),
     ),
     size: {
-      width: columns * CARD_WIDTH + (columns + 1) * FRAME_GAP,
+      width: widest * CARD_WIDTH + (widest + 1) * FRAME_GAP,
       height: FRAME_HEADER + contentHeight + 2 * FRAME_GAP,
     },
   };

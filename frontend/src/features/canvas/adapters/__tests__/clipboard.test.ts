@@ -22,6 +22,8 @@ const frame: RawFrame = {
   z: 0,
   name: "メインデッキ",
   color: "sky",
+  columns: null,
+  sort: "name",
 };
 
 const pile: RawPile = {

@@ -1,7 +1,8 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { FrameColor } from "@/features/canvas/domain/frame-color";
+import type { FrameSettings } from "@/features/canvas/domain/frame-settings";
 import type { Position } from "@/features/canvas/domain/position";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import { withoutUndefined } from "@/lib/without-undefined";
 
 /** オブジェクトの欄のうち、書き換えるものだけ。書かない欄は、他人が同時に変えても残る。 */
 export type ObjectPatch = {
@@ -10,9 +11,7 @@ export type ObjectPatch = {
   readonly z?: number;
   readonly pile?: CanvasObjectId | null;
   readonly frame?: CanvasObjectId | null;
-  readonly name?: string;
-  readonly color?: FrameColor;
-};
+} & Partial<FrameSettings>;
 
 /** 1 回の操作でキャンバスに書く変更。まとめて 1 つの変更として他人に送り、元に戻すときも 1 回で戻す。 */
 export type CanvasChange = {
@@ -38,7 +37,9 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
   const patch = (o: RawCanvasObject): RawCanvasObject =>
     change.update
       .filter((p) => p.id === o.id)
-      .reduce<RawCanvasObject>((acc, { id: _id, position, z, pile, frame, name, color }) => {
+      .reduce<RawCanvasObject>((acc, p) => {
+        // 残りは枠の設定。設定を足しても、ここを直さずに書く
+        const { id: _id, position, z, pile, frame, ...settings } = p;
         const patched = {
           ...acc,
           ...(position === undefined ? {} : { position }),
@@ -55,11 +56,7 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
           case "pile":
             return { ...patched, ...(frame === undefined ? {} : { frame }) };
           case "frame":
-            return {
-              ...patched,
-              ...(name === undefined ? {} : { name }),
-              ...(color === undefined ? {} : { color }),
-            };
+            return { ...patched, ...withoutUndefined<FrameSettings>(settings) };
         }
       }, o);
   return {

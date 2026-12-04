@@ -1,6 +1,9 @@
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
+import type { FrameSort } from "@/features/canvas/domain/frame-sort";
 import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
 import type {
   RawCanvas,
@@ -50,26 +53,44 @@ export const pile = (
   frame: idOrNull(frame),
 });
 
-export const frame = (name: string, { x = 0, y = 0, z = 0 } = {}): RawFrame => ({
+export const frame = (
+  name: string,
+  {
+    x = 0,
+    y = 0,
+    z = 0,
+    columns = DEFAULT_FRAME_SETTINGS.columns,
+    sort = DEFAULT_FRAME_SETTINGS.sort,
+  }: { x?: number; y?: number; z?: number; columns?: number | null; sort?: FrameSort } = {},
+): RawFrame => ({
+  ...DEFAULT_FRAME_SETTINGS,
   id: id(name),
   kind: "frame",
   position: { x, y },
   z,
   name: `枠 ${name}`,
-  color: "gray",
+  columns,
+  sort,
 });
 
 export const raw = (...objects: RawCanvas["objects"]): RawCanvas => ({ objects });
 
-/** 変更を書いた後に描くもの。束は中のカードの名前を下から並べる。 */
-export function drawn(before: RawCanvas, change: CanvasChange) {
-  const canvas = interpretCanvas(applyChange(before, change));
+/** どのカードもカタログにない。並び順に関わらないテストで使う。 */
+export const emptyCatalog: CardCatalog = new Map();
+
+/** cardId をキーに名前を渡して作るカタログ。 */
+export const catalogOf = (names: Record<string, string>): CardCatalog =>
+  new Map(Object.entries(names).map(([cardId, name]) => [CardId(cardId), { name }]));
+
+/** 変更を書いた後に描くもの。束は中のカードの id を下から並べる。 */
+export function drawn(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
+  const canvas = interpretCanvas(applyChange(before, change), catalog);
   return canvas.items.map((i) => (i.kind === "pile" ? i.cards.map((c) => c.id) : i.id));
 }
 
 /** 変更を書いた後の、枠ごとの中のもの。並ぶ順。 */
-export function framed(before: RawCanvas, change: CanvasChange) {
-  const canvas = interpretCanvas(applyChange(before, change));
+export function framed(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
+  const canvas = interpretCanvas(applyChange(before, change), catalog);
   return Object.fromEntries(canvas.frames.map((f) => [f.id, f.members]));
 }
 

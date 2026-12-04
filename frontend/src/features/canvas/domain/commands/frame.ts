@@ -6,21 +6,24 @@ import {
   pileContaining,
   sizeOf,
 } from "@/features/canvas/domain/canvas/queries";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { tidy } from "@/features/canvas/domain/commands/shared";
+import { restack, tidy } from "@/features/canvas/domain/commands/shared";
 import { CARD_WIDTH, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import { type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
-import { raise } from "@/features/canvas/domain/raw/stack-order";
 
 /**
  * ドラッグしたものを、マウスの先が point の位置で枠に入れる。並びのどこに入れるかは before で決める。
  * 同じ枠の中のものなら、並び替える。束の中のカードは、束から出して枠に入れる。
  * 枠の中の並ぶ順は z で決めるので、枠の中のものすべての z を、並べた順に書き直す。
+ * 名前順の枠では、外から入れたものは名前の位置に入り、名前順のまま変えない。枠の中のものを手で並べ替えたら、
+ * 並べ替えた後の並びのまま、手で並べた順（custom）にする。
  */
 export function enterFrame(
   raw: RawCanvas,
+  catalog: CardCatalog,
   canvas: Canvas,
   frame: Frame,
   moves: readonly Move[],
@@ -53,18 +56,26 @@ export function enterFrame(
           cells.findIndex((c) => c.id === held.id),
         ).filter((i) => !ids.has(i.id)).length;
   const order = [...staying.slice(0, at), ...entering, ...staying.slice(at)];
-  const raised = raise(
-    order.map((item, index) => ({ item, z: index })),
-    raw.objects,
-  );
-  return tidy(raw, {
+  const raised = restack(order, raw);
+  // 前から枠の中にあったものどうしの並びが変わった。外から入れたものは比べない。名前の位置に入り、
+  // 枠の中のものと一緒にドラッグしても並べ替えたことにはしないため
+  const members = new Set(cells.map((c) => c.id));
+  const reordered =
+    frame.sort !== "custom" &&
+    order
+      .filter((item) => members.has(item.id))
+      .some((item, index) => cells[index]?.id !== item.id);
+  return tidy(raw, catalog, {
     ...noChange,
-    update: raised.map(({ item, z }) => ({
-      id: item.id,
-      z,
-      frame: frame.id,
-      ...(item.kind === "card" ? { pile: null } : {}),
-    })),
+    update: [
+      ...raised.map(({ item, z }) => ({
+        id: item.id,
+        z,
+        frame: frame.id,
+        ...(item.kind === "card" ? { pile: null } : {}),
+      })),
+      ...(reordered ? [{ id: frame.id, sort: "custom" as const }] : []),
+    ],
   });
 }
 
