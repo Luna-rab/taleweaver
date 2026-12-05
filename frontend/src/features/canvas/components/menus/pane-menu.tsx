@@ -1,4 +1,4 @@
-import { ClipboardPasteIcon } from "lucide-react";
+import { ClipboardPasteIcon, FrameIcon } from "lucide-react";
 
 import { Shortcut } from "@/components/shortcut";
 import {
@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/context-menu";
 
 /** キャンバスの何もないところを右クリックしたときのメニューの中身。ContextMenu の中に置く。 */
-export function PaneMenu({ onPaste }: { onPaste: () => void }) {
+export function PaneMenu({ onPaste, onAddFrame }: { onPaste: () => void; onAddFrame: () => void }) {
   return (
     <ContextMenuContent>
       <ContextMenuItem onClick={onPaste}>
@@ -17,6 +17,10 @@ export function PaneMenu({ onPaste }: { onPaste: () => void }) {
         <ContextMenuShortcut>
           <Shortcut keys="mod+v" />
         </ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onClick={onAddFrame}>
+        <FrameIcon />
+        枠を作る
       </ContextMenuItem>
     </ContextMenuContent>
   );

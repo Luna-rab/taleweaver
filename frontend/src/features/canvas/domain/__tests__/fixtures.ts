@@ -1,12 +1,22 @@
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
+import type { FrameSort } from "@/features/canvas/domain/frame-sort";
 import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
-import type { RawCanvas, RawCard, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
+import type {
+  RawCanvas,
+  RawCard,
+  RawFrame,
+  RawPile,
+} from "@/features/canvas/domain/raw/raw-canvas";
 
 // domain のテストで使う、生の値の組み立て方。
 
 export const id = CanvasObjectId;
+
+const idOrNull = (name: string | null) => (name === null ? null : id(name));
 
 export const card = (
   name: string,
@@ -15,29 +25,73 @@ export const card = (
     y = 0,
     z = 0,
     pile = null,
-  }: { x?: number; y?: number; z?: number; pile?: string | null } = {},
+    frame = null,
+  }: { x?: number; y?: number; z?: number; pile?: string | null; frame?: string | null } = {},
 ): RawCard => ({
   id: id(name),
   kind: "card",
   cardId: CardId(`card-${name}`),
   position: { x, y },
   z,
-  pile: pile === null ? null : id(pile),
+  pile: idOrNull(pile),
+  frame: idOrNull(frame),
 });
 
-export const pile = (name: string, { x = 0, y = 0, z = 0 } = {}): RawPile => ({
+export const pile = (
+  name: string,
+  {
+    x = 0,
+    y = 0,
+    z = 0,
+    frame = null,
+  }: { x?: number; y?: number; z?: number; frame?: string | null } = {},
+): RawPile => ({
   id: id(name),
   kind: "pile",
   position: { x, y },
   z,
+  frame: idOrNull(frame),
+});
+
+export const frame = (
+  name: string,
+  {
+    x = 0,
+    y = 0,
+    z = 0,
+    columns = DEFAULT_FRAME_SETTINGS.columns,
+    sort = DEFAULT_FRAME_SETTINGS.sort,
+  }: { x?: number; y?: number; z?: number; columns?: number | null; sort?: FrameSort } = {},
+): RawFrame => ({
+  ...DEFAULT_FRAME_SETTINGS,
+  id: id(name),
+  kind: "frame",
+  position: { x, y },
+  z,
+  name: `枠 ${name}`,
+  columns,
+  sort,
 });
 
 export const raw = (...objects: RawCanvas["objects"]): RawCanvas => ({ objects });
 
-/** 変更を書いた後に描くもの。束は中のカードの名前を下から並べる。 */
-export function drawn(before: RawCanvas, change: CanvasChange) {
-  const canvas = interpretCanvas(applyChange(before, change));
+/** どのカードもカタログにない。並び順に関わらないテストで使う。 */
+export const emptyCatalog: CardCatalog = new Map();
+
+/** cardId をキーに名前を渡して作るカタログ。 */
+export const catalogOf = (names: Record<string, string>): CardCatalog =>
+  new Map(Object.entries(names).map(([cardId, name]) => [CardId(cardId), { name }]));
+
+/** 変更を書いた後に描くもの。束は中のカードの id を下から並べる。 */
+export function drawn(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
+  const canvas = interpretCanvas(applyChange(before, change), catalog);
   return canvas.items.map((i) => (i.kind === "pile" ? i.cards.map((c) => c.id) : i.id));
+}
+
+/** 変更を書いた後の、枠ごとの中のもの。並ぶ順。 */
+export function framed(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
+  const canvas = interpretCanvas(applyChange(before, change), catalog);
+  return Object.fromEntries(canvas.frames.map((f) => [f.id, f.members]));
 }
 
 /** 新しい id を p1・p2・p3 の順に振る。 */

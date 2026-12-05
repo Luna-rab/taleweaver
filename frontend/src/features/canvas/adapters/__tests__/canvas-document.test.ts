@@ -23,6 +23,7 @@ const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   position: { x, y },
   z,
   pile: null,
+  frame: null,
 });
 
 const pile = (id: string): RawPile => ({
@@ -30,6 +31,7 @@ const pile = (id: string): RawPile => ({
   kind: "pile",
   position: { x: 0, y: 0 },
   z: 0,
+  frame: null,
 });
 
 /** 今の値によらず、決まった変更を書く。 */
@@ -119,6 +121,17 @@ test("重なり順と束を持つ前に書いたカードは、いちばん下�
     );
 
   expect(readRawCanvas(doc).objects).toEqual([card("old")]);
+});
+
+test("色を持たない枠と、知らない色の枠は、灰色の枠とみなす", () => {
+  const doc = new Y.Doc();
+  const frame = { kind: "frame", position: { x: 0, y: 0 }, z: 0, name: "枠" };
+  doc.getMap("objects").set("old", new Y.Map(Object.entries(frame)));
+  doc.getMap("objects").set("future", new Y.Map(Object.entries({ ...frame, color: "gold" })));
+
+  expect(readRawCanvas(doc).objects.map((o) => (o.kind === "frame" ? o.color : undefined))).toEqual(
+    ["gray", "gray"],
+  );
 });
 
 test("他人が先に消したオブジェクトを書き換えても、何も書かない", () => {

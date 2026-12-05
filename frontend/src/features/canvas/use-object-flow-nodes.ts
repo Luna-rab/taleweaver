@@ -3,7 +3,8 @@ import { cn } from "cn";
 import { useState } from "react";
 
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
+import type { Canvas, CanvasObject, Frame, Pile } from "@/features/canvas/domain/canvas/canvas";
+import { drawOrder } from "@/features/canvas/domain/canvas/queries";
 import type { Move } from "@/features/canvas/domain/commands/move";
 import { pileSize } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
@@ -12,9 +13,15 @@ import { presenceColorClasses } from "@/features/canvas/presence-colors";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** 描くものの種類ごとのノード。ノードの type に kind を使い、nodeTypes で種類ごとのコンポーネントを選ばせる。 */
-export type ObjectFlowNode<I extends CanvasItem = CanvasItem> = I extends CanvasItem
-  ? Node<I & Record<string, unknown>, I["kind"]>
+export type ObjectFlowNode<O extends CanvasObject = CanvasObject> = O extends CanvasObject
+  ? Node<O & Record<string, unknown>, O["kind"]>
   : never;
+
+/** 描く順に並べたノード 1 つ分。parent は React Flow の親のノード（入っている枠か束）。 */
+type Placement = {
+  readonly object: CanvasObject;
+  readonly parent: Frame | Pile | null;
+};
 
 /** React Flow に持たせる、キャンバスにない状態。 */
 type NodeView = Pick<ObjectFlowNode, "id" | "position" | "selected" | "dragging" | "measured">;
@@ -30,11 +37,14 @@ const minus = (a: Position, b: Position): Position => ({ x: a.x - b.x, y: a.y - 
  * React Flow のノードには、キャンバスに持たせない状態（選択・ドラッグ中の位置・測った大きさ）だけを残す。
  * 測った大きさ（measured）を返さないと、React Flow はノードを表示しない。
  *
- * 束の中のカードは、束の子のノードにする。束を動かすと、React Flow が子も一緒に動かす。
+ * 束の中のカードは束の子のノードに、枠の中のカードと束は枠の子のノードにする。束や枠を動かすと、
+ * React Flow が子も一緒に動かす。
  * 開いている束（openPile）の中のカードだけを選んだり動かしたりでき、ほかの束の中のカードへの操作は束が受ける。
+ * 枠の中のものは、枠に入っていないものと同じく選んだり動かしたりできる。
  */
 export function useObjectFlowNodes({
   canvas,
+  preview,
   openPile,
   dropTarget,
   others,
@@ -45,6 +55,12 @@ export function useObjectFlowNodes({
   onDrop,
 }: {
   canvas: Canvas;
+  /**
+   * 自分がドラッグしている間の、今離したときのキャンバス。ドラッグしていないものはこの位置に、枠はこの大きさに描き、
+   * 離す前に並び替えた後の形を見せる。ノードの組み立て（どれを描き、どれの子にするか）は canvas で決める。
+   * ドラッグの途中で親を替えると、React Flow がドラッグしているノードの位置を見失うため。
+   */
+  preview: Canvas | null;
   openPile: CanvasObjectId | null;
   /** ドラッグしているものを離すと束になる相手。白い膜をかけて見せる。 */
   dropTarget: CanvasObjectId | null;
@@ -67,49 +83,73 @@ export function useObjectFlowNodes({
   const remoteSelection = new Map(
     others.flatMap((o) => o.selection.map((id): [string, PresenceColor] => [id, o.guest.color])),
   );
-  // 下から上へ描く順。React Flow は、親のノードが子のノードより前に並んでいることを求めるので、
-  // 束の直後に中のカードを並べる
-  const ordered = canvas.items.flatMap((item): { item: CanvasItem; parent: Pile | null }[] =>
-    item.kind === "pile"
-      ? [{ item, parent: null }, ...item.cards.map((card) => ({ item: card, parent: item }))]
-      : [{ item, parent: null }],
-  );
+  const frameOf = new Map(canvas.frames.flatMap((f) => f.members.map((m) => [m, f])));
+  // 下から上へ描く順。枠はどのカードと束よりも下に描くので先に並べる。React Flow は、親のノードが子のノードより
+  // 前に並んでいることを求めるので、束の直後に中のカードを並べる
+  const ordered: readonly Placement[] = [
+    ...canvas.frames.map((frame) => ({ object: frame, parent: null })),
+    ...canvas.items.flatMap((item): Placement[] => [
+      { object: item, parent: frameOf.get(item.id) ?? null },
+      ...(item.kind === "pile" ? item.cards.map((card) => ({ object: card, parent: item })) : []),
+    ]),
+  ];
 
-  const toNode = (
-    { item, parent }: { item: CanvasItem; parent: Pile | null },
-    index: number,
-  ): ObjectFlowNode => {
+  const previewFrames = new Map(preview?.frames.map((f) => [f.id, f]));
+  const previewById = new Map<CanvasObjectId, CanvasObject>(
+    preview === null ? [] : [...preview.frames, ...drawOrder(preview)].map((o) => [o.id, o]),
+  );
+  const shown = (o: CanvasObject) => previewById.get(o.id)?.position ?? o.position;
+  const dragging = new Set(view.flatMap((v) => (v.dragging ? [v.id] : [])));
+
+  const toNode = ({ object: item, parent }: Placement, index: number): ObjectFlowNode => {
     const v = viewById.get(item.id);
     // ほかの人がドラッグしているもの（ロック中）と、閉じた束の中のカードは、選べず、動かせず、押せない
-    const operable = !locked.has(item.id) && (parent === null || parent.id === openPile);
+    const operable =
+      !locked.has(item.id) &&
+      (parent === null || parent.kind === "frame" || parent.id === openPile);
     // ほかの人がドラッグしている間は、その人の今の位置に描く。キャンバスの上の位置で届く
     const remote = draggedByOthers.get(item.id);
-    const drawn = remote ?? item.position;
+    const drawn = remote ?? shown(item);
     // 子のノードの位置は、親の左上からのずれで渡す
-    const at = parent === null ? drawn : minus(drawn, parent.position);
-    const lifted = v?.dragging === true || remote !== undefined;
+    const at = parent === null ? drawn : minus(drawn, shown(parent));
+    // 枠はドラッグしていても持ち上げない。枠はどのカードと束よりも下に描くため
+    const lifted = item.kind !== "frame" && (v?.dragging === true || remote !== undefined);
+    // 位置が変わったら、滑らせて動かす。並び替えで場所を空けたり、落としたものがマスに収まったりするのを見せるため。
+    // ドラッグに合わせて動くもの（自分やほかの人がドラッグしているもの、その中のもの）は、遅れて付いてこないよう滑らせない
+    const grandparent = parent?.kind === "pile" ? frameOf.get(parent.id) : undefined;
+    // ほかの人がドラッグしているものは、中のものも含めて locked に入っている
+    const followsDrag =
+      dragging.has(item.id) ||
+      locked.has(item.id) ||
+      [parent, grandparent].some((p) => p != null && dragging.has(p.id));
     const selectedBy = remoteSelection.get(item.id);
     const common = {
       id: item.id,
       position: v?.dragging ? v.position : at,
       selected: operable && v?.selected,
-      selectable: operable,
+      // 枠は囲んで選ばない。枠の中のカードを囲んで選ぶと、枠にも少しかかって一緒に選ばれ、消すと枠まで消えるため。
+      // 枠は帯を押して選ぶ（canvas-view の onNodeClick）
+      selectable: operable && item.kind !== "frame",
       draggable: operable,
       dragging: v?.dragging,
       measured: v?.measured,
       // 描く順の番号を zIndex にする。ドラッグしているものは、落とす前から上に描く。
       // 落とすと動かしたものとしていちばん上に重なるので、落としたときに上下が入れ替わって見えない
       zIndex: lifted ? ordered.length + index : index,
+      ...(parent === null ? {} : { parentId: parent.id }),
       className: cn(
+        !followsDrag &&
+          "transition-[transform,width,height] duration-200 ease-out motion-reduce:transition-none",
         // ほかの人の選択の枠は、自分の選択の枠（ノードの中に引く）の外側に、ノードそのものに引く
         selectedBy !== undefined && [
           "rounded-[7px] outline-2",
-          item.kind === "pile" ? "outline-offset-8" : "outline-offset-4",
+          item.kind === "card" ? "outline-offset-4" : "outline-offset-8",
           presenceColorClasses[selectedBy].outline,
         ],
         // 押しても下にあるもの（閉じた束なら束）が受けるよう、マウスの操作を素通りさせる。
-        // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする
-        !operable && "pointer-events-none!",
+        // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする。
+        // 枠は上の帯だけで受け、中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする
+        (!operable || item.kind === "frame") && "pointer-events-none!",
         // 離すと束になる相手のカードに、薄い白の膜をかける。相手が束なら中のカードすべてにかける。
         // 束そのものは中のカードの後ろにあり、膜が隠れるため
         item.kind === "card" &&
@@ -118,26 +158,31 @@ export function useObjectFlowNodes({
       ),
     };
     switch (item.kind) {
+      case "frame": {
+        // 離した後の枚数と大きさで描く
+        const frame = previewFrames.get(item.id) ?? item;
+        return { ...common, type: "frame", data: frame, ...frame.size };
+      }
       case "pile":
         return { ...common, type: "pile", data: item, ...pileSize(item.cards.length) };
       case "card":
-        return {
-          ...common,
-          type: "card",
-          data: item,
-          ...(parent === null ? {} : { parentId: parent.id }),
-        };
+        return { ...common, type: "card", data: item };
     }
   };
   const nodes = ordered.map(toNode);
 
-  /** キャンバスの上の位置。束の中のカードのノードの位置は、束の左上からのずれなので足す。 */
+  // React Flow のノードの parentId はただの string なので、string で引く
+  const parents = new Map<string, Frame | Pile>(
+    [...canvas.frames, ...canvas.items.filter((i) => i.kind === "pile")].map((p) => [p.id, p]),
+  );
+  /** キャンバスの上の位置。束や枠の中のもののノードの位置は、親の左上からのずれなので足す。 */
   const positionOf = (n: ObjectFlowNode): Position => {
     if (n.parentId === undefined) return n.position;
-    const parent = canvas.items.find((i) => i.id === n.parentId);
-    return parent === undefined
-      ? n.position
-      : { x: parent.position.x + n.position.x, y: parent.position.y + n.position.y };
+    const parent = parents.get(n.parentId);
+    if (parent === undefined) return n.position;
+    // 親は、ドラッグ中は離した後の位置（shown）に描いている。React Flow は子の位置を、描いている親からのずれで渡す
+    const at = shown(parent);
+    return { x: at.x + n.position.x, y: at.y + n.position.y };
   };
 
   const onNodesChange: OnNodesChange<ObjectFlowNode> = (changes) => {

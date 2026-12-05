@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { startTransition, useEffect, useState } from "react";
 import * as Y from "yjs";
 
 import type { BoardId } from "@/domain/value-objects/board-id";
@@ -10,18 +11,23 @@ import {
 } from "@/features/canvas/adapters/canvas-document";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
-  type Canvas,
   type CanvasItem,
+  type CanvasObject,
+  type Frame,
   interpretCanvas,
   type Pile,
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropTargetAt } from "@/features/canvas/domain/commands/pile";
+import { dropPreview, dropTargetAt } from "@/features/canvas/domain/commands/pile";
+import type { FrameColor } from "@/features/canvas/domain/frame-color";
+import type { FrameSort } from "@/features/canvas/domain/frame-sort";
 import type { Position } from "@/features/canvas/domain/position";
 import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
-import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import { cachedCardCatalog, cardIdsOf, useCardCatalog } from "@/features/canvas/use-card-catalog";
 import { usePresence } from "@/features/canvas/use-presence";
+import { loadCards } from "@/features/catalog/use-card";
 import { type Awareness, openDocument } from "@/infrastructure/collab/collab";
 
 /**
@@ -31,40 +37,59 @@ import { type Awareness, openDocument } from "@/infrastructure/collab/collab";
  * presence で、ほかの人のカーソル・選択・ドラッグを読み、自分のものを配る。
  * 自分の操作は元に戻し、やり直せる。履歴はボードを開いている間だけ持ち、開き直すと消える。
  * ボードを替えるときは、呼ぶ側が key で描き直す。前のボードのキャンバスを次のボードの id で書かないため。
+ * 置いたカードの情報（catalog）を読み終えるまでは描画を止めるので、呼ぶ側が Suspense で囲む。
  */
 export function useCanvas(boardId: BoardId) {
   const [opened, setOpened] = useState<{
     doc: Y.Doc;
     history: Y.UndoManager;
     awareness: Awareness;
-    canvas: Canvas;
+    raw: RawCanvas;
   } | null>(null);
+  const client = useQueryClient();
   // 同期し終えるまではキャンバスを描かないので、ほかの人の状態もそれまで配らない
   const presence = usePresence(opened?.awareness ?? null);
+  const { canvas, catalog } = useInterpretedCanvas(opened?.raw ?? null);
 
   useEffect(() => {
     const doc = new Y.Doc();
     const history = createHistory(doc);
-    // onChange は同期し終えてから呼ばれるので、そのときには connection が入っている。
-    // キャンバスはドキュメントが変わったときだけ読み替える。ほかの人のカーソルが動くたびに読み替えないため
-    const connection = openDocument(boardId, doc, () =>
-      setOpened({
-        doc,
-        history,
-        awareness: connection.awareness,
-        canvas: interpretCanvas(readRawCanvas(doc)),
-      }),
-    );
+    // onChange は同期し終えてから呼ばれるので、そのときには connection が入っている
+    const connection = openDocument(boardId, doc, () => {
+      const raw = readRawCanvas(doc);
+      const next = { doc, history, awareness: connection.awareness, raw };
+      // まだ読んでいないカードが届いたときだけ transition にし、読み終えるまで今の画面を出したままにする。
+      // 読み込み中の表示に替えると、ボード全体が消え、見ている場所と選んだものも失うため。
+      // 読み終えたカードだけのときは transition にしない。自分の操作は、離したときなどに同時に変える
+      // 画面の状態（ドラッグ中の表示など）と同じ描画で出さないと、一瞬、操作の前の位置に戻って見える
+      if (cachedCardCatalog(client, raw) === null) startTransition(() => setOpened(next));
+      else setOpened(next);
+    });
     return () => {
       connection.close();
       history.destroy();
       doc.destroy();
     };
-  }, [boardId]);
+  }, [boardId, client]);
 
-  if (opened === null) return null;
-  const { doc, history, canvas } = opened;
-  const dispatch = (command: Command) => updateCanvas(doc, (latest) => decide(latest, command));
+  if (opened === null || canvas === null) return null;
+  const { doc, history, raw } = opened;
+  const dispatch = (command: Command): void => {
+    // 枠の中の並びはカードの名前で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
+    // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。決めるのを待たずに名前がないと
+    // みなすと、名前順の枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう
+    const latest = readRawCanvas(doc);
+    const latestCatalog = cachedCardCatalog(client, latest);
+    if (latestCatalog === null) {
+      // 読めなかったときは書かない。読めなかったことは、同じカードを読む描画の側がエラーの画面に出す
+      loadCards(client, cardIdsOf(latest)).then(
+        () => dispatch(command),
+        () => {},
+      );
+      return;
+    }
+    updateCanvas(doc, () => decide(latest, latestCatalog, command));
+  };
   const draggedByOthers = draggedBy(presence.others);
   // ほかの人がドラッグしているもの。domain の判定から外すのはここだけで、React Flow の操作から外すのは
   // useObjectFlowNodes が受け取って行う
@@ -76,8 +101,20 @@ export function useCanvas(boardId: BoardId) {
     /** ドラッグしたものを point で離すと束に入る相手。ロックしているものは相手にしない。 */
     dropTargetAt: (ids: readonly CanvasObjectId[], point: Position) =>
       dropTargetAt(canvas, ids, point, locked),
+    /** ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。 */
+    dropPreview: (moves: readonly Move[], point: Position) =>
+      dropPreview(raw, catalog, moves, point, locked),
     edit: {
       addCard: (cardId: CardId, center: Position) => dispatch({ kind: "add-card", cardId, center }),
+      addFrame: (at: Position) => dispatch({ kind: "add-frame", at }),
+      renameFrame: (frame: Frame, name: string) =>
+        dispatch({ kind: "rename-frame", id: frame.id, name }),
+      recolorFrame: (frame: Frame, color: FrameColor) =>
+        dispatch({ kind: "recolor-frame", id: frame.id, color }),
+      setFrameColumns: (frame: Frame, columns: number | null) =>
+        dispatch({ kind: "set-frame-columns", id: frame.id, columns }),
+      sortFrame: (frame: Frame, sort: FrameSort) =>
+        dispatch({ kind: "sort-frame", id: frame.id, sort }),
       paste: (objects: readonly RawCanvasObject[], at: Position | null) =>
         dispatch({ kind: "paste", objects, at }),
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
@@ -85,7 +122,7 @@ export function useCanvas(boardId: BoardId) {
         dispatch({ kind: "drop", moves, point, armed, locked }),
       gather: (items: readonly CanvasItem[]) => dispatch({ kind: "gather", ids: ids(items) }),
       dissolve: (piles: readonly Pile[]) => dispatch({ kind: "dissolve", piles: ids(piles) }),
-      remove: (items: readonly CanvasItem[]) => dispatch({ kind: "remove", ids: ids(items) }),
+      remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
     },
     presence,
     undo: () => history.undo(),
@@ -94,6 +131,18 @@ export function useCanvas(boardId: BoardId) {
 }
 
 const ids = (items: readonly { readonly id: CanvasObjectId }[]) => items.map((i) => i.id);
+
+/**
+ * 置いたカードの情報を読み、キャンバスを読み替える。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。
+ * useCanvas の中で読み替えず hook に分けるのは、React Compiler に、ドキュメントかカタログが変わったときだけ
+ * 読み替えさせるため。useCanvas の中に置くと、読み替えた値を受け取る lockedBy と同じ範囲で覚えることになり、
+ * ほかの人がドラッグしている間（presence が毎フレーム変わる）、毎フレーム読み替える。hook が返した値は
+ * 書き換えられないとみなされるので、範囲が分かれる。
+ */
+function useInterpretedCanvas(raw: RawCanvas | null) {
+  const catalog = useCardCatalog(raw);
+  return { canvas: raw === null ? null : interpretCanvas(raw, catalog), catalog };
+}
 
 /** useCanvas が、ボードを開き終えてから返すもの。 */
 export type OpenedCanvas = NonNullable<ReturnType<typeof useCanvas>>;

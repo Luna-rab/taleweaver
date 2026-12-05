@@ -1,9 +1,12 @@
 import { Suspense } from "react";
+import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { Link, useParams } from "react-router";
 
+import { Button } from "@/components/ui/button";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
 import { useBoard } from "@/features/board/use-boards";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
+import { useRetryCards } from "@/features/catalog/use-card";
 
 export function BoardPage() {
   const { id = "" } = useParams();
@@ -28,9 +31,21 @@ function NoBoard() {
   );
 }
 
+function CanvasError({ resetErrorBoundary }: FallbackProps) {
+  return (
+    <div className="flex flex-col items-start gap-2 p-6">
+      <p>ボードに置いたカードを読めなかった。</p>
+      <Button variant="outline" onClick={resetErrorBoundary}>
+        読み直す
+      </Button>
+    </div>
+  );
+}
+
 /** ボードの名前は backend から、中身は collab から読む。backend にないボードは collab につながない。 */
 function OpenedBoard({ id }: { id: BoardId }) {
   const board = useBoard(id);
+  const retryCards = useRetryCards();
   if (board === null) return <NoBoard />;
 
   return (
@@ -43,7 +58,10 @@ function OpenedBoard({ id }: { id: BoardId }) {
       </div>
       <div className="relative flex-1">
         <div className="absolute inset-0">
-          <CanvasView boardId={board.id} />
+          {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
+          <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
+            <CanvasView boardId={board.id} />
+          </ErrorBoundary>
         </div>
       </div>
     </div>

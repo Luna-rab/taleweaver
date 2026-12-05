@@ -1,6 +1,6 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasItem, Card, Pile } from "@/features/canvas/domain/canvas/canvas";
-import { pileSize } from "@/features/canvas/domain/layout";
+import type { Canvas, CanvasItem, Card, Frame, Pile } from "@/features/canvas/domain/canvas/canvas";
+import { pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 
 /** 下から上へ描く順に、束の中のカードも含めて並べたもの。束の直後に、その中のカードが来る。 */
@@ -22,10 +22,33 @@ export const topLevelAmong = (canvas: Canvas, ids: readonly CanvasObjectId[]): C
   return canvas.items.filter((i) => selected.has(i.id));
 };
 
-/** 描いたときの大きさ。 */
-const sizeOf = (item: CanvasItem) => pileSize(item.kind === "pile" ? item.cards.length : 1);
+/** id の枠。枠でない id なら undefined。 */
+export const frameById = (canvas: Canvas, id: CanvasObjectId): Frame | undefined =>
+  canvas.frames.find((f) => f.id === id);
 
-const contains = (at: Position, size: { width: number; height: number }, point: Position) =>
+/** id のカードか束が入っている枠。枠に入っていなければ undefined。束の中のカードは、束の枠を見ない。 */
+export const frameContaining = (canvas: Canvas, id: CanvasObjectId): Frame | undefined =>
+  canvas.frames.find((f) => f.members.includes(id));
+
+/** 枠に入っているカードと束を、枠の中の並ぶ順に並べたもの。 */
+export const frameMembers = (canvas: Canvas, frame: Frame): CanvasItem[] => {
+  const byId = new Map(canvas.items.map((i) => [i.id, i]));
+  return frame.members.flatMap((id) => byId.get(id) ?? []);
+};
+
+/** point にある枠のうち、いちばん上のもの。except に入れたものは見ない。 */
+export const frameAt = (
+  canvas: Canvas,
+  point: Position,
+  except: ReadonlySet<CanvasObjectId>,
+): Frame | undefined =>
+  canvas.frames.findLast((f) => !except.has(f.id) && contains(f.position, f.size, point));
+
+/** 描いたときの大きさ。 */
+export const sizeOf = (item: CanvasItem) => pileSize(item.kind === "pile" ? item.cards.length : 1);
+
+/** at に置いた size の大きさのものに、point が入っているか。 */
+export const contains = (at: Position, size: Size, point: Position) =>
   point.x >= at.x &&
   point.x <= at.x + size.width &&
   point.y >= at.y &&

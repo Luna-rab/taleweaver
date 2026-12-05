@@ -1,4 +1,10 @@
-import { useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 
 import type { CardId } from "@/domain/value-objects/card-id";
 import {
@@ -16,15 +22,69 @@ import {
 const CARD_STALE_TIME = 5 * 60 * 1000;
 
 /** useCard のキャッシュのキー。useCards が読んだカードを入れるときにも使う。 */
-const cardKey = (id: CardId) => ["catalog", "card", id];
+const CARD_KEY_PREFIX = ["catalog", "card"];
+const cardKey = (id: CardId) => [...CARD_KEY_PREFIX, id];
+
+/** カード 1 枚の読み方。useCard と useCardsById が同じキャッシュを同じ設定で読むよう、1 か所で決める。 */
+const cardQuery = (id: CardId) => ({
+  queryKey: cardKey(id),
+  queryFn: () => fetchCard(id),
+  staleTime: CARD_STALE_TIME,
+});
 
 /** カードを 1 枚読む。ないときは null。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
 export function useCard(id: CardId): Card | null {
-  return useSuspenseQuery({
-    queryKey: cardKey(id),
-    queryFn: () => fetchCard(id),
-    staleTime: CARD_STALE_TIME,
-  }).data;
+  return useSuspenseQuery(cardQuery(id)).data;
+}
+
+/**
+ * カードをまとめて読み、id から引けるようにして返す。ないカードは入れない。
+ * 読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。キャッシュは useCard と同じ。
+ */
+export function useCardsById(ids: readonly CardId[]): ReadonlyMap<CardId, Card> {
+  return useSuspenseQueries({
+    queries: [...new Set(ids)].map(cardQuery),
+    combine: byId,
+  });
+}
+
+// combine を描くたびに作り直さないよう外に置く。同じ関数なら、読んだ結果が変わったときだけ呼ばれる
+const byId = (results: readonly { readonly data: Card | null }[]) =>
+  new Map(results.flatMap(({ data }) => (data === null ? [] : [[data.id, data]])));
+
+/**
+ * useCardsById と同じキャッシュから、描画の外でカードを引く。ないカードは入れない。
+ * まだ読み終えていないカード（ないと分かったカードは読み終えたとみなす）が 1 枚でもあれば null を返す。
+ */
+export function cachedCardsById(
+  client: QueryClient,
+  ids: readonly CardId[],
+): ReadonlyMap<CardId, Card> | null {
+  // undefined は読み終えていない、null は読んだがなかった
+  const cached = [...new Set(ids)].map((id) => client.getQueryData<Card | null>(cardKey(id)));
+  return cached.includes(undefined)
+    ? null
+    : new Map(cached.flatMap((card) => (card ? [[card.id, card]] : [])));
+}
+
+/**
+ * カードを読めずにエラーを投げた後、試し直す前に呼ぶ関数を返す。呼ばずに描き直すと、
+ * useCard と useCardsById は読み直さず、覚えた失敗をまた投げる。
+ * TanStack Query の useQueryErrorResetBoundary は使わない。描き直した最初の描画で忘れさせた印を消すので、
+ * キャンバスのように、つないだ後の描画でカードを読み始めるものでは、覚えた失敗をまた投げる。
+ */
+export function useRetryCards(): () => void {
+  const client = useQueryClient();
+  return () =>
+    client.removeQueries({
+      queryKey: CARD_KEY_PREFIX,
+      predicate: (query) => query.state.status === "error",
+    });
+}
+
+/** カードを読み、useCardsById と同じキャッシュに入れる。読み終えたカードは読み直さない。 */
+export async function loadCards(client: QueryClient, ids: readonly CardId[]): Promise<void> {
+  await Promise.all([...new Set(ids)].map((id) => client.ensureQueryData(cardQuery(id))));
 }
 
 /** page の続きのページの先頭の位置。続きがなければ undefined。 */

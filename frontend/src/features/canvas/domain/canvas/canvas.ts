@@ -1,14 +1,23 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import { memberPositions } from "@/features/canvas/domain/layout";
+import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import { type FrameSettings, frameSettingsOf } from "@/features/canvas/domain/frame-settings";
+import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import { frameLayout, memberPositions, pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
-import type { RawCanvas, RawCanvasObject, RawCard } from "@/features/canvas/domain/raw/raw-canvas";
+import type {
+  RawCanvas,
+  RawCanvasObject,
+  RawCard,
+  RawPile,
+} from "@/features/canvas/domain/raw/raw-canvas";
 import { compareStackOrder } from "@/features/canvas/domain/raw/stack-order";
 
 // RawCanvas を、規則を守った形に読み替えたもの。描くときと、何をするか判断するときはこちらを見る。
 // 上下の順は配列の順で表し、z は持たない。束とカードの関係は、束がカードの配列を持つことで表す。
+// 枠と中のものの関係は、枠が中のものの id の配列を持つことで表す。
 
-/** 描くカード。position は描いている位置（束の中のカードも、キャンバスの上の位置）。 */
+/** 描くカード。position は描いている位置（束や枠の中のカードも、キャンバスの上の位置）。 */
 export type Card = {
   readonly kind: "card";
   readonly id: CanvasObjectId;
@@ -27,39 +36,134 @@ export type Pile = {
 /** 束に入っていないカードか、束。 */
 export type CanvasItem = Card | Pile;
 
-/** items は下から上へ描く順。 */
-export type Canvas = { readonly items: readonly CanvasItem[] };
+/** 描く枠。中のものは items の側にあり、枠の中に並べた位置を持つ。 */
+export type Frame = FrameSettings & {
+  readonly kind: "frame";
+  readonly id: CanvasObjectId;
+  readonly position: Position;
+  /** 中のものを並べた大きさ。中のものの数で決まる。 */
+  readonly size: Size;
+  /** 中の、束に入っていないカードと束の id。並ぶ順。 */
+  readonly members: readonly CanvasObjectId[];
+  /** 中のカードの枚数。束の中のカードも数える。 */
+  readonly cardCount: number;
+};
+
+/** 選んだり、消したり、写したりできるもの。 */
+export type CanvasObject = CanvasItem | Frame;
+
+/** frames と items は、それぞれ下から上へ描く順。枠は、どのカードと束よりも下に描く。 */
+export type Canvas = { readonly frames: readonly Frame[]; readonly items: readonly CanvasItem[] };
+
+/** 束に入っていないカードか、中にカードのある束の、生の値。 */
+type Loose = { readonly object: RawCard | RawPile; readonly cards: readonly RawCard[] };
 
 /**
  * Yjs から読んだそのままのキャンバスを、規則を守った形に読み替える。
  * 同時に編集した結果、カードが消えた束を指すことがある。そのカードは束に入っていないとみなす。
- * 中のカードがない束は描かない。
+ * 消えた枠を指すカードと束も、枠に入っていないとみなす。束の中のカードは、カードの枠を見ず、束の枠に従う。
+ * 中のカードがない束は描かない。中のものがない枠は描く。
+ * catalog は、枠の中のものを並べるのに使う。
  */
-export function interpretCanvas(raw: RawCanvas): Canvas {
-  const piles = new Set(raw.objects.flatMap((o) => (o.kind === "pile" ? [o.id] : [])));
+export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
+  const idsOf = (kind: RawCanvasObject["kind"]) =>
+    new Set(raw.objects.flatMap((o) => (o.kind === kind ? [o.id] : [])));
+  const piles = idsOf("pile");
+  const frames = idsOf("frame");
   const pileIn = (o: RawCanvasObject) =>
     o.kind === "card" && o.pile !== null && piles.has(o.pile) ? o.pile : null;
   const sorted = raw.objects.toSorted(compareStackOrder);
-  const membersOf = (pile: CanvasObjectId) =>
-    sorted.filter((o): o is RawCard => pileIn(o) === pile);
+  const loose = sorted.flatMap((o): Loose[] => {
+    switch (o.kind) {
+      case "card":
+        return pileIn(o) === null ? [{ object: o, cards: [] }] : [];
+      case "pile": {
+        const cards = sorted.filter((c): c is RawCard => pileIn(c) === o.id);
+        return cards.length === 0 ? [] : [{ object: o, cards }];
+      }
+      case "frame":
+        return [];
+    }
+  });
+  const frameOf = ({ object }: Loose) =>
+    object.frame !== null && frames.has(object.frame) ? object.frame : null;
+
+  // 枠の中のものは、枠の並び順で枠の中に並べる。生の位置は、枠がなくなったときに描く場所に使う
+  const laidOut = sorted.flatMap((o) =>
+    o.kind === "frame"
+      ? [
+          {
+            frame: o,
+            ...frameLayout(
+              ordered(
+                loose.filter((l) => frameOf(l) === o.id),
+                o.sort,
+                catalog,
+              ).map((l) => ({ member: l, size: pileSize(cardCount(l)) })),
+              o.position,
+              o.columns,
+            ),
+          },
+        ]
+      : [],
+  );
+  const placed = new Map(
+    laidOut.flatMap(({ cells }) =>
+      cells.map(({ member, position }) => [member.object.id, position]),
+    ),
+  );
+
   return {
-    items: sorted.flatMap((o): CanvasItem[] => {
-      if (o.kind === "card") return pileIn(o) === null ? [toCard(o, o.position)] : [];
-      const members = membersOf(o.id);
-      if (members.length === 0) return [];
-      return [
-        {
-          kind: "pile",
-          id: o.id,
-          position: o.position,
-          cards: memberPositions(members, o.position).map(({ card, position }) =>
-            toCard(card, position),
-          ),
-        },
-      ];
-    }),
+    frames: laidOut.map(({ frame, cells, size }) => ({
+      ...frameSettingsOf(frame),
+      kind: "frame",
+      id: frame.id,
+      position: frame.position,
+      size,
+      members: cells.map(({ member }) => member.object.id),
+      cardCount: cells.reduce((sum, { member }) => sum + cardCount(member), 0),
+    })),
+    items: loose.map((l) => toItem(l, placed.get(l.object.id) ?? l.object.position)),
   };
 }
+
+const cardCount = (l: Loose) => (l.object.kind === "pile" ? l.cards.length : 1);
+
+/**
+ * 枠の中のもの（z の順）を、枠の並び順に並べ替える。名前順では、束はいちばん下のカードの名前で並べ、
+ * 名前が同じものは z の順を保つ。カタログにないカードは名前がないので、末尾に z の順で並べる。
+ */
+function ordered(
+  members: readonly Loose[],
+  sort: FrameSort,
+  catalog: CardCatalog,
+): readonly Loose[] {
+  if (sort === "custom") return members;
+  return members
+    .map((l) => ({
+      l,
+      name: catalog.get((l.object.kind === "card" ? l.object : l.cards[0]).cardId)?.name,
+    }))
+    .toSorted(({ name: x }, { name: y }) =>
+      x === undefined || y === undefined
+        ? Number(x === undefined) - Number(y === undefined)
+        : byName.compare(x, y),
+    )
+    .map(({ l }) => l);
+}
+
+// 比べるたびに作らないよう、1 つを使い回す
+const byName = new Intl.Collator();
+
+const toItem = ({ object, cards }: Loose, position: Position): CanvasItem =>
+  object.kind === "card"
+    ? toCard(object, position)
+    : {
+        kind: "pile",
+        id: object.id,
+        position,
+        cards: memberPositions(cards, position).map(({ card, position: at }) => toCard(card, at)),
+      };
 
 const toCard = (card: RawCard, position: Position): Card => ({
   kind: "card",

@@ -1,6 +1,6 @@
 import type { Position } from "@/features/canvas/domain/position";
 
-// カードの大きさと、束の中のカードの並べ方。描く形に読み替えるときと、書く値を決めるときの両方が使う。
+// カードの大きさと、束の中のカード・枠の中のものの並べ方。描く形に読み替えるときと、書く値を決めるときの両方が使う。
 
 /** カードの画像は 500×700 で届き、キャンバスでは 0.3 倍で描く。 */
 export const CARD_WIDTH = 150;
@@ -14,6 +14,53 @@ export const pileSize = (count: number) => ({
   width: CARD_WIDTH,
   height: CARD_HEIGHT + (count - 1) * PILE_STEP,
 });
+
+/** 描く大きさ。 */
+export type Size = { readonly width: number; readonly height: number };
+
+/** 枠の上の、名前と枚数を出し、つかんで動かすところの高さ。枠の上の線は、この高さの真ん中を通る。 */
+export const FRAME_HEADER = 32;
+/** 枠の縁と中のものの間、中のもの同士の間。 */
+export const FRAME_GAP = 16;
+
+/**
+ * 枠の中のものを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。
+ * 左から columns 個ずつ並べ、行の高さはその行でいちばん高いもの（束）に合わせる。columns が null なら 1 行に並べる。
+ * 空の枠は、カード 1 枚分の場所を空けて描く。
+ */
+export function frameLayout<M>(
+  members: readonly { readonly member: M; readonly size: Size }[],
+  at: Position,
+  columns: number | null,
+): { readonly cells: { readonly member: M; readonly position: Position }[]; readonly size: Size } {
+  const limit = Math.max(1, columns ?? members.length);
+  const rows = Array.from({ length: Math.ceil(members.length / limit) }, (_, r) =>
+    members.slice(r * limit, (r + 1) * limit),
+  );
+  const heights = rows.map((row) => Math.max(...row.map((m) => m.size.height)));
+  const top = (r: number) =>
+    at.y +
+    FRAME_HEADER +
+    FRAME_GAP +
+    heights.slice(0, r).reduce((sum, h) => sum + h + FRAME_GAP, 0);
+  const widest = Math.max(1, Math.min(members.length, limit));
+  const contentHeight =
+    rows.length === 0
+      ? CARD_HEIGHT
+      : heights.reduce((sum, h) => sum + h, 0) + (rows.length - 1) * FRAME_GAP;
+  return {
+    cells: rows.flatMap((row, r) =>
+      row.map(({ member }, c) => ({
+        member,
+        position: { x: at.x + FRAME_GAP + c * (CARD_WIDTH + FRAME_GAP), y: top(r) },
+      })),
+    ),
+    size: {
+      width: widest * CARD_WIDTH + (widest + 1) * FRAME_GAP,
+      height: FRAME_HEADER + contentHeight + 2 * FRAME_GAP,
+    },
+  };
+}
 
 /** 束の中のカードを、束が at にあるときに描く位置。cards は下から上の順。 */
 export function memberPositions<C>(

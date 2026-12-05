@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import { FRAME_COLORS } from "@/features/canvas/domain/frame-color";
+import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
+import { FRAME_SORTS } from "@/features/canvas/domain/frame-sort";
 import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
 
 /** キャンバスの上の位置。Yjs のドキュメント・クリップボード・awareness で共通に使う。 */
@@ -9,6 +12,8 @@ export const position = z.object({ x: z.number(), y: z.number() });
 export const objectId = z.string().transform(CanvasObjectId);
 // 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
 const stackOrder = z.number().default(0);
+// 枠を持つ前に書いたカードと束は、枠に入っていないとみなす
+const inFrame = objectId.nullable().default(null);
 
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。
@@ -22,8 +27,21 @@ const objectFields = z.discriminatedUnion("kind", [
     cardId: z.string().transform(CardId),
     // 束を持つ前に書いたカードは、束に入っていないとみなす
     pile: objectId.nullable().default(null),
+    frame: inFrame,
   }),
-  z.object({ kind: z.literal("pile"), position, z: stackOrder }),
+  z.object({ kind: z.literal("pile"), position, z: stackOrder, frame: inFrame }),
+  z.object({
+    kind: z.literal("frame"),
+    position,
+    z: stackOrder,
+    name: z.string(),
+    // 色を持つ前に書いた枠と、新しい版のクライアントが足した知らない色は、決まった色で描く。
+    // 知らない色で枠ごと読み飛ばすと、中のものが枠から出てしまうため
+    color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_SETTINGS.color),
+    // 横の枚数と並び順を持つ前に書いた枠も、新しい枠と同じく並べる
+    columns: z.number().int().min(1).nullable().catch(DEFAULT_FRAME_SETTINGS.columns),
+    sort: z.enum(FRAME_SORTS).catch(DEFAULT_FRAME_SETTINGS.sort),
+  }),
 ]) satisfies z.ZodType<RawObjectFields>;
 
 /** 書くときの形（id はただの string）。 */
