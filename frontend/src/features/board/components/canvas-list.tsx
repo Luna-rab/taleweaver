@@ -1,5 +1,4 @@
 import {
-  ChevronLeftIcon,
   CopyIcon,
   EllipsisIcon,
   PanelLeftIcon,
@@ -12,7 +11,6 @@ import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { SCREEN_CONTROL } from "@/components/screen-control";
-import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -40,7 +38,6 @@ import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -99,17 +96,8 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
   return (
     <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
       <SidebarHeader className="flex-row items-center gap-1 pt-3">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="ボードの一覧へ"
-          className="shrink-0 text-neutral-500 hover:text-neutral-900"
-          nativeButton={false}
-          render={<Link to="/boards" />}
-        >
-          <ChevronLeftIcon />
-        </Button>
-        <h1 className="min-w-0 flex-1 truncate text-[15px] font-bold tracking-tight text-neutral-900">
+        {/* 左端を、下のキャンバスの見出しと名前にそろえる */}
+        <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-neutral-900">
           {board.name}
         </h1>
         <SidebarTrigger
@@ -175,7 +163,6 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarRail />
       {/* 削除したキャンバスを戻す機能はないので、確かめてから削除する */}
       <ConfirmDeleteDialog
         open={confirming !== null}
