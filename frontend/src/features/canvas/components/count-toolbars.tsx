@@ -8,7 +8,7 @@ import type { CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
 
 /**
  * 選んでいるカードと束に出す、枚数を増やす・減らすボタン。ReactFlow の子に置く。
- * 1 枚のカードには減らすボタンを出さない。
+ * 枚数は束の重なりで見えるので出さない。
  */
 export function CountToolbars({
   items,
@@ -21,34 +21,35 @@ export function CountToolbars({
   onDecrease: (pile: Pile) => void;
 }) {
   return items.map((item) => {
-    const count = item.kind === "pile" ? item.cards.length : 1;
-    // 同時に編集した結果、1 枚だけの束もありうる。最後の 1 枚は減らさない
-    const decreasable = item.kind === "pile" && count > 1 ? item : null;
+    // 1 枚のカードと、同時に編集した結果の 1 枚だけの束は、最後の 1 枚を減らさない
+    const decreasable = item.kind === "pile" && item.cards.length > 1 ? item : null;
     return (
       <NodeToolbar
         key={item.id}
         nodeId={item.id}
         isVisible
-        // 上の端の内側に置く。束は下へ広げて描くので、上の端は枚数を変えても、カードが束になっても動かず、
-        // 続けて押せる。offset を負にすると内側に入る。ボタンの高さ（28px）＋ 8px
+        // 上の端の外に置き、カードの名前を隠さない。束は下へ広げて描くので、上の端は枚数を変えても、
+        // カードが束になっても動かず、続けて押せる
         position={Position.Top}
-        offset={-36}
+        offset={8}
         // NodeToolbar は style の z-index にノードの描く順＋1 を書く。ノードをまとめた層（z-index 2）と比べられ、
         // 下のほうに描くものでは隠れるので、決まった値で上書きする
-        className="pointer-events-none z-3! flex items-center gap-1"
+        className="z-3! flex items-center gap-px"
       >
-        {/* 1 枚のときも場所だけは空けておく。詰めると＋が横にずれ、続けて押すと別のところを押すため */}
+        {/* 減らせないときも隠さずに無効にする。隠すと＋だけになり、何ができるのか分かりにくい */}
         <CountButton
           label="1 枚減らす"
-          className={cn(decreasable === null && "invisible")}
+          className="rounded-l-full pl-1"
+          disabled={decreasable === null}
           onClick={() => decreasable !== null && onDecrease(decreasable)}
         >
           <MinusIcon />
         </CountButton>
-        <span className="min-w-8 rounded-md bg-background/90 px-1.5 py-0.5 text-center text-sm font-semibold tabular-nums shadow-md">
-          {count}
-        </span>
-        <CountButton label="1 枚増やす" onClick={() => onIncrease(item)}>
+        <CountButton
+          label="1 枚増やす"
+          className="rounded-r-full pr-1"
+          onClick={() => onIncrease(item)}
+        >
           <PlusIcon />
         </CountButton>
       </NodeToolbar>
@@ -59,21 +60,32 @@ export function CountToolbars({
 function CountButton({
   label,
   className,
+  disabled = false,
   onClick,
   children,
 }: {
   label: string;
-  className?: string;
+  /** カプセルのどちらの半分か。丸める側の角 */
+  className: string;
+  disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <Button
       size="icon-sm"
-      variant="secondary"
+      variant="ghost"
       aria-label={label}
-      // 枚数の表示の上は素通りさせ、下のカードや束を選んだり動かしたりできるようにする。ボタンだけが受ける
-      className={cn("pointer-events-auto shadow-md", className)}
+      disabled={disabled}
+      // 2 つのボタンを並べて 1 本のカプセルに見せる。カードを追加するダイアログ（add-card-dialog.tsx の GLASS）と
+      // 同じ作りのガラスにする。上から下へ薄れる白で光の反射を、内側の上の縁の白と下の縁の影で厚みを出す。
+      // 地は白にし、アイコンは暗くする。白いアイコンは、カードの明るい名前の帯の上で見えなくなるため。
+      // ぼかしは弱くし、後ろのカードの絵の形が透けて見えるようにする。
+      // 無効のときは、全体を薄くするとカプセルの片方が欠けて見えるので、アイコンだけ薄くする
+      className={cn(
+        "h-8 w-14 rounded-none [&_svg:not([class*='size-'])]:size-4.5 bg-white/40 bg-linear-to-b from-white/60 via-white/20 to-transparent text-neutral-800 backdrop-blur-xs backdrop-saturate-150 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.9),inset_0_-1px_0_0_rgb(0_0_0/0.15),0_6px_16px_-4px_rgb(0_0_0/0.45)] transition-colors hover:bg-white/60 hover:text-neutral-950 active:bg-white/75 disabled:text-neutral-800/30 disabled:opacity-100 dark:hover:bg-white/60",
+        className,
+      )}
       // 押してもフォーカスを取らない。残ると、後で Space か Enter を押したときに、もう一度押したことになる
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
