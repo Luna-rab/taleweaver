@@ -1,9 +1,13 @@
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
+import { parseCanvasId } from "@/domain/value-objects/canvas-id";
+import { canvasPath } from "@/features/board/canvas-path";
+import { CanvasList, CanvasListOpener } from "@/features/board/components/canvas-list";
 import { useBoard } from "@/features/board/use-boards";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
 import { useRetryCards } from "@/features/catalog/use-card";
@@ -34,7 +38,7 @@ function NoBoard() {
 function CanvasError({ resetErrorBoundary }: FallbackProps) {
   return (
     <div className="flex flex-col items-start gap-2 p-6">
-      <p>ボードに置いたカードを読めなかった。</p>
+      <p>キャンバスに置いたカードを読めなかった。</p>
       <Button variant="outline" onClick={resetErrorBoundary}>
         読み直す
       </Button>
@@ -42,32 +46,35 @@ function CanvasError({ resetErrorBoundary }: FallbackProps) {
   );
 }
 
-/** ボードの名前は backend から、中身は collab から読む。backend にないボードは collab につながない。 */
+/**
+ * ボードの名前とキャンバスの一覧は backend から、キャンバスの中身は collab から読む。backend にないボードは collab につながない。
+ * URL のキャンバスがボードにないとき（URL にない・ほかの人が削除した）は、最初のキャンバスを開き直す。
+ */
 function OpenedBoard({ id }: { id: BoardId }) {
   const board = useBoard(id);
+  const { canvasId = "" } = useParams();
   const retryCards = useRetryCards();
   if (board === null) return <NoBoard />;
 
+  const wanted = parseCanvasId(canvasId);
+  const current = board.canvases.find((c) => c.id === wanted);
+  // ボードは必ず 1 つ以上のキャンバスを持つ（backend の Board 集約）
+  if (current === undefined) {
+    return <Navigate replace to={canvasPath(board.id, board.canvases[0]!.id)} />;
+  }
+
   return (
-    <div className="flex flex-1 flex-col">
-      {/* 一覧からこのボードへ降りてきた道筋を、/ で区切って 1 行に並べる */}
-      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-black/6 px-6 text-sm">
-        <Link to="/boards" className="text-neutral-500 transition-colors hover:text-neutral-900">
-          ボードの一覧
-        </Link>
-        <span aria-hidden className="text-neutral-300">
-          /
-        </span>
-        <h1 className="truncate font-semibold tracking-tight">{board.name}</h1>
-      </div>
+    <SidebarProvider className="min-h-0 flex-1">
+      <CanvasList board={board} current={current.id} />
       <div className="relative flex-1">
         <div className="absolute inset-0">
           {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
           <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-            <CanvasView boardId={board.id} />
+            <CanvasView key={current.id} canvasId={current.id} />
           </ErrorBoundary>
         </div>
+        <CanvasListOpener />
       </div>
-    </div>
+    </SidebarProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -91,6 +92,7 @@ function CreateBoardForm() {
 
 function BoardRow({ board }: { board: Board }) {
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const remove = useDeleteBoard();
 
   return (
@@ -112,15 +114,20 @@ function BoardRow({ board }: { board: Board }) {
             variant="destructive"
             size="sm"
             disabled={remove.pending}
-            onClick={() => {
-              // 消したボードを戻す機能はないので、確かめてから消す
-              if (window.confirm(`「${board.name}」を削除しますか？`)) remove.run(board.id);
-            }}
+            onClick={() => setConfirming(true)}
           >
             削除
           </Button>
         </div>
       )}
+      {/* 削除したボードを戻す機能はないので、確かめてから削除する */}
+      <ConfirmDeleteDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        name={board.name}
+        description="すべてのキャンバスも消え、戻せません。"
+        onConfirm={() => remove.run(board.id)}
+      />
       {remove.error && <p className="text-sm text-destructive">{remove.error}</p>}
     </li>
   );

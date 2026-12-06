@@ -1,5 +1,8 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import type * as Y from "yjs";
+import * as Y from "yjs";
+
+/** 写すときに、つないで送り終えるまで待つ長さ。collab につながらないまま待ち続けないため。 */
+const COPY_TIMEOUT_MS = 15_000;
 
 /**
  * つないでいる人どうしで配る、保存しない状態（Yjs の awareness）。カーソルや選択のように、
@@ -13,20 +16,14 @@ export type Awareness = NonNullable<HocuspocusProvider["awareness"]>;
  *
  * ドキュメントは呼ぶ側が作って渡し、閉じた後に呼ぶ側が destroy する。同期する前から、
  * 元に戻す履歴のようにドキュメントを見張るものを付けられるようにするため。
- *
- * 開発では vite が /collab/ を collab に中継する。末尾の / を残さないと、provider が / を消し、
- * vite の中継の前方一致に掛からない。
  */
 export function openDocument(
   name: string,
   doc: Y.Doc,
   onChange: () => void,
 ): { readonly awareness: Awareness; readonly close: () => void } {
-  const url = new URL("/collab/", window.location.href);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-
   const provider = new HocuspocusProvider({
-    url: url.href,
+    url: collabUrl(),
     preserveTrailingSlash: true,
     name,
     document: doc,
@@ -46,4 +43,64 @@ export function openDocument(
       provider.destroy();
     },
   };
+}
+
+/**
+ * ドキュメント from の中身を、空のドキュメント to に写す。to のサーバーが受け取り終えたら解決する。
+ * from はサーバーが持っている状態を読む（docs/board.md の「複製」）。15 秒のうちに写し終えなければ失敗にする。
+ */
+export async function copyDocument(from: string, to: string): Promise<void> {
+  const source = connect(from);
+  const target = connect(to);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("collab に写し終えなかった")), COPY_TIMEOUT_MS);
+  });
+  const copy = async () => {
+    await Promise.all([source.synced, target.synced]);
+    Y.applyUpdate(target.doc, Y.encodeStateAsUpdate(source.doc));
+    // 変更を送るとき provider が数を増やし、サーバーが受け取ったと返すと減らす
+    await new Promise<void>((resolve) => {
+      if (!target.provider.hasUnsyncedChanges) resolve();
+      target.provider.on("unsyncedChanges", () => {
+        if (!target.provider.hasUnsyncedChanges) resolve();
+      });
+    });
+  };
+  try {
+    await Promise.race([copy(), timeout]);
+  } finally {
+    clearTimeout(timer);
+    [source, target].forEach(({ provider, doc }) => {
+      provider.destroy();
+      doc.destroy();
+    });
+  }
+}
+
+/** 写すために、新しいドキュメントで collab につなぐ。synced は最初に同期し終えたら解決する。 */
+function connect(name: string) {
+  const doc = new Y.Doc();
+  let synced!: () => void;
+  const done = new Promise<void>((resolve) => {
+    synced = resolve;
+  });
+  const provider = new HocuspocusProvider({
+    url: collabUrl(),
+    preserveTrailingSlash: true,
+    name,
+    document: doc,
+    onSynced: () => synced(),
+  });
+  return { doc, provider, synced: done };
+}
+
+/**
+ * 開発では vite が /collab/ を collab に中継する。末尾の / を残さないと、provider が / を消し、
+ * vite の中継の前方一致に掛からない。
+ */
+function collabUrl(): string {
+  const url = new URL("/collab/", window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
 }

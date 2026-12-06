@@ -8,6 +8,7 @@ import type { CardEditionSnapshot } from "../../../domain/aggregates/card/comman
 import type { Card } from "../../../domain/aggregates/card/entities/card.js";
 import type { Image } from "../../../domain/aggregates/image/entities/image.js";
 import { BoardId } from "../../../domain/value-objects/board-id.js";
+import { CanvasId } from "../../../domain/value-objects/canvas-id.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
@@ -24,6 +25,7 @@ const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const REGISTERED_AT = new Date("2026-11-29T00:00:00Z");
 const ids = {
   newBoardId: () => BoardId(randomUUID()),
+  newCanvasId: () => CanvasId(randomUUID()),
   newCardId: () => CardId(randomUUID()),
   newCardEditionId: () => CardEditionId(randomUUID()),
   newCardSetId: () => CardSetId(randomUUID()),

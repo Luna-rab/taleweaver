@@ -19,7 +19,12 @@ export const routes: RouteObject[] = [
         element: <BoardsPage />,
       },
       {
+        // キャンバスのない URL は、BoardPage が最初のキャンバスの URL へ移す
         path: "boards/:id",
+        element: <BoardPage />,
+      },
+      {
+        path: "boards/:id/canvases/:canvasId",
         element: <BoardPage />,
       },
     ],

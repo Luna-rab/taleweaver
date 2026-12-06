@@ -6,7 +6,8 @@ import { Header } from "./header";
 
 export function Layout() {
   return (
-    <div className="flex h-svh flex-col">
+    // ヘッダーの高さ。画面に固定で置くもの（ボードのサイドバー）が、ヘッダーの下に置くために読む
+    <div className="flex h-svh flex-col [--header-height:--spacing(12)]">
       <Header />
       {/* min-h-0 がないと、中身が長いときに ScrollArea が縮まず、ページ全体が伸びてブラウザのスクロールバーが出る */}
       <ScrollArea className="min-h-0 flex-1">

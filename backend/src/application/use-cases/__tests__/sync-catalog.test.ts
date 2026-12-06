@@ -14,6 +14,7 @@ import type { StoredCardKey } from "../../../domain/ports/card-repository.js";
 import { OptimisticLockError } from "../../../domain/ports/optimistic-lock-error.js";
 import { UniqueKeyConflictError } from "../../../domain/ports/unique-key-conflict-error.js";
 import { BoardId } from "../../../domain/value-objects/board-id.js";
+import { CanvasId } from "../../../domain/value-objects/canvas-id.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetId } from "../../../domain/value-objects/card-set-id.js";
@@ -27,6 +28,7 @@ import { syncCatalog } from "../sync-catalog.js";
 const silent = { info: () => {}, warn: () => {}, error: () => {} };
 const ids = {
   newBoardId: () => BoardId(randomUUID()),
+  newCanvasId: () => CanvasId(randomUUID()),
   newCardId: () => CardId(randomUUID()),
   newCardEditionId: () => CardEditionId(randomUUID()),
   newCardSetId: () => CardSetId(randomUUID()),

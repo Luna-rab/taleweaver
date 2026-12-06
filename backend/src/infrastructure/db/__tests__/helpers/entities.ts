@@ -7,6 +7,8 @@ import { BoardId } from "../../../../domain/value-objects/board-id.js";
 import { BoardName } from "../../../../domain/value-objects/board-name.js";
 import { ByteSize } from "../../../../domain/value-objects/byte-size.js";
 import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
+import { CanvasId } from "../../../../domain/value-objects/canvas-id.js";
+import { CanvasName } from "../../../../domain/value-objects/canvas-name.js";
 import { CardSetId } from "../../../../domain/value-objects/card-set-id.js";
 import { CardSetLanguage } from "../../../../domain/value-objects/card-set-language.js";
 import { CardSetName } from "../../../../domain/value-objects/card-set-name.js";
@@ -24,6 +26,7 @@ export function board(overrides: Partial<Board> = {}): Board {
     id: BoardId(randomUUIDv7()),
     version: 0,
     name: BoardName("デッキ案"),
+    canvases: [{ id: CanvasId(randomUUIDv7()), name: CanvasName("キャンバス") }],
     createdAt: new Date("2026-01-01T00:00:00Z"),
     updatedAt: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
