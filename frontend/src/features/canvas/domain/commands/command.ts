@@ -12,7 +12,7 @@ import {
   sortFrame,
 } from "@/features/canvas/domain/commands/arrange";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { dissolve, drop, gather } from "@/features/canvas/domain/commands/pile";
+import { decrease, drop, gather, increase } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
 import type { FrameColor } from "@/features/canvas/domain/frame-color";
 import type { FrameSort } from "@/features/canvas/domain/frame-sort";
@@ -51,12 +51,12 @@ export type Command =
       readonly kind: "drop";
       readonly moves: readonly Move[];
       readonly point: Position;
-      readonly armed: CanvasObjectId | null;
-      /** ほかの人がドラッグしていて、束にする相手から外すもの。 */
+      /** ほかの人がドラッグしていて、落とす先から外すもの。 */
       readonly locked: ReadonlySet<CanvasObjectId>;
     }
   | { readonly kind: "gather"; readonly ids: readonly CanvasObjectId[] }
-  | { readonly kind: "dissolve"; readonly piles: readonly CanvasObjectId[] }
+  | { readonly kind: "increase"; readonly id: CanvasObjectId }
+  | { readonly kind: "decrease"; readonly id: CanvasObjectId }
   | { readonly kind: "remove"; readonly ids: readonly CanvasObjectId[] };
 
 /** 今の値と操作から、書く変更を決める。catalog は、枠の中のものを並べた位置を決めるのに使う。 */
@@ -79,11 +79,13 @@ export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): 
     case "move":
       return move(raw, catalog, command.moves);
     case "drop":
-      return drop(raw, catalog, command.moves, command.point, command.armed, command.locked);
+      return drop(raw, catalog, command.moves, command.point, command.locked);
     case "gather":
       return gather(raw, catalog, command.ids);
-    case "dissolve":
-      return dissolve(raw, catalog, command.piles);
+    case "increase":
+      return increase(raw, catalog, command.id);
+    case "decrease":
+      return decrease(raw, catalog, command.id);
     case "remove":
       return remove(raw, catalog, command.ids);
   }

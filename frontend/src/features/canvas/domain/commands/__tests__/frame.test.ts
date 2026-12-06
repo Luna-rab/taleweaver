@@ -12,7 +12,7 @@ import {
   emptyCatalog,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { dissolve, drop, dropPreview } from "@/features/canvas/domain/commands/pile";
+import { decrease, drop, dropPreview, increase } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
 import { CARD_WIDTH, FRAME_GAP, FRAME_HEADER } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
@@ -39,14 +39,7 @@ const cell = (column: number, dx = 0) => ({
 
 /** name のカードを、左上が at に来るようにつかんで離す。 */
 const dropAt = (before: RawCanvas, name: string, at: Position, catalog = emptyCatalog) =>
-  drop(
-    before,
-    catalog,
-    [{ id: id(name), to: at }],
-    { x: at.x + 20, y: at.y + 20 },
-    null,
-    nothingLocked,
-  );
+  drop(before, catalog, [{ id: id(name), to: at }], { x: at.x + 20, y: at.y + 20 }, nothingLocked);
 
 /** 隣のカードの中心まで、端が届くのに動かす距離。 */
 const toNeighbourCenter = FRAME_GAP + CARD_WIDTH / 2;
@@ -102,7 +95,6 @@ describe("名前順の枠に離す", () => {
         { id: id("x"), to: cell(3) },
       ],
       { x: cell(2).x + 20, y: cell(2).y + 20 },
-      null,
       nothingLocked,
     );
 
@@ -178,7 +170,7 @@ describe("離したものを枠に入れる", () => {
     expect(f.size.width).toBe(4 * CARD_WIDTH + 5 * FRAME_GAP);
   });
 
-  test("枠をドラッグしているときは、束にしてよい相手の上に落としても束にせず、枠を動かす", () => {
+  test("枠をカードの上に落としても、枠を動かす", () => {
     const before = raw(frame("f", { x: 2000 }), card("x"));
 
     const change = drop(
@@ -186,7 +178,6 @@ describe("離したものを枠に入れる", () => {
       emptyCatalog,
       [{ id: id("f"), to: { x: 0, y: 0 } }],
       { x: 50, y: 20 },
-      id("x"),
       nothingLocked,
     );
 
@@ -204,7 +195,6 @@ describe("離したものを枠に入れる", () => {
       emptyCatalog,
       [{ id: id("b"), to: { x: 3000, y: 0 } }],
       { x: 3050, y: 50 },
-      null,
       nothingLocked,
     );
 
@@ -215,20 +205,13 @@ describe("離したものを枠に入れる", () => {
     });
   });
 
-  test("束にしてよい相手の上に落とすと、枠の中の相手のいたマスに束を作る", () => {
+  test("枠の中のカードの枚数を増やすと、そのカードのいたマスに束を作る", () => {
     const before = board();
 
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("x"), to: cell(1, 10) }],
-      cell(1, 10),
-      id("b"),
-      nothingLocked,
-      newIds(),
-    );
+    // 足したカードが p1、作った束が p2
+    const change = increase(before, emptyCatalog, id("b"), newIds());
 
-    expect(framed(before, change)).toEqual({ f: ["a", "p1", "c"] });
+    expect(framed(before, change)).toEqual({ f: ["a", "p2", "c"] });
   });
 
   test("束の中のカードを出して 1 枚になった束は、枠の中の束のいたマスで、ただのカードに戻る", () => {
@@ -246,7 +229,6 @@ describe("離したものを枠に入れる", () => {
       emptyCatalog,
       [{ id: id("p-top"), to: { x: 3000, y: 0 } }],
       { x: 3050, y: 50 },
-      null,
       nothingLocked,
     );
 
@@ -261,7 +243,6 @@ describe("離したものを枠に入れる", () => {
       emptyCatalog,
       [{ id: id("g"), to: cell(0, 10) }],
       cell(0, 10),
-      null,
       nothingLocked,
     );
 
@@ -278,7 +259,6 @@ describe("離したものを枠に入れる", () => {
       emptyCatalog,
       [{ id: id("x"), to: cell(1, 10) }],
       cell(1, 10),
-      null,
       new Set([id("f")]),
     );
 
@@ -286,15 +266,16 @@ describe("離したものを枠に入れる", () => {
   });
 });
 
-test("枠の中の束を解くと、中のカードは同じ枠に残る", () => {
+test("枠の中の 2 枚の束から減らすと、残った 1 枚は枠の中の束のいたマスに残る", () => {
   const before = raw(
     frame("f"),
-    pile("p", { frame: "f" }),
-    card("a", { pile: "p" }),
-    card("b", { z: 1, pile: "p" }),
+    card("c", { frame: "f" }),
+    pile("p", { z: 1, frame: "f" }),
+    card("a", { pile: "p", cardId: "x" }),
+    card("b", { z: 1, pile: "p", cardId: "x" }),
   );
 
-  expect(framed(before, dissolve(before, emptyCatalog, [id("p")]))).toEqual({ f: ["a", "b"] });
+  expect(framed(before, decrease(before, emptyCatalog, id("p")))).toEqual({ f: ["c", "a"] });
 });
 
 describe("枠を消す", () => {
