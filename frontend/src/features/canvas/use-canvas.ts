@@ -19,7 +19,7 @@ import {
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
 import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropPreview, dropTargetAt } from "@/features/canvas/domain/commands/pile";
+import { dropPreview, gatherable } from "@/features/canvas/domain/commands/pile";
 import type { FrameColor } from "@/features/canvas/domain/frame-color";
 import type { FrameSort } from "@/features/canvas/domain/frame-sort";
 import type { Position } from "@/features/canvas/domain/position";
@@ -98,9 +98,8 @@ export function useCanvas(boardId: BoardId) {
     canvas,
     draggedByOthers,
     locked,
-    /** ドラッグしたものを point で離すと束に入る相手。ロックしているものは相手にしない。 */
-    dropTargetAt: (ids: readonly CanvasObjectId[], point: Position) =>
-      dropTargetAt(canvas, ids, point, locked),
+    /** 選んだもののうち、1 つの束にまとめられるもの。全部が同じカードでなければ空。 */
+    gatherable: (objects: readonly CanvasObject[]) => gatherable(canvas, ids(objects)),
     /** ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。 */
     dropPreview: (moves: readonly Move[], point: Position) =>
       dropPreview(raw, catalog, moves, point, locked),
@@ -118,10 +117,13 @@ export function useCanvas(boardId: BoardId) {
       paste: (objects: readonly RawCanvasObject[], at: Position | null) =>
         dispatch({ kind: "paste", objects, at }),
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
-      drop: (moves: readonly Move[], point: Position, armed: CanvasObjectId | null) =>
-        dispatch({ kind: "drop", moves, point, armed, locked }),
+      drop: (moves: readonly Move[], point: Position) =>
+        dispatch({ kind: "drop", moves, point, locked }),
       gather: (items: readonly CanvasItem[]) => dispatch({ kind: "gather", ids: ids(items) }),
-      dissolve: (piles: readonly Pile[]) => dispatch({ kind: "dissolve", piles: ids(piles) }),
+      /** カードか束に、いちばん上のカードと同じカードを 1 枚足す。 */
+      increase: (item: CanvasItem) => dispatch({ kind: "increase", id: item.id }),
+      /** 束からいちばん上のカードを 1 枚除く。 */
+      decrease: (pile: Pile) => dispatch({ kind: "decrease", id: pile.id }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
     },
     presence,

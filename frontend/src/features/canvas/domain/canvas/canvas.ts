@@ -130,8 +130,8 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
 const cardCount = (l: Loose) => (l.object.kind === "pile" ? l.cards.length : 1);
 
 /**
- * 枠の中のもの（z の順）を、枠の並び順に並べ替える。名前順では、束はいちばん下のカードの名前で並べ、
- * 名前が同じものは z の順を保つ。カタログにないカードは名前がないので、末尾に z の順で並べる。
+ * 枠の中のもの（z の順）を、枠の並び順に並べ替える。名前順では、束は中のカードの名前で並べ（束には同じカード
+ * だけが入る）、名前が同じものは z の順を保つ。カタログにないカードは名前がないので、末尾に z の順で並べる。
  */
 function ordered(
   members: readonly Loose[],

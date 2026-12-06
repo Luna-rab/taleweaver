@@ -15,6 +15,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
+import { CountToolbars } from "@/features/canvas/components/count-toolbars";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
@@ -22,15 +23,15 @@ import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { PileNode } from "@/features/canvas/components/nodes/pile-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
 import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
-import { cardAt, topLevelAmong } from "@/features/canvas/domain/canvas/queries";
+import { cardAt } from "@/features/canvas/domain/canvas/queries";
 import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
 import { CanvasEditContext } from "@/features/canvas/use-canvas-edit";
+import { useDrop } from "@/features/canvas/use-drop";
 import { useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { useOpenPile } from "@/features/canvas/use-open-pile";
-import { usePileDrop } from "@/features/canvas/use-pile-drop";
 
 /** 描くものの kind ごとに描くコンポーネント。 */
 const nodeTypes = { card: CardNode, pile: PileNode, frame: FrameNode } satisfies Record<
@@ -57,7 +58,7 @@ function Flow({
   canvas,
   draggedByOthers,
   locked,
-  dropTargetAt,
+  gatherable,
   dropPreview,
   edit,
   // presence をまるごと関数に閉じ込めない。ほかの人が動くたびに presence は作り直されるので、
@@ -73,26 +74,26 @@ function Flow({
   const shortcuts = { enabled: !addCardDialogOpen, preventDefault: true };
 
   const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
-  const { armed, preview, onDragOver, onDrop } = usePileDrop({ dropTargetAt, dropPreview, edit });
-  const { nodes, onNodesChange, onDrag, onDragStop, select, selected } = useObjectFlowNodes({
-    canvas,
-    preview,
-    openPile,
-    dropTarget: armed,
-    others,
-    draggedByOthers,
-    locked,
-    onMove: edit.move,
-    onDragOver: (moves, pointer) => {
-      onDragOver(moves, pointer);
-      setDragging(moves);
-    },
-    onDrop: (moves, pointer) => {
-      onDrop(moves, pointer);
-      // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
-      setDragging([]);
-    },
-  });
+  const { preview, onDragOver, onDrop } = useDrop({ dropPreview, edit });
+  const { nodes, onNodesChange, onDrag, onDragStop, select, selected, dragging } =
+    useObjectFlowNodes({
+      canvas,
+      preview,
+      openPile,
+      others,
+      draggedByOthers,
+      locked,
+      onMove: edit.move,
+      onDragOver: (moves, pointer) => {
+        onDragOver(moves, pointer);
+        setDragging(moves);
+      },
+      onDrop: (moves, pointer) => {
+        onDrop(moves, pointer);
+        // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
+        setDragging([]);
+      },
+    });
   const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
@@ -208,6 +209,21 @@ function Flow({
             <Background />
             <Controls />
             <RemoteCursors cursors={cursors} />
+            <CountToolbars
+              items={
+                dragging ? [] : canvas.items.filter((i) => selected.some((o) => o.id === i.id))
+              }
+              onIncrease={edit.increase}
+              onDecrease={(pile) => {
+                // 2 枚の束は 1 枚のカードに戻り、束は消える。選択の中の束を残るカードに入れ替え、ボタンを出したままにする
+                if (pile.cards.length === 2)
+                  select([
+                    ...selected.map((o) => o.id).filter((id) => id !== pile.id),
+                    pile.cards[0].id,
+                  ]);
+                edit.decrease(pile);
+              }}
+            />
             {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
             <Panel position="bottom-right" className="mr-8! mb-8!">
               <AddCardDialog onSelect={placeCard} onOpenChange={setAddCardDialogOpen} />
@@ -221,13 +237,9 @@ function Flow({
             return (
               <ObjectMenu
                 items={selected}
-                gatherable={topLevelAmong(
-                  canvas,
-                  selected.map((i) => i.id),
-                )}
+                gatherable={gatherable(selected)}
                 onCopy={copy}
                 onGather={edit.gather}
-                onDissolve={edit.dissolve}
                 onRemove={edit.remove}
               />
             );

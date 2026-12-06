@@ -1,4 +1,4 @@
-import { CopyIcon, GroupIcon, Trash2Icon, UngroupIcon } from "lucide-react";
+import { CopyIcon, GroupIcon, Trash2Icon } from "lucide-react";
 
 import { Shortcut } from "@/components/shortcut";
 import {
@@ -7,7 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
-import type { CanvasItem, CanvasObject, Pile } from "@/features/canvas/domain/canvas/canvas";
+import type { CanvasItem, CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 
 /**
  * キャンバスで選んでいるものを右クリックしたときのメニューの中身。ContextMenu の中に置く。
@@ -18,21 +18,17 @@ export function ObjectMenu({
   gatherable,
   onCopy,
   onGather,
-  onDissolve,
   onRemove,
 }: {
   /** 選んでいるもの。メニューの操作の対象。 */
   items: readonly CanvasObject[];
-  /** items のうち、束にまとめられるもの（束に入っていないカードと束）。 */
+  /** items のうち、1 つの束にまとめられるもの。全部が同じカードでなければ空。 */
   gatherable: readonly CanvasItem[];
   onCopy: (items: readonly CanvasObject[]) => void;
-  /** 束にまとめる。gatherable が 2 つ以上あるときだけ出す。 */
+  /** 束にまとめる。gatherable があるときだけ出す。 */
   onGather: (items: readonly CanvasItem[]) => void;
-  /** 束を解く。選んでいるものに束があるときだけ出す。 */
-  onDissolve: (piles: readonly Pile[]) => void;
   onRemove: (items: readonly CanvasObject[]) => void;
 }) {
-  const piles = items.filter((i) => i.kind === "pile");
   return (
     <ContextMenuContent>
       <ContextMenuItem onClick={() => onCopy(items)}>
@@ -42,16 +38,10 @@ export function ObjectMenu({
           <Shortcut keys="mod+c" />
         </ContextMenuShortcut>
       </ContextMenuItem>
-      {gatherable.length > 1 && (
+      {gatherable.length > 0 && (
         <ContextMenuItem onClick={() => onGather(gatherable)}>
           <GroupIcon />
           束にする
-        </ContextMenuItem>
-      )}
-      {piles.length > 0 && (
-        <ContextMenuItem onClick={() => onDissolve(piles)}>
-          <UngroupIcon />
-          束を解く
         </ContextMenuItem>
       )}
       <ContextMenuSeparator />

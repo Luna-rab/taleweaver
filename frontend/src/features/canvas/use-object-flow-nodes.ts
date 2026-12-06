@@ -46,7 +46,6 @@ export function useObjectFlowNodes({
   canvas,
   preview,
   openPile,
-  dropTarget,
   others,
   draggedByOthers,
   locked,
@@ -62,8 +61,6 @@ export function useObjectFlowNodes({
    */
   preview: Canvas | null;
   openPile: CanvasObjectId | null;
-  /** ドラッグしているものを離すと束になる相手。白い膜をかけて見せる。 */
-  dropTarget: CanvasObjectId | null;
   /** 同じボードを開いているほかの人。選んでいるものをその人の色で囲む。 */
   others: readonly PeerActivity[];
   /** ほかの人がドラッグしているものと、その人の今の位置。その位置に描く（useCanvas の draggedByOthers）。 */
@@ -101,6 +98,18 @@ export function useObjectFlowNodes({
   const shown = (o: CanvasObject) => previewById.get(o.id)?.position ?? o.position;
   const dragging = new Set(view.flatMap((v) => (v.dragging ? [v.id] : [])));
 
+  /**
+   * 選んでいるか。閉じた束は、中のカードのどれかを選んでいても選んでいるとみなす。選んだカードが束に入ったとき
+   * （＋でカードが束になった、「束にする」でまとめた）に、選んでいたものが消えず、束を選んだままにするため。
+   * 閉じた束の中のカードのノードは選べないので、React Flow には束だけを選んだと渡し、次の変化で view もそうなる。
+   * ほかの人が、自分の選んでいるカードを束にしたときも、束を選んだことになる。
+   */
+  const isSelected = (o: CanvasObject): boolean =>
+    viewById.get(o.id)?.selected === true ||
+    (o.kind === "pile" &&
+      o.id !== openPile &&
+      o.cards.some((c) => viewById.get(c.id)?.selected === true));
+
   const toNode = ({ object: item, parent }: Placement, index: number): ObjectFlowNode => {
     const v = viewById.get(item.id);
     // ほかの人がドラッグしているもの（ロック中）と、閉じた束の中のカードは、選べず、動かせず、押せない
@@ -126,7 +135,7 @@ export function useObjectFlowNodes({
     const common = {
       id: item.id,
       position: v?.dragging ? v.position : at,
-      selected: operable && v?.selected,
+      selected: operable && isSelected(item),
       // 枠は囲んで選ばない。枠の中のカードを囲んで選ぶと、枠にも少しかかって一緒に選ばれ、消すと枠まで消えるため。
       // 枠は帯を押して選ぶ（canvas-view の onNodeClick）
       selectable: operable && item.kind !== "frame",
@@ -150,11 +159,6 @@ export function useObjectFlowNodes({
         // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする。
         // 枠は上の帯だけで受け、中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする
         (!operable || item.kind === "frame") && "pointer-events-none!",
-        // 離すと束になる相手のカードに、薄い白の膜をかける。相手が束なら中のカードすべてにかける。
-        // 束そのものは中のカードの後ろにあり、膜が隠れるため
-        item.kind === "card" &&
-          (item.id === dropTarget || parent?.id === dropTarget) &&
-          "after:pointer-events-none after:absolute after:inset-0 after:rounded-[7px] after:bg-white/40",
       ),
     };
     switch (item.kind) {
@@ -243,5 +247,13 @@ export function useObjectFlowNodes({
 
   const selected = nodes.filter((n) => n.selected).map((n) => n.data);
 
-  return { nodes, onNodesChange, onDrag, onDragStop, select, selected };
+  return {
+    nodes,
+    onNodesChange,
+    onDrag,
+    onDragStop,
+    select,
+    selected,
+    dragging: dragging.size > 0,
+  };
 }

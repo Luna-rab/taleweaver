@@ -26,11 +26,20 @@ export const card = (
     z = 0,
     pile = null,
     frame = null,
-  }: { x?: number; y?: number; z?: number; pile?: string | null; frame?: string | null } = {},
+    // 同じカードを何枚も置くときは、同じ cardId を渡す。渡さなければカードごとに違うカードになる
+    cardId = name,
+  }: {
+    x?: number;
+    y?: number;
+    z?: number;
+    pile?: string | null;
+    frame?: string | null;
+    cardId?: string;
+  } = {},
 ): RawCard => ({
   id: id(name),
   kind: "card",
-  cardId: CardId(`card-${name}`),
+  cardId: CardId(`card-${cardId}`),
   position: { x, y },
   z,
   pile: idOrNull(pile),
