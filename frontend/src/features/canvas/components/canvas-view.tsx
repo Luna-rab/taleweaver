@@ -13,7 +13,8 @@ import { useHotkeys } from "react-hotkeys-hook";
 import "@xyflow/react/dist/style.css";
 
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
-import type { BoardId } from "@/domain/value-objects/board-id";
+import { WHITE_GLASS } from "@/components/white-glass";
+import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CountToolbars } from "@/features/canvas/components/count-toolbars";
@@ -25,7 +26,6 @@ import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { PileNode } from "@/features/canvas/components/nodes/pile-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
-import { WHITE_GLASS } from "@/features/canvas/components/white-glass";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 import { cardAt } from "@/features/canvas/domain/canvas/queries";
@@ -47,9 +47,9 @@ const nodeTypes = { card: CardNode, pile: PileNode, frame: FrameNode } satisfies
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
-/** ボードの中身を表示し、動かしたオブジェクトを collab に書く。ボードを替えるときは、呼ぶ側が key に boardId を渡す。 */
-export function CanvasView({ boardId }: { boardId: BoardId }) {
-  const opened = useCanvas(boardId);
+/** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
+export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
+  const opened = useCanvas(canvasId);
   if (opened === null) return <p className="p-6 text-muted-foreground">つないでいます…</p>;
   return (
     // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く

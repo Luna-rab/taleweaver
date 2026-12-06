@@ -61,7 +61,7 @@ export function useObjectFlowNodes({
    */
   preview: Canvas | null;
   openPile: CanvasObjectId | null;
-  /** 同じボードを開いているほかの人。選んでいるものをその人の色で囲む。 */
+  /** 同じキャンバスを開いているほかの人。選んでいるものをその人の色で囲む。 */
   others: readonly PeerActivity[];
   /** ほかの人がドラッグしているものと、その人の今の位置。その位置に描く（useCanvas の draggedByOthers）。 */
   draggedByOthers: ReadonlyMap<CanvasObjectId, Position>;

@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
-import { WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
+import { WHITE_GLASS_MENU } from "@/components/white-glass";
 
 /** キャンバスの何もないところを右クリックしたときのメニューの中身。ContextMenu の中に置く。 */
 export function PaneMenu({ onPaste, onAddFrame }: { onPaste: () => void; onAddFrame: () => void }) {

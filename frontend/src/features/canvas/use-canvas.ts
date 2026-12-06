@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { startTransition, useEffect, useState } from "react";
 import * as Y from "yjs";
 
-import type { BoardId } from "@/domain/value-objects/board-id";
+import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import {
   createHistory,
@@ -31,15 +31,15 @@ import { loadCards } from "@/features/catalog/use-card";
 import { type Awareness, openDocument } from "@/infrastructure/collab/collab";
 
 /**
- * ボードの中身を collab から読み、書いた変更を他人に送る。サーバーと最初に同期し終えるまでは null を返す。
+ * キャンバスの中身を collab から読み、書いた変更を他人に送る。サーバーと最初に同期し終えるまでは null を返す。
  * 読んだそのままの RawCanvas はここから外に出さず、規則を守った形に読み替えた Canvas だけを返す。
  * 書く操作は edit の関数で頼む。コマンドを作るのはここだけで、何を書くかは、書く直前に Yjs から読んだ値で決める。
  * presence で、ほかの人のカーソル・選択・ドラッグを読み、自分のものを配る。
- * 自分の操作は元に戻し、やり直せる。履歴はボードを開いている間だけ持ち、開き直すと消える。
- * ボードを替えるときは、呼ぶ側が key で描き直す。前のボードのキャンバスを次のボードの id で書かないため。
+ * 自分の操作は元に戻し、やり直せる。履歴はキャンバスを開いている間だけ持ち、開き直すと消える。
+ * キャンバスを替えるときは、呼ぶ側が key で描き直す。前のキャンバスの中身を次のキャンバスの id で書かないため。
  * 置いたカードの情報（catalog）を読み終えるまでは描画を止めるので、呼ぶ側が Suspense で囲む。
  */
-export function useCanvas(boardId: BoardId) {
+export function useCanvas(canvasId: CanvasId) {
   const [opened, setOpened] = useState<{
     doc: Y.Doc;
     history: Y.UndoManager;
@@ -55,7 +55,7 @@ export function useCanvas(boardId: BoardId) {
     const doc = new Y.Doc();
     const history = createHistory(doc);
     // onChange は同期し終えてから呼ばれるので、そのときには connection が入っている
-    const connection = openDocument(boardId, doc, () => {
+    const connection = openDocument(canvasId, doc, () => {
       const raw = readRawCanvas(doc);
       const next = { doc, history, awareness: connection.awareness, raw };
       // まだ読んでいないカードが届いたときだけ transition にし、読み終えるまで今の画面を出したままにする。
@@ -70,7 +70,7 @@ export function useCanvas(boardId: BoardId) {
       history.destroy();
       doc.destroy();
     };
-  }, [boardId, client]);
+  }, [canvasId, client]);
 
   if (opened === null || canvas === null) return null;
   const { doc, history, raw } = opened;
@@ -146,7 +146,7 @@ function useInterpretedCanvas(raw: RawCanvas | null) {
   return { canvas: raw === null ? null : interpretCanvas(raw, catalog), catalog };
 }
 
-/** useCanvas が、ボードを開き終えてから返すもの。 */
+/** useCanvas が、キャンバスを開き終えてから返すもの。 */
 export type OpenedCanvas = NonNullable<ReturnType<typeof useCanvas>>;
 
 /** キャンバスに書く操作。useCanvas が返す。 */
