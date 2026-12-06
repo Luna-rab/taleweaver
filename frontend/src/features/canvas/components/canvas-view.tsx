@@ -12,8 +12,8 @@ import { useHotkeys } from "react-hotkeys-hook";
 
 import "@xyflow/react/dist/style.css";
 
+import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { WHITE_GLASS } from "@/components/white-glass";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
@@ -220,11 +220,11 @@ function Flow({
             fitView
           >
             <Background />
-            {/* 拡大・縮小のボタンは、ほかの浮かべる部品と同じ白いガラスの縦長の札にする */}
+            {/* 拡大・縮小のボタンは画面の操作なので、ホワイトボードに貼るマグネットにせず、一覧を開くボタンとそろえる */}
             <Controls
               className={cn(
-                WHITE_GLASS,
-                "m-4! overflow-hidden rounded-2xl text-neutral-700",
+                SCREEN_CONTROL,
+                "m-4! overflow-hidden rounded-full",
                 String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
                 "[&_svg]:max-h-3.5! [&_svg]:max-w-3.5!",
               )}

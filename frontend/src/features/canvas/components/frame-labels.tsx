@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Slider, SliderLabel } from "@/components/ui/slider";
-import { WHITE_GLASS, WHITE_GLASS_MENU } from "@/components/white-glass";
+import { WHITE_GLASS, WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import { FRAME_COLORS, type FrameColor } from "@/features/canvas/domain/frame-color";

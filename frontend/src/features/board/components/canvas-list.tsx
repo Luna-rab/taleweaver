@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { SCREEN_CONTROL } from "@/components/screen-control";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -43,7 +44,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { WHITE_GLASS } from "@/components/white-glass";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import { canvasPath } from "@/features/board/canvas-path";
 import {
@@ -353,17 +353,16 @@ export function CanvasListOpener() {
   const { state, isMobile, toggleSidebar } = useSidebar();
   if (!isMobile && state === "expanded") return null;
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <button
+      type="button"
       aria-label="キャンバスの一覧を開く"
       className={cn(
-        WHITE_GLASS,
-        "absolute top-4 left-4 z-10 size-9 rounded-xl text-neutral-700 hover:bg-white",
+        SCREEN_CONTROL,
+        "absolute top-4 left-4 z-10 grid size-9 place-items-center rounded-full ring-offset-background transition-transform outline-none hover:scale-105 hover:text-neutral-950 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none",
       )}
       onClick={toggleSidebar}
     >
-      <PanelLeftIcon />
-    </Button>
+      <PanelLeftIcon aria-hidden className="size-4" />
+    </button>
   );
 }

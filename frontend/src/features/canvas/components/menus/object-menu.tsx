@@ -7,7 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
-import { WHITE_GLASS_MENU } from "@/components/white-glass";
+import { WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
 import type { CanvasItem, CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 
 /**
