@@ -19,7 +19,7 @@ export type FrameSettings = {
  * 横の枚数は、中のものが増えたら枠を下に伸ばす数。
  */
 export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
-  name: "枠",
+  name: "フレーム",
   color: "gray",
   columns: 6,
   sort: "custom",

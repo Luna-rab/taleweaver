@@ -106,7 +106,7 @@ function BoardRow({ board }: { board: Board }) {
             {new Date(board.createdAt).toLocaleString()}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            名前を変える
+            名前を変更
           </Button>
           <Button
             variant="destructive"
@@ -114,10 +114,10 @@ function BoardRow({ board }: { board: Board }) {
             disabled={remove.pending}
             onClick={() => {
               // 消したボードを戻す機能はないので、確かめてから消す
-              if (window.confirm(`「${board.name}」を消しますか？`)) remove.run(board.id);
+              if (window.confirm(`「${board.name}」を削除しますか？`)) remove.run(board.id);
             }}
           >
-            消す
+            削除
           </Button>
         </div>
       )}
