@@ -7,6 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
+import { WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
 import type { CanvasItem, CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 
 /**
@@ -30,7 +31,7 @@ export function ObjectMenu({
   onRemove: (items: readonly CanvasObject[]) => void;
 }) {
   return (
-    <ContextMenuContent>
+    <ContextMenuContent className={WHITE_GLASS_MENU}>
       <ContextMenuItem onClick={() => onCopy(items)}>
         <CopyIcon />
         コピー

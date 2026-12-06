@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Slider, SliderLabel } from "@/components/ui/slider";
+import { WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import { FRAME_COLORS, type FrameColor } from "@/features/canvas/domain/frame-color";
 import { FRAME_SORTS, type FrameSort } from "@/features/canvas/domain/frame-sort";
@@ -92,7 +93,12 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
                 <ChevronDownIcon className="size-4" />
               </DropdownMenuTrigger>
               {/* 名前を打っている間は、閉じた後に ▼ へフォーカスを戻さない。欄からフォーカスが外れ、すぐ閉じてしまうため */}
-              <DropdownMenuContent align="start" finalFocus={!editing}>
+              {/* shadcn は幅を ▼ に合わせ、最小の幅で項目の名前が折り返すので、中身に合わせる */}
+              <DropdownMenuContent
+                align="start"
+                finalFocus={!editing}
+                className={cn(WHITE_GLASS_MENU, "w-auto")}
+              >
                 <DropdownMenuItem onClick={() => setEditing(true)}>
                   <PencilIcon />
                   名前を変える
@@ -101,7 +107,7 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
                   <DropdownMenuSubTrigger>
                     <PaletteIcon />色
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className={WHITE_GLASS_MENU}>
                     <DropdownMenuRadioGroup
                       value={data.color}
                       onValueChange={(color: FrameColor) => recolorFrame(data, color)}
@@ -125,7 +131,7 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
                     <ArrowDownAZIcon />
                     並び順
                   </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className={WHITE_GLASS_MENU}>
                     <DropdownMenuRadioGroup
                       value={data.sort}
                       onValueChange={(sort: FrameSort) => sortFrame(data, sort)}

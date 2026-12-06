@@ -4,6 +4,7 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { WHITE_GLASS } from "@/features/canvas/components/white-glass";
 import type { CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
 
 /**
@@ -77,13 +78,11 @@ function CountButton({
       variant="ghost"
       aria-label={label}
       disabled={disabled}
-      // 2 つのボタンを並べて 1 本のカプセルに見せる。カードを追加するダイアログ（add-card-dialog.tsx の GLASS）と
-      // 同じ作りのガラスにする。上から下へ薄れる白で光の反射を、内側の上の縁の白と下の縁の影で厚みを出す。
-      // 地は白にし、アイコンは暗くする。白いアイコンは、カードの明るい名前の帯の上で見えなくなるため。
-      // ぼかしは弱くし、後ろのカードの絵の形が透けて見えるようにする。
-      // 無効のときは、全体を薄くするとカプセルの片方が欠けて見えるので、アイコンだけ薄くする
+      // 2 つのボタンを並べて 1 本のカプセルに見せる。アイコンは暗くする。白いアイコンは、カードの明るい名前の帯の上で
+      // 見えなくなるため。無効のときは、全体を薄くするとカプセルの片方が欠けて見えるので、アイコンだけ薄くする
       className={cn(
-        "h-8 w-14 rounded-none [&_svg:not([class*='size-'])]:size-4.5 bg-white/40 bg-linear-to-b from-white/60 via-white/20 to-transparent text-neutral-800 backdrop-blur-xs backdrop-saturate-150 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.9),inset_0_-1px_0_0_rgb(0_0_0/0.15),0_6px_16px_-4px_rgb(0_0_0/0.45)] transition-colors hover:bg-white/60 hover:text-neutral-950 active:bg-white/75 disabled:text-neutral-800/30 disabled:opacity-100 dark:hover:bg-white/60",
+        WHITE_GLASS,
+        "h-8 w-14 rounded-none text-neutral-800 transition-colors hover:bg-white/80 hover:text-neutral-950 active:bg-white/90 disabled:text-neutral-800/30 disabled:opacity-100 dark:hover:bg-white/80 [&_svg:not([class*='size-'])]:size-4.5",
         className,
       )}
       // 押してもフォーカスを取らない。残ると、後で Space か Enter を押したときに、もう一度押したことになる
