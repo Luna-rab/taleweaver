@@ -1,6 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
+import { MARKER } from "@/features/canvas/components/marker-filter";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import { frameColors } from "@/features/canvas/frame-colors";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
@@ -16,16 +17,26 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
   return (
     <div
       className={cn(
-        "relative size-full rounded-xl border-4 border-current bg-current/5",
-        "bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,currentColor_18%,transparent)_0_8px,transparent_8px_20px)]",
+        "relative size-full rounded-3xl",
         frameColors[data.color].frame,
         selected && "outline-2 outline-offset-4 outline-selection",
       )}
     >
+      {/*
+        ホワイトボードにマーカーで囲い、さっと斜線を引いたように描く。太い線・細く薄い斜線・角ごとに違う丸みに、
+        手描きに見せるフィルターを当てる。選んだときの線はくっきり見せたいので、フィルターはこの要素だけに当てる
+      */}
+      <div
+        className={cn(
+          "absolute inset-0 rounded-[22px_32px_18px_36px/32px_20px_36px_22px] border-4 border-current",
+          "bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,currentColor_14%,transparent)_0_3px,transparent_3px_16px)]",
+          MARKER,
+        )}
+      />
       {/* つかむところ。ほかの人がドラッグしている枠は押せないようにする */}
       <div
         className={cn(
-          "absolute inset-x-0 -top-1 h-8",
+          "absolute inset-x-0 top-0 h-8",
           draggable && "pointer-events-auto cursor-grab",
         )}
       />

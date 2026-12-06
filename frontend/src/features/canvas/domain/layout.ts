@@ -18,10 +18,10 @@ export const pileSize = (count: number) => ({
 /** 描く大きさ。 */
 export type Size = { readonly width: number; readonly height: number };
 
-/** 枠の上の、名前と枚数を出し、つかんで動かすところの高さ。枠の上の線は、この高さの真ん中を通る。 */
+/** 枠の上の、つかんで動かすところの高さ。名前と枚数の札は上の線に載せ、半分がこの中にかかる。 */
 export const FRAME_HEADER = 32;
 /** 枠の縁と中のものの間、中のもの同士の間。 */
-export const FRAME_GAP = 16;
+export const FRAME_GAP = 24;
 
 /**
  * 枠の中のものを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。

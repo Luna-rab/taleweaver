@@ -50,11 +50,15 @@ function OpenedBoard({ id }: { id: BoardId }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex items-center gap-4 border-b px-6 py-2">
-        <Link to="/boards" className="text-sm text-muted-foreground hover:underline">
+      {/* 一覧からこのボードへ降りてきた道筋を、/ で区切って 1 行に並べる */}
+      <div className="flex h-11 shrink-0 items-center gap-2.5 border-b border-black/6 px-6 text-sm">
+        <Link to="/boards" className="text-neutral-500 transition-colors hover:text-neutral-900">
           ボードの一覧
         </Link>
-        <h1 className="font-semibold">{board.name}</h1>
+        <span aria-hidden className="text-neutral-300">
+          /
+        </span>
+        <h1 className="truncate font-semibold tracking-tight">{board.name}</h1>
       </div>
       <div className="relative flex-1">
         <div className="absolute inset-0">
