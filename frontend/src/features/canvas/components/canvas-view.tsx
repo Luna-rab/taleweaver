@@ -16,12 +16,14 @@ import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CountToolbars } from "@/features/canvas/components/count-toolbars";
+import { FrameLabels } from "@/features/canvas/components/frame-labels";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { PileNode } from "@/features/canvas/components/nodes/pile-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 import { cardAt } from "@/features/canvas/domain/canvas/queries";
 import type { Position } from "@/features/canvas/domain/position";
@@ -107,6 +109,18 @@ function Flow({
   // Mac のキーボードの delete キーは Backspace として届く
   useHotkeys("delete, backspace", () => edit.remove(selected), shortcuts);
 
+  /**
+   * 枠を選ぶ。枠は囲んで選ばないよう selectable を外しているので、帯か名前の札を押したときにここで選ぶ。
+   * Shift なら、ほかのものと同じく、選んでいなければ足し、選んでいれば外す。
+   */
+  const selectFrame = (id: CanvasObjectId, shift: boolean) => {
+    const rest = selected.map((o) => o.id).filter((other) => other !== id);
+    const wasSelected = rest.length < selected.length;
+    select(shift ? [...rest, ...(wasSelected ? [] : [id])] : [id]);
+  };
+  // 名前を打っている枠。名前の札をダブルクリックしたときと、上の線の帯をダブルクリックしたときに入れる
+  const [renaming, setRenaming] = useState<CanvasObjectId | null>(null);
+
   const pane = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
@@ -153,6 +167,8 @@ function Flow({
             onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
             onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
             onNodeDoubleClick={(event, node) => {
+              // 枠の上の線の帯をダブルクリックしたら、名前を変える
+              if (node.type === "frame") setRenaming(node.data.id);
               if (node.type !== "pile") return;
               // 束を開き、ダブルクリックした位置のカードを選ぶ
               openPileOf(node.data.id);
@@ -162,16 +178,7 @@ function Flow({
             onNodeClick={(event, node) => {
               // 開いている束の外を押したら閉じる
               if (node.parentId !== openPile) closePile();
-              // 枠は囲んで選ばないよう selectable を外しているので、帯を押したときにここで選ぶ。
-              // Shift なら、ほかのものと同じく、選んでいなければ足し、選んでいれば外す
-              if (node.type === "frame") {
-                const rest = selected.map((o) => o.id).filter((id) => id !== node.data.id);
-                select(
-                  event.shiftKey
-                    ? [...rest, ...(node.selected ? [] : [node.data.id])]
-                    : [node.data.id],
-                );
-              }
+              if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
             }}
             onPaneClick={closePile}
             // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
@@ -209,6 +216,16 @@ function Flow({
             <Background />
             <Controls />
             <RemoteCursors cursors={cursors} />
+            <FrameLabels
+              frames={canvas.frames}
+              locked={locked}
+              renaming={renaming}
+              onRenaming={setRenaming}
+              onSelect={(frame, shift) => {
+                closePile();
+                selectFrame(frame.id, shift);
+              }}
+            />
             <CountToolbars
               items={
                 dragging ? [] : canvas.items.filter((i) => selected.some((o) => o.id === i.id))
