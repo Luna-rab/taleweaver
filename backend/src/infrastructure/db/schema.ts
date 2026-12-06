@@ -251,6 +251,24 @@ export const boards = pgTable(
 );
 
 /**
+ * ボードが持つキャンバスの名前と並び順。中身は collab のデータベースが、キャンバスの id を名前にしたドキュメントに持つ。
+ * 保存のたびにボードのキャンバスを全部消して入れ直す。id は collab のドキュメントの名前なので、入れ直しても変えない。
+ */
+export const boardCanvases = pgTable(
+  "board_canvases",
+  {
+    id: id(),
+    boardId: uuid("board_id")
+      .notNull()
+      .references(() => boards.id, { onDelete: "cascade" }),
+    // ボードの中の並び順。0 から詰めて振る。
+    position: smallint("position").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("board_canvases_board_id_position_idx").on(t.boardId, t.position)],
+);
+
+/**
  * イベントを受けて動く処理（ポリシー）の、まだ終わっていない仕事。イベントを出した集約の状態と同じ
  * トランザクションで積むので、状態だけが変わって仕事が失われることはない。イベントそのものは DB に残さない。
  * payload は処理が今の状態を読むための id だけを持つ。

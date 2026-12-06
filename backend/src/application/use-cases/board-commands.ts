@@ -13,7 +13,7 @@ import type { BoardCommands } from "./board-command-results.js";
 
 export type BoardCommandsDeps = {
   readonly unitOfWork: UnitOfWork;
-  readonly ids: Pick<IdGenerator, "newBoardId">;
+  readonly ids: Pick<IdGenerator, "newBoardId" | "newCanvasId">;
   readonly logger: Logger;
   readonly now: () => Date;
 };
@@ -35,6 +35,7 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
   const ops = (tx: Transaction) => ({
     findById: (id: BoardId) => tx.boards.findById(id),
     newBoardId: () => ids.newBoardId(),
+    newCanvasId: () => ids.newCanvasId(),
   });
 
   /** events が空でなければ書く。BoardDeleted があれば行を消し、なければ state を保存する。 */
@@ -52,8 +53,37 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
     const decision = await board.execute(command);
     if (decision.kind === "rejected") return decision;
     await write(tx, board.state, decision.events);
-    return { kind: "sent" as const, state: board.state };
+    return { kind: "sent" as const, state: board.state, events: decision.events };
   };
+
+  /** キャンバスを変えるコマンドを送り、変えた後のボードを返す。 */
+  const changeCanvas = (id: BoardId, command: BoardCommand) =>
+    orConflicted(() =>
+      unitOfWork.run(async (tx) => {
+        const sent = await send(tx, id, command);
+        return sent.kind === "sent"
+          ? { kind: "changed" as const, board: toBoardView(sent.state) }
+          : sent;
+      }),
+    );
+
+  /** キャンバスを足すコマンドを送り、足した後のボードと、足したキャンバスの id を返す。 */
+  const addTo = (id: BoardId, command: BoardCommand) =>
+    orConflicted(() =>
+      unitOfWork.run(async (tx) => {
+        const sent = await send(tx, id, command);
+        if (sent.kind !== "sent") return sent;
+        const added = sent.events.find(
+          (e) => e.type === "CanvasAdded" || e.type === "CanvasDuplicated",
+        );
+        if (added === undefined) throw new Error(`キャンバスを足すイベントがない: ${command.type}`);
+        return {
+          kind: "added" as const,
+          board: toBoardView(sent.state),
+          canvasId: added.canvasId,
+        };
+      }),
+    );
 
   return {
     create: (name) =>
@@ -81,5 +111,11 @@ export function boardCommands(deps: BoardCommandsDeps): BoardCommands {
           return sent.kind === "sent" ? { kind: "deleted" as const } : sent;
         }),
       ),
+    addCanvas: (id) => addTo(id, { type: "AddCanvas" }),
+    renameCanvas: (id, canvasId, name) =>
+      changeCanvas(id, { type: "RenameCanvas", canvasId, name }),
+    moveCanvas: (id, canvasId, index) => changeCanvas(id, { type: "MoveCanvas", canvasId, index }),
+    duplicateCanvas: (id, canvasId) => addTo(id, { type: "DuplicateCanvas", canvasId }),
+    removeCanvas: (id, canvasId) => changeCanvas(id, { type: "RemoveCanvas", canvasId }),
   };
 }

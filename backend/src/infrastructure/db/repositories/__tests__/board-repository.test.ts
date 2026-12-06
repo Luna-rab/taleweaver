@@ -1,15 +1,18 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Board } from "../../../../domain/aggregates/board/entities/board.js";
 import { OptimisticLockError } from "../../../../domain/ports/optimistic-lock-error.js";
 import { BoardId } from "../../../../domain/value-objects/board-id.js";
 import { BoardName } from "../../../../domain/value-objects/board-name.js";
+import { CanvasId } from "../../../../domain/value-objects/canvas-id.js";
+import { CanvasName } from "../../../../domain/value-objects/canvas-name.js";
 import { board } from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { CorruptRowError } from "../../rows/corrupt-row.js";
+import { boardCanvases } from "../../schema.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 
 let database: TestDatabase;
@@ -84,6 +87,39 @@ describe("DrizzleBoardRepository", () => {
 
     await uow.run((tx) => tx.boards.remove(b));
     await expect(uow.run((tx) => tx.boards.remove(b))).rejects.toBeInstanceOf(OptimisticLockError);
+  });
+
+  it("キャンバスを state の並びに書き換え、同じ id のまま並びの順で読める", async () => {
+    const b = await saved();
+    const [first] = b.canvases;
+    const added = { id: CanvasId(randomUUIDv7()), name: CanvasName("サイド") };
+    const changed = {
+      ...b,
+      canvases: [added, { ...first, name: CanvasName("メイン") }] as const,
+    };
+
+    await uow.run((tx) => tx.boards.save(changed));
+
+    expect(await find(b.id)).toEqual({ ...changed, version: 2 });
+  });
+
+  it("ボードを消すと、キャンバスの行も消える", async () => {
+    const b = await saved();
+
+    await uow.run((tx) => tx.boards.remove(b));
+
+    const rows = await database.db
+      .select()
+      .from(boardCanvases)
+      .where(eq(boardCanvases.boardId, b.id));
+    expect(rows).toEqual([]);
+  });
+
+  it("キャンバスが 1 つもない行を読むと CorruptRowError を投げる", async () => {
+    const b = await saved();
+    await database.db.delete(boardCanvases).where(eq(boardCanvases.boardId, b.id));
+
+    await expect(find(b.id)).rejects.toBeInstanceOf(CorruptRowError);
   });
 
   it("規則に合わない名前（空）の行を読むと CorruptRowError を投げる", async () => {
