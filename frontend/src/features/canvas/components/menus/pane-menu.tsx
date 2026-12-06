@@ -21,7 +21,7 @@ export function PaneMenu({ onPaste, onAddFrame }: { onPaste: () => void; onAddFr
       </ContextMenuItem>
       <ContextMenuItem onClick={onAddFrame}>
         <FrameIcon />
-        枠を作る
+        フレームを作成
       </ContextMenuItem>
     </ContextMenuContent>
   );

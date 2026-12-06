@@ -23,7 +23,7 @@ export function BoardPage() {
 function NoBoard() {
   return (
     <div className="flex flex-col gap-2 p-6">
-      <p>ボードがない。消されたか、URL が違う。</p>
+      <p>ボードがない。削除されたか、URL が違う。</p>
       <Link to="/boards" className="text-sm underline">
         ボードの一覧へ
       </Link>

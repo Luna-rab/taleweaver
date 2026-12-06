@@ -42,13 +42,13 @@ export function ObjectMenu({
       {gatherable.length > 0 && (
         <ContextMenuItem onClick={() => onGather(gatherable)}>
           <GroupIcon />
-          束にする
+          まとめる
         </ContextMenuItem>
       )}
       <ContextMenuSeparator />
       <ContextMenuItem variant="destructive" onClick={() => onRemove(items)}>
         <Trash2Icon />
-        消す
+        削除
         <ContextMenuShortcut>
           <Shortcut keys="delete" />
         </ContextMenuShortcut>

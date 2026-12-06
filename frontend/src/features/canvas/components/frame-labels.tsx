@@ -104,7 +104,7 @@ function FrameLabel({
     >
       {renaming ? (
         <input
-          aria-label="枠の名前"
+          aria-label="フレームの名前"
           className="min-w-0 rounded-md bg-white/80 px-1.5 py-0.5 text-base font-semibold outline-none"
           defaultValue={frame.name}
           ref={(input) => input?.select()}
@@ -125,7 +125,7 @@ function FrameLabel({
       {operable && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="枠のメニュー"
+            aria-label="フレームのメニュー"
             className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-600 hover:bg-black/8 hover:text-neutral-900"
             // 札を押したことにして枠を選ばない。メニューを開くだけにする
             onClick={(event) => event.stopPropagation()}
@@ -141,7 +141,7 @@ function FrameLabel({
           >
             <DropdownMenuItem onClick={() => onRenaming(true)}>
               <PencilIcon />
-              名前を変える
+              名前を変更
             </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
@@ -189,7 +189,7 @@ function FrameLabel({
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => remove([frame])}>
               <Trash2Icon />
-              枠を消す
+              フレームを削除
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -236,7 +236,7 @@ function ColumnsSlider({
       <div className="flex items-center justify-between text-sm">
         <SliderLabel className="flex items-center gap-1.5">
           <Columns3Icon className="size-4 text-neutral-600" />
-          横の枚数
+          列数
         </SliderLabel>
         <span className="tabular-nums">{shown === UNLIMITED ? "∞" : shown}</span>
       </div>
