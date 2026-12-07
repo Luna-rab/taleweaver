@@ -2,6 +2,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { SearchIcon } from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { CardId } from "@/domain/value-objects/card-id";
@@ -187,8 +188,19 @@ function Tiles({ columns }: { columns: number }) {
 
 /**
  * カード 1 枚のタイル。部品に分け、続きを読み足したときに、読み終えたタイルを React Compiler が描き直さないようにする。
+ * 載せたまま少し待つと、大きな画像を右のパネルの左（キャンバスの上）に出す。小さいと文が読めないため。
  */
 function Tile({ card }: { card: CardSearchResult["items"][number] }) {
+  const trigger = useRef<HTMLDivElement>(null);
+  // 大きな画像は、横はパネル（タブの帯を含む resizable の枠）の左端に、縦はこのタイルにそろえる。
+  // タイルの横に出すと、同じパネルのほかの列とタブの帯を覆うため
+  const anchor = {
+    getBoundingClientRect: () => {
+      const tile = trigger.current!.getBoundingClientRect();
+      const panel = trigger.current!.closest("[data-slot=resizable-panel]")!;
+      return new DOMRect(panel.getBoundingClientRect().left, tile.top, 0, tile.height);
+    },
+  };
   return (
     <CardSearchItem
       card={card}
@@ -199,11 +211,30 @@ function Tile({ card }: { card: CardSearchResult["items"][number] }) {
     >
       {/* マウスのボタンか Enter を押している間は中身を縮め、離すと戻す */}
       <div className="flex w-full flex-col items-center gap-1 transition-transform duration-100 ease-out group-active/tile:scale-95 in-data-enter-held:group-data-highlighted/tile:scale-95 motion-reduce:transition-none">
-        <CardImage
-          cardId={card.id}
-          // 選んでいるカードは、primary の縁と白いすき間で囲む
-          className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-2"
-        />
+        <HoverCard>
+          <HoverCardTrigger
+            delay={300}
+            // 隣のタイルへ移ったとき、前の画像を残さずすぐ替える
+            closeDelay={0}
+            render={<div ref={trigger} className="w-full" />}
+          >
+            <CardImage
+              cardId={card.id}
+              // 選んでいるカードは、primary の縁と白いすき間で囲む
+              className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-2"
+            />
+          </HoverCardTrigger>
+          <HoverCardContent
+            anchor={anchor}
+            side="left"
+            align="start"
+            sideOffset={16}
+            // 大きな画像だけを出す。押せるものはないので、ポインターを通してキャンバスの操作を妨げない
+            className="pointer-events-none w-90 bg-transparent p-0 shadow-none ring-0"
+          >
+            <CardImage cardId={card.id} className="aspect-5/7 w-full rounded-xl shadow-xl" />
+          </HoverCardContent>
+        </HoverCard>
         {/* 太さは変えない。字の幅が変わり、文字が揺れるため */}
         <span className="line-clamp-1 text-center text-xs text-muted-foreground group-data-highlighted/tile:text-foreground">
           {card.front.characteristics.name}
