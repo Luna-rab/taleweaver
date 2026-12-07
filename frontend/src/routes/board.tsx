@@ -1,7 +1,9 @@
+import { BookOpenIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { Link, Navigate, useParams } from "react-router";
 
+import { SidePanelLayout } from "@/components/side-panel";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
@@ -66,14 +68,41 @@ function OpenedBoard({ id }: { id: BoardId }) {
   return (
     <SidebarProvider className="min-h-0 flex-1">
       <CanvasList board={board} current={current.id} />
-      <div className="relative flex-1">
-        <div className="absolute inset-0">
-          {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
-          <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-            <CanvasView key={current.id} canvasId={current.id} />
-          </ErrorBoundary>
-        </div>
-        <CanvasListOpener />
+      <div className="min-w-0 flex-1">
+        <SidePanelLayout
+          main={
+            <>
+              <div className="absolute inset-0">
+                {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
+                <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
+                  <CanvasView key={current.id} canvasId={current.id} />
+                </ErrorBoundary>
+              </div>
+              <CanvasListOpener />
+            </>
+          }
+          tabs={[
+            {
+              value: "add-card",
+              label: "カードを追加",
+              icon: PlusIcon,
+              content: <p className="p-4 text-sm text-muted-foreground">準備中</p>,
+            },
+            // 動きを確かめるための仮のタブ
+            {
+              value: "rules",
+              label: "ルール",
+              icon: BookOpenIcon,
+              content: <p className="p-4 text-sm">ルールのタブ（仮）</p>,
+            },
+            {
+              value: "settings",
+              label: "設定",
+              icon: SlidersHorizontalIcon,
+              content: <p className="p-4 text-sm">設定のタブ（仮）</p>,
+            },
+          ]}
+        />
       </div>
     </SidebarProvider>
   );

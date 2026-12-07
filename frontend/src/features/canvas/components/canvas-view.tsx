@@ -44,6 +44,13 @@ const nodeTypes = { card: CardNode, pile: PileNode, frame: FrameNode } satisfies
   unknown
 >;
 
+/**
+ * キャンバスの外にあって、フォーカスがあるあいだキャンバスのショートカットを止める要素。
+ * tabindex="-1" は含めない。キャンバスの地を押すと、フォーカスはキャンバスを囲むスクロールの枠（tabindex="-1"）に移るため。
+ */
+const OUTSIDE_CONTROLS =
+  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
@@ -74,9 +81,20 @@ function Flow({
 }: OpenedCanvas) {
   const flowPoint = useFlowPoint();
   const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
-  // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
-  // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
-  const shortcuts = { enabled: !addCardDialogOpen, preventDefault: true };
+  const pane = useRef<HTMLDivElement>(null);
+  const shortcuts = {
+    // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
+    // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
+    enabled: !addCardDialogOpen,
+    preventDefault: true,
+    // キーは document で受けるので、キャンバスの外のボタンやタブ（右のパネル・左のキャンバスの一覧）にフォーカスがあるときは効かせない。
+    // 効かせると、タブを押してから打った Backspace で、選んでいるカードが消えるため。
+    // 「キャンバスの中にフォーカスがあるときだけ効かせる」にはしない。キャンバスの地を押しても、フォーカスはキャンバスの中に入らないため
+    ignoreEventWhen: (event: KeyboardEvent) =>
+      event.target instanceof Element &&
+      !(pane.current?.contains(event.target) ?? false) &&
+      event.target.closest(OUTSIDE_CONTROLS) !== null,
+  };
 
   const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
   const { preview, onDragOver, onDrop } = useDrop({ dropPreview, edit });
@@ -124,7 +142,6 @@ function Flow({
   // 名前を打っている枠。名前の札をダブルクリックしたときと、上の線の帯をダブルクリックしたときに入れる
   const [renaming, setRenaming] = useState<CanvasObjectId | null>(null);
 
-  const pane = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
   const [menuTarget, setMenuTarget] = useState<MenuTarget>({ kind: "object" });
