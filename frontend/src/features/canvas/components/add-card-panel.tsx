@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState }
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { CardId } from "@/domain/value-objects/card-id";
+import { useSidePanelElement } from "@/components/use-side-panel-element";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { CardImage } from "@/features/catalog/components/card-image";
 import {
@@ -58,10 +58,6 @@ function useColumns(element: RefObject<HTMLElement | null>) {
  */
 export function AddCardPanel() {
   const placeCard = usePlaceCard();
-  return <CardAdder onSelect={(id) => placeCard?.(id)} />;
-}
-
-function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
   // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
   // 結果をポインターで押すと false
   const [smoothScroll, setSmoothScroll] = useState(false);
@@ -71,7 +67,7 @@ function CardAdder({ onSelect }: { onSelect: (id: CardId) => void }) {
   const results = useRef<HTMLDivElement>(null);
   const columns = useColumns(results);
   return (
-    <CardSearch limit={24} mode="infinite" onSelect={onSelect}>
+    <CardSearch limit={24} mode="infinite" onSelect={placeCard}>
       <SearchAutocomplete>
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="relative shrink-0 border-b border-sidebar-border p-3">
@@ -192,13 +188,13 @@ function Tiles({ columns }: { columns: number }) {
  */
 function Tile({ card }: { card: CardSearchResult["items"][number] }) {
   const trigger = useRef<HTMLDivElement>(null);
-  // 大きな画像は、横はパネル（タブの帯を含む resizable の枠）の左端に、縦はこのタイルにそろえる。
+  const panel = useSidePanelElement();
+  // 大きな画像は、横はパネル（タブの帯を含む枠）の左端に、縦はこのタイルにそろえる。
   // タイルの横に出すと、同じパネルのほかの列とタブの帯を覆うため
   const anchor = {
     getBoundingClientRect: () => {
       const tile = trigger.current!.getBoundingClientRect();
-      const panel = trigger.current!.closest("[data-slot=resizable-panel]")!;
-      return new DOMRect(panel.getBoundingClientRect().left, tile.top, 0, tile.height);
+      return new DOMRect(panel.current!.getBoundingClientRect().left, tile.top, 0, tile.height);
     },
   };
   return (

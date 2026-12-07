@@ -8,7 +8,6 @@ import "@xyflow/react/dist/style.css";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
-import type { CardId } from "@/domain/value-objects/card-id";
 import { CountToolbars } from "@/features/canvas/components/count-toolbars";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
 import { MarkerFilter } from "@/features/canvas/components/marker-filter";
@@ -139,7 +138,7 @@ function Flow({
   const pointedAt = useRef<MenuTarget | null>(null);
 
   // 右のパネルの「カードを追加」から、見えている範囲の中央にカードの中心が来るように置く
-  useProvideCardPlacement((cardId: CardId) => {
+  useProvideCardPlacement((cardId) => {
     const rect = pane.current!.getBoundingClientRect();
     edit.addCard(
       cardId,

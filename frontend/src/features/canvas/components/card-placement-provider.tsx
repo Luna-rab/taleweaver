@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 
 import type { CardId } from "@/domain/value-objects/card-id";
 import { CardPlacementContext } from "@/features/canvas/use-card-placement";
@@ -9,8 +9,5 @@ import { CardPlacementContext } from "@/features/canvas/use-card-placement";
  */
 export function CardPlacementProvider({ children }: { children: ReactNode }) {
   const placeRef = useRef<((id: CardId) => void) | null>(null);
-  const [ready, setReady] = useState(false);
-  return (
-    <CardPlacementContext value={{ placeRef, ready, setReady }}>{children}</CardPlacementContext>
-  );
+  return <CardPlacementContext value={placeRef}>{children}</CardPlacementContext>;
 }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SidePanelElementContext } from "@/components/use-side-panel-element";
 
 /** タブのアイコンを縦に並べた帯の幅（px）。パネルを閉じても、この幅だけ残す。帯の w-12 とそろえる。 */
 const RAIL_WIDTH = 48;
@@ -37,9 +38,12 @@ export function SidePanelLayout({
   const group = useRef<HTMLDivElement>(null);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: "side-panel" });
   // 開くときは expand ではなくこの幅で開く。expand は閉じる前の幅を覚えていない（閉じたまま読み直した）とき、最小の幅で開くため
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const width = useRef(DEFAULT_WIDTH);
   const [tab, setTab] = useState(tabs[0].value);
   const [open, setOpen] = useState(false);
+  const sideElement = useRef<HTMLDivElement>(null);
+  const toggleLabel = open ? "パネルを閉じる" : "パネルを開く";
+  const ToggleIcon = open ? PanelRightCloseIcon : PanelRightOpenIcon;
 
   return (
     <ResizablePanelGroup
@@ -47,12 +51,13 @@ export function SidePanelLayout({
       defaultLayout={defaultLayout}
       onLayoutChanged={(layout, meta) => {
         onLayoutChanged(layout, meta);
-        setOpen(panel.current?.isCollapsed() === false);
+        const isOpen = panel.current?.isCollapsed() === false;
+        setOpen(isOpen);
         // 幅は画面に描いた幅ではなく、レイアウトの割合と全体の幅から求める。開閉の動きの途中で描いた幅を測ると、
         // 閉じかけの最小より狭い幅を覚えてしまい、次に開くときにその幅で開こうとしてまた閉じるため
         const side = layout["side"];
-        if (side !== undefined && panel.current?.isCollapsed() === false && group.current !== null)
-          setWidth((side / 100) * group.current.offsetWidth);
+        if (side !== undefined && isOpen && group.current !== null)
+          width.current = (side / 100) * group.current.offsetWidth;
       }}
       // 開閉は左の Sidebar と同じ 200ms・等速で動かす。ドラッグ中（data-resizing）は動かさない。動かすと幅がポインターに遅れてついてくるため
       className="[&:not([data-resizing])>[data-panel]]:transition-[flex-grow] [&:not([data-resizing])>[data-panel]]:duration-200 [&:not([data-resizing])>[data-panel]]:ease-linear motion-reduce:*:data-panel:transition-none"
@@ -64,6 +69,7 @@ export function SidePanelLayout({
       <ResizablePanel
         id="side"
         panelRef={panel}
+        elementRef={sideElement}
         defaultSize={DEFAULT_WIDTH}
         minSize={RAIL_WIDTH + 280}
         maxSize={RAIL_WIDTH + 640}
@@ -89,7 +95,7 @@ export function SidePanelLayout({
                         aria-label={label}
                         // 選んでいるタブを押しても onValueChange は呼ばれないので、閉じているときに開くのはここで行う
                         onClick={() => {
-                          if (!open) panel.current?.resize(width);
+                          if (!open) panel.current?.resize(width.current);
                         }}
                         className="size-8.5! flex-none justify-center! rounded-md p-0 text-sidebar-foreground not-data-active:hover:bg-sidebar-accent shadow-none! data-active:bg-neutral-200 data-active:text-foreground [&_svg:not([class*='size-'])]:size-5"
                       />
@@ -107,23 +113,17 @@ export function SidePanelLayout({
                 render={
                   <Button
                     variant="ghost"
-                    aria-label={open ? "パネルを閉じる" : "パネルを開く"}
+                    aria-label={toggleLabel}
                     onClick={() =>
-                      open ? panel.current?.collapse() : panel.current?.resize(width)
+                      open ? panel.current?.collapse() : panel.current?.resize(width.current)
                     }
                     className="size-8.5 rounded-md p-0 text-sidebar-foreground hover:bg-sidebar-accent"
                   />
                 }
               >
-                {open ? (
-                  <PanelRightCloseIcon aria-hidden className="size-5" />
-                ) : (
-                  <PanelRightOpenIcon aria-hidden className="size-5" />
-                )}
+                <ToggleIcon aria-hidden className="size-5" />
               </TooltipTrigger>
-              <TooltipContent side="left">
-                {open ? "パネルを閉じる" : "パネルを開く"}
-              </TooltipContent>
+              <TooltipContent side="left">{toggleLabel}</TooltipContent>
             </Tooltip>
           </div>
           {/* 見出しも余白もスクロールも付けず、中身の見た目は使う側が決める */}
@@ -137,7 +137,7 @@ export function SidePanelLayout({
               inert={!open}
               className="flex min-w-0 flex-col"
             >
-              {content}
+              <SidePanelElementContext value={sideElement}>{content}</SidePanelElementContext>
             </TabsContent>
           ))}
         </Tabs>

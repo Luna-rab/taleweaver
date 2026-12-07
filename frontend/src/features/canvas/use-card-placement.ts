@@ -7,39 +7,29 @@ type PlaceCard = (id: CardId) => void;
 /**
  * キャンバスの外（右のパネル）から、開いているキャンバスにカードを置くための登録先。
  * カードを置く処理は React Flow の中でしか作れないので、開いているキャンバスが関数を登録し、パネルがそれを呼ぶ。
- * 関数はキャンバスが描き直されるたびに替わるので ref に入れ、置けるかどうか（ready）だけを state にして描き直させる。
+ * 関数はキャンバスが描き直されるたびに替わり、state に入れると登録のたびにボード全体が描き直されるので、ref に入れる。
  */
-export type CardPlacement = {
-  readonly placeRef: RefObject<PlaceCard | null>;
-  readonly ready: boolean;
-  readonly setReady: (ready: boolean) => void;
-};
+export const CardPlacementContext = createContext<RefObject<PlaceCard | null> | null>(null);
 
-export const CardPlacementContext = createContext<CardPlacement | null>(null);
-
-function useCardPlacement(): CardPlacement {
-  const placement = use(CardPlacementContext);
-  if (placement === null) throw new Error("CardPlacementProvider の下で呼ぶ");
-  return placement;
+function useCardPlacement(): RefObject<PlaceCard | null> {
+  const placeRef = use(CardPlacementContext);
+  if (placeRef === null) throw new Error("CardPlacementProvider の下で呼ぶ");
+  return placeRef;
 }
 
 /** 開いているキャンバスが、カードを置く関数を登録する。キャンバスを閉じると外す。 */
 export function useProvideCardPlacement(place: PlaceCard) {
-  const { placeRef, setReady } = useCardPlacement();
+  const placeRef = useCardPlacement();
   useEffect(() => {
     placeRef.current = place;
-  });
-  useEffect(() => {
-    setReady(true);
     return () => {
       placeRef.current = null;
-      setReady(false);
     };
-  }, [placeRef, setReady]);
+  });
 }
 
-/** 開いているキャンバスにカードを置く関数。キャンバスを開いていない（読み込み中・読めなかった）ときは null。 */
-export function usePlaceCard(): PlaceCard | null {
-  const { placeRef, ready } = useCardPlacement();
-  return ready ? (id) => placeRef.current?.(id) : null;
+/** 開いているキャンバスにカードを置く関数。キャンバスを開いていない（読み込み中・読めなかった）ときは何もしない。 */
+export function usePlaceCard(): PlaceCard {
+  const placeRef = useCardPlacement();
+  return (id) => placeRef.current?.(id);
 }
