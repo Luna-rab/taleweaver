@@ -7,6 +7,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidePanelElementContext } from "@/components/use-side-panel-element";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /** タブのアイコンを縦に並べた帯の幅（px）。パネルを閉じても、この幅だけ残す。帯の w-12 とそろえる。 */
 const RAIL_WIDTH = 48;
@@ -37,6 +38,8 @@ export function SidePanelLayout({
   const panel = usePanelRef();
   const group = useRef<HTMLDivElement>(null);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: "side-panel" });
+  // 狭い画面では、残した開閉と幅を使わず閉じた状態で始める。パネルの最小の幅で main が埋まり、キャンバスが見えなくなるため
+  const isMobile = useIsMobile();
   // 開くときは expand ではなくこの幅で開く。expand は閉じる前の幅を覚えていない（閉じたまま読み直した）とき、最小の幅で開くため
   const width = useRef(DEFAULT_WIDTH);
   const [tab, setTab] = useState(tabs[0].value);
@@ -48,7 +51,7 @@ export function SidePanelLayout({
   return (
     <ResizablePanelGroup
       elementRef={group}
-      defaultLayout={defaultLayout}
+      defaultLayout={isMobile ? undefined : defaultLayout}
       onLayoutChanged={(layout, meta) => {
         onLayoutChanged(layout, meta);
         const isOpen = panel.current?.isCollapsed() === false;
@@ -70,7 +73,7 @@ export function SidePanelLayout({
         id="side"
         panelRef={panel}
         elementRef={sideElement}
-        defaultSize={DEFAULT_WIDTH}
+        defaultSize={isMobile ? RAIL_WIDTH : DEFAULT_WIDTH}
         minSize={RAIL_WIDTH + 280}
         maxSize={RAIL_WIDTH + 640}
         collapsible
@@ -84,7 +87,13 @@ export function SidePanelLayout({
           // 閉じて帯の幅だけになったとき、はみ出した中身でパネルに横のスクロールバーが出ないよう切り取る
           className="h-full gap-0 overflow-hidden bg-background"
         >
-          <div className="flex w-12 shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar py-3">
+          <div
+            // 帯のボタンを押してもフォーカスを移さない。ボタンにフォーカスが残ると、キャンバスのショートカット
+            // （キャンバスの外のボタンにフォーカスがあるときは効かない）が、キャンバスを押し直すまで止まるため。
+            // Tab キーでは今までどおりボタンに移れる
+            onMouseDown={(event) => event.preventDefault()}
+            className="flex w-12 shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar py-3"
+          >
             <TabsList className="h-auto! min-h-0 flex-1 justify-start gap-3 rounded-none bg-transparent p-0">
               {tabs.map(({ value, label, icon: Icon }) => (
                 <Tooltip key={value}>

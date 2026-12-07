@@ -113,6 +113,8 @@ export function AddCardPanel() {
               // そのまま打った Backspace で、キャンバスで選んでいるカードが消えないよう、検索欄に移す
               input.current?.focus({ preventScroll: true });
             }}
+            // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
+            onMouseDown={(event) => event.preventDefault()}
             className="min-h-0 flex-1 motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
           >
             <ScrollArea className="h-full">
