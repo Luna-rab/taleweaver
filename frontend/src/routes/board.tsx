@@ -1,4 +1,4 @@
-import { BookOpenIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { BookOpenIcon, PlayingCardsIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { Link, Navigate, useParams } from "react-router";
@@ -90,7 +90,7 @@ function OpenedBoard({ id }: { id: BoardId }) {
               {
                 value: "add-card",
                 label: "カードを追加",
-                icon: PlusIcon,
+                icon: PlayingCardsIcon,
                 content: <AddCardPanel />,
               },
               // 動きを確かめるための仮のタブ
