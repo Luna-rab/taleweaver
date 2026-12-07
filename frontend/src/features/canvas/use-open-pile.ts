@@ -15,6 +15,6 @@ export function useOpenPile(canvas: Canvas, shortcuts: CanvasShortcuts) {
   const [opened, setOpened] = useState<CanvasObjectId | null>(null);
   const openPile = opened !== null && pileById(canvas, opened) !== undefined ? opened : null;
   const close = () => setOpened(null);
-  useHotkeys("escape", close, { ...shortcuts, enabled: shortcuts.enabled && openPile !== null });
+  useHotkeys("escape", close, { ...shortcuts, enabled: openPile !== null });
   return { openPile, open: (pile: CanvasObjectId) => setOpened(pile), close };
 }

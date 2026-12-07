@@ -1,11 +1,4 @@
-import {
-  Background,
-  Controls,
-  Panel,
-  ReactFlow,
-  ReactFlowProvider,
-  SelectionMode,
-} from "@xyflow/react";
+import { Background, Controls, ReactFlow, ReactFlowProvider, SelectionMode } from "@xyflow/react";
 import { cn } from "cn";
 import { useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -16,7 +9,6 @@ import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
-import { AddCardDialog } from "@/features/canvas/components/add-card-dialog";
 import { CountToolbars } from "@/features/canvas/components/count-toolbars";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
 import { MarkerFilter } from "@/features/canvas/components/marker-filter";
@@ -33,6 +25,7 @@ import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
 import { CanvasEditContext } from "@/features/canvas/use-canvas-edit";
+import { useProvideCardPlacement } from "@/features/canvas/use-card-placement";
 import { useDrop } from "@/features/canvas/use-drop";
 import { useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
@@ -80,15 +73,12 @@ function Flow({
   redo,
 }: OpenedCanvas) {
   const flowPoint = useFlowPoint();
-  const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
   const shortcuts = {
-    // カードを足すダイアログを開いている間は、後ろのキャンバスに効かせない。ダイアログの余白を押すと
-    // フォーカスが検索欄から外れ、打ち間違いを消すつもりの Backspace で、選んでいるカードが消えるため
-    enabled: !addCardDialogOpen,
     preventDefault: true,
     // キーは document で受けるので、キャンバスの外のボタンやタブ（右のパネル・左のキャンバスの一覧）にフォーカスがあるときは効かせない。
-    // 効かせると、タブを押してから打った Backspace で、選んでいるカードが消えるため。
+    // 効かせると、カードを探す結果の余白を押してから、打ち間違いを消すつもりで打った Backspace で、選んでいるカードが消えるため。
+    // 右のパネルの中身は、タブの中身の枠（tabindex="0"）の中にあるので、どこを押してもここに当たる。
     // 「キャンバスの中にフォーカスがあるときだけ効かせる」にはしない。キャンバスの地を押しても、フォーカスはキャンバスの中に入らないため
     ignoreEventWhen: (event: KeyboardEvent) =>
       event.target instanceof Element &&
@@ -148,14 +138,14 @@ function Flow({
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
 
-  /** 見えている範囲の中央に、カードの中心が来るように置く。 */
-  const placeCard = (cardId: CardId) => {
+  // 右のパネルの「カードを追加」から、見えている範囲の中央にカードの中心が来るように置く
+  useProvideCardPlacement((cardId: CardId) => {
     const rect = pane.current!.getBoundingClientRect();
     edit.addCard(
       cardId,
       flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
     );
-  };
+  });
 
   return (
     <ContextMenu
@@ -272,10 +262,6 @@ function Flow({
                 edit.decrease(pile);
               }}
             />
-            {/* 右下の隅は React Flow の帰属表示が使うので、その上に置く */}
-            <Panel position="bottom-right" className="mr-8! mb-8!">
-              <AddCardDialog onSelect={placeCard} onOpenChange={setAddCardDialogOpen} />
-            </Panel>
           </ReactFlow>
         </CanvasEditContext>
       </ContextMenuTrigger>

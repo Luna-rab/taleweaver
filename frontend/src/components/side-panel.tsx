@@ -128,7 +128,15 @@ export function SidePanelLayout({
           </div>
           {/* 見出しも余白もスクロールも付けず、中身の見た目は使う側が決める */}
           {tabs.map(({ value, content }) => (
-            <TabsContent key={value} value={value} className="flex min-w-0 flex-col">
+            <TabsContent
+              key={value}
+              value={value}
+              // 選んでいないタブの中身も消さず、検索欄に打った言葉などを残す。
+              // 閉じて帯の幅だけになったときは、見えない中身に Tab キーでフォーカスが移らないようにする
+              keepMounted
+              inert={!open}
+              className="flex min-w-0 flex-col"
+            >
               {content}
             </TabsContent>
           ))}

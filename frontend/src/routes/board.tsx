@@ -11,7 +11,9 @@ import { parseCanvasId } from "@/domain/value-objects/canvas-id";
 import { canvasPath } from "@/features/board/canvas-path";
 import { CanvasList, CanvasListOpener } from "@/features/board/components/canvas-list";
 import { useBoard } from "@/features/board/use-boards";
+import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
+import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
 import { useRetryCards } from "@/features/catalog/use-card";
 
 export function BoardPage() {
@@ -66,44 +68,48 @@ function OpenedBoard({ id }: { id: BoardId }) {
   }
 
   return (
-    <SidebarProvider className="min-h-0 flex-1">
+    // 高さを画面に合わせて決める。レイアウトの main は中身に合わせて伸びるので、決めないと右のパネルの中身
+    // （カードを探す結果）の高さまで伸び、パネルの中ではなくページ全体がスクロールする
+    <SidebarProvider className="h-[calc(100svh-var(--header-height))] min-h-0">
       <CanvasList board={board} current={current.id} />
-      <div className="min-w-0 flex-1">
-        <SidePanelLayout
-          main={
-            <>
-              <div className="absolute inset-0">
-                {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
-                <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-                  <CanvasView key={current.id} canvasId={current.id} />
-                </ErrorBoundary>
-              </div>
-              <CanvasListOpener />
-            </>
-          }
-          tabs={[
-            {
-              value: "add-card",
-              label: "カードを追加",
-              icon: PlusIcon,
-              content: <p className="p-4 text-sm text-muted-foreground">準備中</p>,
-            },
-            // 動きを確かめるための仮のタブ
-            {
-              value: "rules",
-              label: "ルール",
-              icon: BookOpenIcon,
-              content: <p className="p-4 text-sm">ルールのタブ（仮）</p>,
-            },
-            {
-              value: "settings",
-              label: "設定",
-              icon: SlidersHorizontalIcon,
-              content: <p className="p-4 text-sm">設定のタブ（仮）</p>,
-            },
-          ]}
-        />
-      </div>
+      <CardPlacementProvider>
+        <div className="min-w-0 flex-1">
+          <SidePanelLayout
+            main={
+              <>
+                <div className="absolute inset-0">
+                  {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
+                  <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
+                    <CanvasView key={current.id} canvasId={current.id} />
+                  </ErrorBoundary>
+                </div>
+                <CanvasListOpener />
+              </>
+            }
+            tabs={[
+              {
+                value: "add-card",
+                label: "カードを追加",
+                icon: PlusIcon,
+                content: <AddCardPanel />,
+              },
+              // 動きを確かめるための仮のタブ
+              {
+                value: "rules",
+                label: "ルール",
+                icon: BookOpenIcon,
+                content: <p className="p-4 text-sm">ルールのタブ（仮）</p>,
+              },
+              {
+                value: "settings",
+                label: "設定",
+                icon: SlidersHorizontalIcon,
+                content: <p className="p-4 text-sm">設定のタブ（仮）</p>,
+              },
+            ]}
+          />
+        </div>
+      </CardPlacementProvider>
     </SidebarProvider>
   );
 }
