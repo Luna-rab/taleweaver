@@ -1,6 +1,7 @@
 import { useHotkeys } from "react-hotkeys-hook";
 
 import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/adapters/clipboard";
+import type { CanvasShortcuts } from "@/features/canvas/canvas-shortcuts";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type Canvas,
@@ -26,7 +27,7 @@ export function useCanvasClipboard({
   selected: readonly CanvasObject[];
   edit: CanvasEdit;
   select: (ids: readonly CanvasObjectId[]) => void;
-  shortcuts: { readonly enabled: boolean; readonly preventDefault: boolean };
+  shortcuts: CanvasShortcuts;
 }) {
   const copy = (objects: readonly CanvasObject[]) =>
     void writeClipboardObjects(copyOf(canvas, objects));
@@ -48,7 +49,7 @@ export function useCanvasClipboard({
   // 何も選んでいないときは、ページの文字のコピーに任せる
   useHotkeys("mod+c", () => copy(selected), {
     ...shortcuts,
-    enabled: shortcuts.enabled && selected.length > 0,
+    enabled: selected.length > 0,
   });
   useHotkeys("mod+v", () => void paste(null), shortcuts);
 

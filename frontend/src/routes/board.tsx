@@ -1,7 +1,9 @@
+import { PlayingCardsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { Link, Navigate, useParams } from "react-router";
 
+import { SidePanelLayout } from "@/components/side-panel";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
@@ -9,7 +11,9 @@ import { parseCanvasId } from "@/domain/value-objects/canvas-id";
 import { canvasPath } from "@/features/board/canvas-path";
 import { CanvasList, CanvasListOpener } from "@/features/board/components/canvas-list";
 import { useBoard } from "@/features/board/use-boards";
+import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
+import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
 import { useRetryCards } from "@/features/catalog/use-card";
 
 export function BoardPage() {
@@ -64,17 +68,35 @@ function OpenedBoard({ id }: { id: BoardId }) {
   }
 
   return (
-    <SidebarProvider className="min-h-0 flex-1">
+    // 高さを画面に合わせて決める。レイアウトの main は中身に合わせて伸びるので、決めないと右のパネルの中身
+    // （カードを探す結果）の高さまで伸び、パネルの中ではなくページ全体がスクロールする
+    <SidebarProvider className="h-[calc(100svh-var(--header-height))] min-h-0">
       <CanvasList board={board} current={current.id} />
-      <div className="relative flex-1">
-        <div className="absolute inset-0">
-          {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
-          <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-            <CanvasView key={current.id} canvasId={current.id} />
-          </ErrorBoundary>
+      <CardPlacementProvider>
+        <div className="min-w-0 flex-1">
+          <SidePanelLayout
+            main={
+              <>
+                <div className="absolute inset-0">
+                  {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
+                  <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
+                    <CanvasView key={current.id} canvasId={current.id} />
+                  </ErrorBoundary>
+                </div>
+                <CanvasListOpener />
+              </>
+            }
+            tabs={[
+              {
+                value: "add-card",
+                label: "カードを追加",
+                icon: PlayingCardsIcon,
+                content: <AddCardPanel />,
+              },
+            ]}
+          />
         </div>
-        <CanvasListOpener />
-      </div>
+      </CardPlacementProvider>
     </SidebarProvider>
   );
 }
