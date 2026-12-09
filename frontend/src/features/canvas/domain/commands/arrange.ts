@@ -2,11 +2,11 @@ import type { CardId } from "@/domain/value-objects/card-id";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import {
-  drawOrder,
   frameById,
   frameContaining,
   frameMembers,
   pileById,
+  stackOrder,
 } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import type { Move } from "@/features/canvas/domain/commands/move";
@@ -124,7 +124,7 @@ function place(
   objects: readonly RawCanvasObject[],
 ): CanvasChange {
   const canvas = interpretCanvas(raw, catalog);
-  const placed = avoidOverlap(objects, [...canvas.frames, ...drawOrder(canvas)]);
+  const placed = avoidOverlap(objects, [...canvas.frames, ...stackOrder(canvas)]);
   return tidy(raw, catalog, { ...noChange, add: raise(placed, raw.objects) });
 }
 
@@ -144,10 +144,12 @@ export function move(raw: RawCanvas, catalog: CardCatalog, moves: readonly Move[
     return frame === undefined || !frames.has(frame.id);
   });
   const moved = raiseAsDrawn(raw, catalog, own);
+  const drawings = new Set(canvas.drawings.map((d) => d.id));
   return tidy(raw, catalog, {
     ...noChange,
     update: moved.flatMap(({ id, to, z }): ObjectPatch[] => {
-      if (frames.has(id)) return [{ id, position: to, z }];
+      // 線とテキストは束にも枠にも入らないので、位置と重なり順だけを書く
+      if (frames.has(id) || drawings.has(id)) return [{ id, position: to, z }];
       const pile = pileById(canvas, id);
       return pile === undefined
         ? [{ id, position: to, z, pile: null, frame: null }]

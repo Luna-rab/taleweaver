@@ -22,7 +22,7 @@ export function usePresence(awareness: Awareness | null) {
   const [guest] = useState(loadGuest);
   const [others, setOthers] = useState<readonly PeerActivity[]>([]);
   const [cursors, setCursors] = useState<readonly PeerCursor[]>([]);
-  const own = useRef<OwnState>({ cursor: null, selection: [], dragging: [] });
+  const own = useRef<OwnState>({ cursor: null, selection: [], dragging: [], editing: null });
   const scheduled = useRef(false);
 
   useEffect(() => {
@@ -37,11 +37,12 @@ export function usePresence(awareness: Awareness | null) {
           cursor === null ? [] : [{ client, guest: g, at: cursor }],
         ),
       );
-      const activity = peers.map(({ client, guest: g, selection, dragging }) => ({
+      const activity = peers.map(({ client, guest: g, selection, dragging, editing }) => ({
         client,
         guest: g,
         selection,
         dragging,
+        editing,
       }));
       // カーソルだけが動いたときは前の値を残し、ノードを作り直させない
       setOthers((prev) => (JSON.stringify(prev) === JSON.stringify(activity) ? prev : activity));
@@ -71,5 +72,6 @@ export function usePresence(awareness: Awareness | null) {
     setCursor: (cursor: Position | null) => publish({ cursor }),
     setSelection: (selection: readonly CanvasObjectId[]) => publish({ selection }),
     setDragging: (dragging: readonly Move[]) => publish({ dragging }),
+    setEditing: (editing: CanvasObjectId | null) => publish({ editing }),
   };
 }

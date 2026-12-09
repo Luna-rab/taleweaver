@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
+
+import type { CanvasShortcuts } from "@/features/canvas/canvas-shortcuts";
+import { DEFAULT_INK, type InkColor } from "@/features/canvas/domain/ink";
+import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
+
+/** キャンバスの上で左ボタンのドラッグが何をするか。 */
+export type Tool = "select" | "pen" | "eraser" | "text";
+
+/** 道具を持ち替えるキー。ボタンの説明にも出す。 */
+export const TOOL_KEYS = {
+  select: "v",
+  pen: "p",
+  eraser: "e",
+  text: "t",
+} as const satisfies Record<Tool, string>;
+
+/** ペンの太さの選択肢（キャンバスの上の px）。 */
+export const PEN_WIDTHS = [2, 4, 8, 16] as const;
+
+/**
+ * 持っている道具と、ペンとテキストに使う色・太さ・文字の大きさ。自分の画面だけの状態で、ほかの人には配らない。
+ * キーで持ち替える。
+ */
+export function useDrawingTool(shortcuts: CanvasShortcuts) {
+  const [tool, setTool] = useState<Tool>("select");
+  const [ink, setInk] = useState<InkColor>(DEFAULT_INK);
+  const [penWidth, setPenWidth] = useState<number>(4);
+  const [fontSize, setFontSize] = useState<number>(DEFAULT_TEXT_STYLE.fontSize);
+
+  useHotkeys(TOOL_KEYS.select, () => setTool("select"), shortcuts);
+  useHotkeys(TOOL_KEYS.pen, () => setTool("pen"), shortcuts);
+  useHotkeys(TOOL_KEYS.eraser, () => setTool("eraser"), shortcuts);
+  useHotkeys(TOOL_KEYS.text, () => setTool("text"), shortcuts);
+  // 描いている途中や置く場所を選んでいる途中でやめるときは、選ぶ道具に戻す
+  useHotkeys("escape", () => setTool("select"), shortcuts);
+
+  return { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize };
+}
+
+export type DrawingTool = ReturnType<typeof useDrawingTool>;

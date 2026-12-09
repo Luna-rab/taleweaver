@@ -8,6 +8,7 @@ import {
   type CanvasObject,
   interpretCanvas,
 } from "@/features/canvas/domain/canvas/canvas";
+import { topLevelObjects } from "@/features/canvas/domain/canvas/queries";
 import { copyOf, withNewIds } from "@/features/canvas/domain/clipboard/copy";
 import type { Position } from "@/features/canvas/domain/position";
 import type { CanvasEdit } from "@/features/canvas/use-canvas";
@@ -43,7 +44,7 @@ export function useCanvasClipboard({
     // 貼り付けたものはまだキャンバスに届いていないので、貼り付けたものだけを読み替えて、束に入っていないものを選ぶ。
     // 選ぶものを知りたいだけで、枠の中の並び順は関わらないので、カタログは空で渡す
     const pasted = interpretCanvas({ objects }, new Map());
-    select([...pasted.frames, ...pasted.items].map((o) => o.id));
+    select(topLevelObjects(pasted).map((o) => o.id));
   };
 
   // 何も選んでいないときは、ページの文字のコピーに任せる

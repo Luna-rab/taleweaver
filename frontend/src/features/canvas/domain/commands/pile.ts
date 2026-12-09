@@ -41,6 +41,7 @@ import { raise } from "@/features/canvas/domain/raw/stack-order";
  *
  * ほかの人がドラッグしているもの（locked）は、先にあっても見ない。Yjs の上ではドラッグを始める前の位置にあり、
  * 見えている位置と違うため。
+ * 線とテキストは枠にも束にも入らないので、カードと一緒にドラッグしても、落とした位置に動かすだけにする。
  */
 export function drop(
   raw: RawCanvas,
@@ -49,6 +50,33 @@ export function drop(
   point: Position,
   locked: ReadonlySet<CanvasObjectId>,
 ): CanvasChange {
+  const { items, drawings } = splitMoves(raw, moves);
+  const rest = dropItems(raw, catalog, items, point, locked);
+  return drawings.length === 0
+    ? rest
+    : combine(rest, move(applyChange(raw, rest), catalog, drawings));
+}
+
+/** 動かすものを、カード・束・枠と、線・テキストに分ける。 */
+function splitMoves(raw: RawCanvas, moves: readonly Move[]) {
+  const drawings = new Set(
+    raw.objects.flatMap((o) => (o.kind === "stroke" || o.kind === "text" ? [o.id] : [])),
+  );
+  return {
+    items: moves.filter((m) => !drawings.has(m.id)),
+    drawings: moves.filter((m) => drawings.has(m.id)),
+  };
+}
+
+/** カード・束・枠を point で離す（drop）。 */
+function dropItems(
+  raw: RawCanvas,
+  catalog: CardCatalog,
+  moves: readonly Move[],
+  point: Position,
+  locked: ReadonlySet<CanvasObjectId>,
+): CanvasChange {
+  if (moves.length === 0) return noChange;
   const canvas = interpretCanvas(raw, catalog);
   const dragged = moves.map((m) => m.id);
   if (onOwnPile(canvas, dragged, point, locked)) return noChange;
@@ -75,7 +103,7 @@ function onOwnPile(
 
 /**
  * ドラッグしているものを今 point で離したら、どう描くか。ドラッグしている間に、枠の中の並び替えと枠の大きさを
- * 先に見せるのに使う。
+ * 先に見せるのに使う。線とテキストは並び替えに関わらないので、離した後の位置を求めない。
  */
 export function dropPreview(
   raw: RawCanvas,
@@ -84,7 +112,8 @@ export function dropPreview(
   point: Position,
   locked: ReadonlySet<CanvasObjectId>,
 ): Canvas {
-  return interpretCanvas(applyChange(raw, drop(raw, catalog, moves, point, locked)), catalog);
+  const { items } = splitMoves(raw, moves);
+  return interpretCanvas(applyChange(raw, dropItems(raw, catalog, items, point, locked)), catalog);
 }
 
 /**

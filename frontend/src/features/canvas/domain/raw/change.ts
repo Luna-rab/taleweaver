@@ -2,16 +2,21 @@ import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { FrameSettings } from "@/features/canvas/domain/frame-settings";
 import type { Position } from "@/features/canvas/domain/position";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import type { TextSettings } from "@/features/canvas/domain/text-settings";
 import { withoutUndefined } from "@/lib/without-undefined";
 
-/** オブジェクトの欄のうち、書き換えるものだけ。書かない欄は、他人が同時に変えても残る。 */
+/**
+ * オブジェクトの欄のうち、書き換えるものだけ。書かない欄は、他人が同時に変えても残る。
+ * 種類の持たない欄は渡さない。Yjs には渡した欄をそのまま書くので、線に pile を書くといった余計な欄が残るため。
+ */
 export type ObjectPatch = {
   readonly id: CanvasObjectId;
   readonly position?: Position;
   readonly z?: number;
   readonly pile?: CanvasObjectId | null;
   readonly frame?: CanvasObjectId | null;
-} & Partial<FrameSettings>;
+} & Partial<FrameSettings> &
+  Partial<TextSettings>;
 
 /** 1 回の操作でキャンバスに書く変更。まとめて 1 つの変更として他人に送り、元に戻すときも 1 回で戻す。 */
 export type CanvasChange = {
@@ -38,8 +43,8 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
     change.update
       .filter((p) => p.id === o.id)
       .reduce<RawCanvasObject>((acc, p) => {
-        // 残りは枠の設定。設定を足しても、ここを直さずに書く
-        const { id: _id, position, z, pile, frame, ...settings } = p;
+        // 残りは枠かテキストの設定。設定を足しても、ここを直さずに書く
+        const { id: _id, position, z, pile, frame, text, width, fontSize, ink, ...settings } = p;
         const patched = {
           ...acc,
           ...(position === undefined ? {} : { position }),
@@ -57,6 +62,13 @@ export function applyChange(raw: RawCanvas, change: CanvasChange): RawCanvas {
             return { ...patched, ...(frame === undefined ? {} : { frame }) };
           case "frame":
             return { ...patched, ...withoutUndefined<FrameSettings>(settings) };
+          case "text":
+            return {
+              ...patched,
+              ...withoutUndefined<TextSettings>({ text, width, fontSize, ink }),
+            };
+          case "stroke":
+            return patched;
         }
       }, o);
   return {

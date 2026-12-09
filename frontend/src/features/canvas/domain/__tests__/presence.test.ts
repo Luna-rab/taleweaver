@@ -7,6 +7,7 @@ import {
   pile,
   raw,
   emptyCatalog,
+  text,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { draggedBy, lockedBy, type Presence } from "@/features/canvas/domain/presence";
@@ -16,6 +17,13 @@ const dragging = (...moves: [string, number][]): Presence => ({
   cursor: null,
   selection: [],
   dragging: moves.map(([n, x]) => ({ id: id(n), to: { x, y: 0 } })),
+  editing: null,
+});
+
+test("ほかの人が編集しているテキストをロックする", () => {
+  const canvas = interpretCanvas(raw(text("t"), text("u")), emptyCatalog);
+
+  expect(lockedBy(new Map(), canvas, [id("t"), null])).toEqual(new Set([id("t")]));
 });
 
 test("2 人が同じものをドラッグしていたら、後に並ぶ人の位置にする", () => {
@@ -33,7 +41,7 @@ test("ほかの人がドラッグしているものと、ドラッグしてい�
     emptyCatalog,
   );
 
-  expect(lockedBy(draggedBy([dragging(["a", 0]), dragging(["p", 0])]), canvas)).toEqual(
+  expect(lockedBy(draggedBy([dragging(["a", 0]), dragging(["p", 0])]), canvas, [])).toEqual(
     new Set([id("a"), id("p"), id("c"), id("d")]),
   );
 });
@@ -51,7 +59,7 @@ test("ほかの人がドラッグしている枠の中のものと、その中�
     emptyCatalog,
   );
 
-  expect(lockedBy(draggedBy([dragging(["f", 0])]), canvas)).toEqual(
+  expect(lockedBy(draggedBy([dragging(["f", 0])]), canvas, [])).toEqual(
     new Set([id("f"), id("a"), id("p"), id("c"), id("d")]),
   );
 });

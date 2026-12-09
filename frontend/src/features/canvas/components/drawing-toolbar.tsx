@@ -1,0 +1,210 @@
+import { Panel } from "@xyflow/react";
+import { cn } from "cn";
+import { EraserIcon, MousePointer2Icon, PenLineIcon, TypeIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { SCREEN_CONTROL } from "@/components/screen-control";
+import { Shortcut } from "@/components/shortcut";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Text } from "@/features/canvas/domain/canvas/canvas";
+import { INK_COLORS, type InkColor } from "@/features/canvas/domain/ink";
+import { inkColors } from "@/features/canvas/ink-colors";
+import {
+  type DrawingTool,
+  PEN_WIDTHS,
+  type Tool,
+  TOOL_KEYS,
+} from "@/features/canvas/use-drawing-tool";
+
+const tools = [
+  { tool: "select", label: "選ぶ", icon: <MousePointer2Icon /> },
+  { tool: "pen", label: "ペン", icon: <PenLineIcon /> },
+  { tool: "eraser", label: "消しゴム", icon: <EraserIcon /> },
+  { tool: "text", label: "テキスト", icon: <TypeIcon /> },
+] as const satisfies readonly { tool: Tool; label: string; icon: ReactNode }[];
+
+/**
+ * キャンバスの下の中央に出す、道具を持ち替える帯。ペンを持っている間は色と太さを、テキストを持っているか
+ * テキストを選んでいる間は色と文字の大きさを並べる。ReactFlow の子に置く。
+ * テキストを選んでいれば、色と文字の大きさは選んだテキストに書き、次に置くテキストにも使う。
+ */
+export function DrawingToolbar({
+  drawing,
+  selectedText,
+  onTextStyle,
+}: {
+  drawing: DrawingTool;
+  /** 選んでいるテキストのうち 1 つ。色と文字の大きさを出すのに使う。テキストを選んでいなければ null。 */
+  selectedText: Text | null;
+  onTextStyle: (style: { ink?: InkColor; fontSize?: number }) => void;
+}) {
+  const { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize } = drawing;
+  const styling = tool === "text" || selectedText !== null;
+  return (
+    <Panel
+      position="bottom-center"
+      className={cn(SCREEN_CONTROL, "m-4! flex items-center gap-1 rounded-full p-1")}
+    >
+      {tools.map((t) => (
+        <ToolButton
+          key={t.tool}
+          label={t.label}
+          keys={TOOL_KEYS[t.tool]}
+          pressed={tool === t.tool}
+          onClick={() => setTool(t.tool)}
+        >
+          {t.icon}
+        </ToolButton>
+      ))}
+      {(tool === "pen" || styling) && (
+        <>
+          <Divider />
+          <InkPicker
+            value={tool === "pen" ? ink : (selectedText?.ink ?? ink)}
+            onChange={(color) => {
+              setInk(color);
+              if (tool !== "pen" && selectedText !== null) onTextStyle({ ink: color });
+            }}
+          />
+        </>
+      )}
+      {tool === "pen" && (
+        <>
+          <Divider />
+          {PEN_WIDTHS.map((width) => (
+            <ToolButton
+              key={width}
+              label={`太さ ${width}`}
+              pressed={penWidth === width}
+              onClick={() => setPenWidth(width)}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "rounded-full bg-current",
+                  { 2: "size-1", 4: "size-1.5", 8: "size-2.5", 16: "size-4" }[width],
+                )}
+              />
+            </ToolButton>
+          ))}
+        </>
+      )}
+      {tool !== "pen" && styling && (
+        <>
+          <Divider />
+          <FontSizeInput
+            // 選んだテキストを替えたら、そのテキストの大きさを出し直す
+            key={selectedText?.fontSize ?? fontSize}
+            value={selectedText?.fontSize ?? fontSize}
+            onCommit={(size) => {
+              setFontSize(size);
+              if (selectedText !== null) onTextStyle({ fontSize: size });
+            }}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+const Divider = () => (
+  <Separator orientation="vertical" className="mx-1 self-center! data-vertical:h-5 bg-black/10" />
+);
+
+function ToolButton({
+  label,
+  keys,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  keys?: string;
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            aria-label={label}
+            aria-pressed={pressed}
+            // 押してもフォーカスを取らない。テキストを打っている欄から、フォーカスを奪わないため
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClick}
+            className={cn(
+              "rounded-full",
+              pressed
+                ? "bg-neutral-900 text-white hover:bg-neutral-900 hover:text-white"
+                : "hover:bg-black/6",
+            )}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+        {keys !== undefined && <Shortcut keys={keys} />}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function InkPicker({ value, onChange }: { value: InkColor; onChange: (color: InkColor) => void }) {
+  return INK_COLORS.map((color) => (
+    <ToolButton
+      key={color}
+      label={inkColors[color].label}
+      pressed={false}
+      onClick={() => onChange(color)}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "size-5 rounded-full bg-current",
+          inkColors[color].ink,
+          value === color && "ring-2 ring-neutral-900 ring-offset-2",
+        )}
+      />
+    </ToolButton>
+  ));
+}
+
+/**
+ * 文字の大きさを数で打つ欄。打っている間は書かず、Enter か欄を離れたときに 1 回だけ書く。
+ * 1 文字ごとに書くと、「24」を打つ途中の「2」でテキストが小さくなり、元に戻す操作も増えるため。
+ */
+function FontSizeInput({ value, onCommit }: { value: number; onCommit: (size: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  const commit = () => {
+    const size = Number(draft);
+    if (Number.isFinite(size) && size > 0) onCommit(size);
+    else setDraft(String(value));
+  };
+  return (
+    <label className="flex items-center gap-1 pr-3 pl-1 text-xs whitespace-nowrap text-neutral-500">
+      文字
+      <input
+        type="number"
+        min={1}
+        inputMode="numeric"
+        aria-label="文字の大きさ"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
+        }}
+        className="h-8 w-14 rounded-md bg-black/5 px-2 text-sm text-neutral-900 tabular-nums outline-none focus:ring-2 focus:ring-selection/60"
+      />
+      px
+    </label>
+  );
+}

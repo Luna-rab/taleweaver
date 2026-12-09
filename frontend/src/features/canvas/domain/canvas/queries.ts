@@ -1,5 +1,13 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasItem, Card, Frame, Pile } from "@/features/canvas/domain/canvas/canvas";
+import type {
+  Canvas,
+  CanvasItem,
+  CanvasObject,
+  Card,
+  Drawing,
+  Frame,
+  Pile,
+} from "@/features/canvas/domain/canvas/canvas";
 import { pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 
@@ -7,6 +15,22 @@ import type { Position } from "@/features/canvas/domain/position";
 export function drawOrder(canvas: Canvas): CanvasItem[] {
   return canvas.items.flatMap((i) => (i.kind === "pile" ? [i, ...i.cards] : [i]));
 }
+
+/**
+ * 枠以外の描くものを、下から上へ描く順に並べたもの。束の中のカードも含め、線とテキストはカードの後に来る。
+ * 置いたり動かしたりしたものを、今の上下を保ったまま重ね直すのに使う。
+ */
+export const stackOrder = (canvas: Canvas): (CanvasItem | Drawing)[] => [
+  ...drawOrder(canvas),
+  ...canvas.drawings,
+];
+
+/** 選んだり写したりできる、束に入っていないものすべて。すべてを選ぶときに使う。 */
+export const topLevelObjects = (canvas: Canvas): CanvasObject[] => [
+  ...canvas.frames,
+  ...canvas.items,
+  ...canvas.drawings,
+];
 
 /** id の束。中のカードがない束や、束でない id なら undefined。 */
 export const pileById = (canvas: Canvas, id: CanvasObjectId): Pile | undefined =>
