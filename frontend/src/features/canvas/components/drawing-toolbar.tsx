@@ -27,7 +27,7 @@ const tools = [
 
 /**
  * キャンバスの下の中央に出す、道具を持ち替える帯。ペンを持っている間は色と太さを、テキストを持っているか
- * テキストを選んでいる間は色と文字の大きさを並べる。ReactFlow の子に置く。
+ * テキストを選んでいる間は色と文字の大きさを、その上の帯に並べる。ReactFlow の子に置く。
  * テキストを選んでいれば、色と文字の大きさは選んだテキストに書き、次に置くテキストにも使う。
  */
 export function DrawingToolbar({
@@ -46,24 +46,11 @@ export function DrawingToolbar({
   const { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize } = drawing;
   const styling = tool === "text" || selectedText !== null;
   return (
-    <Panel
-      position="bottom-center"
-      className={cn(SCREEN_CONTROL, "m-4! flex items-center gap-1 rounded-full p-1")}
-    >
-      {tools.map((t) => (
-        <ToolButton
-          key={t.tool}
-          label={t.label}
-          keys={TOOL_KEYS[t.tool]}
-          pressed={tool === t.tool}
-          onClick={() => setTool(t.tool)}
-        >
-          {t.icon}
-        </ToolButton>
-      ))}
+    // 色や大きさの帯は、道具の帯の上に別に出す。同じ帯に並べると、帯の幅が変わって中央に寄せ直され、
+    // 道具を持ち替えるたびに道具のボタンが横にずれるため
+    <Panel position="bottom-center" className="m-4! flex flex-col items-center gap-2">
       {(tool === "pen" || styling) && (
-        <>
-          <Divider />
+        <div className={cn(SCREEN_CONTROL, "flex items-center gap-1 rounded-full p-1")}>
           <InkPicker
             value={tool === "pen" ? ink : (selectedText?.ink ?? ink)}
             onChange={(color) => {
@@ -71,44 +58,51 @@ export function DrawingToolbar({
               if (tool !== "pen" && selectedText !== null) onTextStyle({ ink: color });
             }}
           />
-        </>
-      )}
-      {tool === "pen" && (
-        <>
           <Divider />
-          {PEN_WIDTHS.map((width) => (
-            <ToolButton
-              key={width}
-              label={`太さ ${width}`}
-              pressed={penWidth === width}
-              onClick={() => setPenWidth(width)}
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  "rounded-full bg-current",
-                  { 2: "size-1", 4: "size-1.5", 8: "size-2.5", 16: "size-4" }[width],
-                )}
-              />
-            </ToolButton>
-          ))}
-        </>
+          {tool === "pen" ? (
+            PEN_WIDTHS.map((width) => (
+              <ToolButton
+                key={width}
+                label={`太さ ${width}`}
+                pressed={penWidth === width}
+                onClick={() => setPenWidth(width)}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "rounded-full bg-current",
+                    { 2: "size-1", 4: "size-1.5", 8: "size-2.5", 16: "size-4" }[width],
+                  )}
+                />
+              </ToolButton>
+            ))
+          ) : (
+            <FontSizeInput
+              // 選んだテキストを替えたら、そのテキストの大きさを出し直す
+              key={selectedText?.fontSize ?? fontSize}
+              value={selectedText?.fontSize ?? fontSize}
+              onPreview={onFontSizePreview}
+              onCommit={(size) => {
+                setFontSize(size);
+                if (selectedText !== null) onTextStyle({ fontSize: size });
+              }}
+            />
+          )}
+        </div>
       )}
-      {tool !== "pen" && styling && (
-        <>
-          <Divider />
-          <FontSizeInput
-            // 選んだテキストを替えたら、そのテキストの大きさを出し直す
-            key={selectedText?.fontSize ?? fontSize}
-            value={selectedText?.fontSize ?? fontSize}
-            onPreview={onFontSizePreview}
-            onCommit={(size) => {
-              setFontSize(size);
-              if (selectedText !== null) onTextStyle({ fontSize: size });
-            }}
-          />
-        </>
-      )}
+      <div className={cn(SCREEN_CONTROL, "flex items-center gap-1 rounded-full p-1")}>
+        {tools.map((t) => (
+          <ToolButton
+            key={t.tool}
+            label={t.label}
+            keys={TOOL_KEYS[t.tool]}
+            pressed={tool === t.tool}
+            onClick={() => setTool(t.tool)}
+          >
+            {t.icon}
+          </ToolButton>
+        ))}
+      </div>
     </Panel>
   );
 }
