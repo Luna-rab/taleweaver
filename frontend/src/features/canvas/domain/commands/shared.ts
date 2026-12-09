@@ -62,7 +62,16 @@ export function tidy(raw: RawCanvas, catalog: CardCatalog, change: CanvasChange)
     update: lonely.flatMap(({ pile, member }) =>
       member === undefined
         ? []
-        : [{ id: member.id, position: pile.position, z: pile.z, pile: null, frame: pile.frame }],
+        : [
+            {
+              id: member.id,
+              kind: "card" as const,
+              position: pile.position,
+              z: pile.z,
+              pile: null,
+              frame: pile.frame,
+            },
+          ],
     ),
     remove: lonely.map(({ pile }) => pile.id),
   });
@@ -82,5 +91,5 @@ function settle(raw: RawCanvas, catalog: CardCatalog): ObjectPatch[] {
       const at = stored.get(id);
       return at === undefined || at.x !== position.x || at.y !== position.y;
     })
-    .map(({ id, position }) => ({ id, position }));
+    .map(({ id, kind, position }) => ({ id, kind, position }));
 }

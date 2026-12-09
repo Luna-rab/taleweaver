@@ -59,7 +59,7 @@ test("テキストの書き換えは、変わった欄だけを書く", () => {
       fontSize: 40,
       ink: DEFAULT_TEXT_STYLE.ink,
     }),
-  ).toEqual({ ...noChange, update: [{ id: id("t"), fontSize: 40 }] });
+  ).toEqual({ ...noChange, update: [{ id: id("t"), kind: "text", fontSize: 40 }] });
 });
 
 test("複数のテキストの色を 1 回で変える", () => {
@@ -68,8 +68,8 @@ test("複数のテキストの色を 1 回で変える", () => {
   expect(editText(before, emptyCatalog, [id("t"), id("u"), id("s")], { ink: "red" })).toEqual({
     ...noChange,
     update: [
-      { id: id("t"), ink: "red" },
-      { id: id("u"), ink: "red" },
+      { id: id("t"), kind: "text", ink: "red" },
+      { id: id("u"), kind: "text", ink: "red" },
     ],
   });
 });
@@ -83,11 +83,14 @@ test("テキストの中身を空にしたら、テキストを消す", () => {
   });
 });
 
-test("線を動かすと、位置と重なり順だけを書く", () => {
+test("線を動かすと、位置と重なり順だけが変わる", () => {
   const before = raw(stroke("s"), stroke("u", { z: 1 }));
   const change = move(before, emptyCatalog, [{ id: id("s"), to: { x: 50, y: 60 } }]);
 
-  expect(change.update).toEqual([{ id: id("s"), position: { x: 50, y: 60 }, z: 2 }]);
+  expect(applyChange(before, change).objects).toEqual([
+    { ...stroke("s"), position: { x: 50, y: 60 }, z: 2 },
+    stroke("u", { z: 1 }),
+  ]);
   expect(after(before, change).drawings.map((d) => d.id)).toEqual([id("u"), id("s")]);
 });
 

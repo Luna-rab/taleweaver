@@ -7,6 +7,7 @@ import {
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
+import { withoutUndefined } from "@/lib/without-undefined";
 
 // ドキュメントに持つ形と、形を変えるときの注意は frontend/docs/board.md にある。
 const OBJECTS = "objects";
@@ -52,16 +53,17 @@ export function updateCanvas(doc: Y.Doc, decide: (raw: RawCanvas) => CanvasChang
 /**
  * 変更を書く。足す・書き換える・消すの順に書く。
  * 書き換えは渡した欄だけを書くので、他人が同時にほかの欄を変えても両方残る。
- * 他人が先に消していたものは、書き換えも消すこともしない。
+ * 他人が先に消していたものは、書き換えも消すこともしない。種類が変更の kind と違うものには書かない
+ * （applyChange と同じ）。枠の名前を変える操作に枠でない id を渡したときに、カードに名前を書かないため。
  */
 function writeChange(doc: Y.Doc, change: CanvasChange): void {
   change.add.forEach(({ id, ...fields }) =>
     objects(doc).set(id, new Y.Map(Object.entries(fields satisfies ObjectFieldsInput))),
   );
-  change.update.forEach(({ id, ...fields }) => {
+  change.update.forEach(({ id, kind, ...fields }) => {
     const object = objects(doc).get(id);
-    if (!(object instanceof Y.Map)) return;
-    Object.entries(fields).forEach(([key, value]) => object.set(key, value));
+    if (!(object instanceof Y.Map) || object.get("kind") !== kind) return;
+    Object.entries(withoutUndefined(fields)).forEach(([key, value]) => object.set(key, value));
   });
   change.remove.forEach((id) => objects(doc).delete(id));
 }

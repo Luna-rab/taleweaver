@@ -142,7 +142,9 @@ test("横の枚数を今と同じ数にしても、何も書かない", () => {
 });
 
 test("枠の名前は前後の空白を除いて書き、空白だけなら変えない", () => {
-  expect(renameFrame(id("f"), "  メイン ").update).toEqual([{ id: id("f"), name: "メイン" }]);
+  expect(renameFrame(id("f"), "  メイン ").update).toEqual([
+    { id: id("f"), kind: "frame", name: "メイン" },
+  ]);
   expect(renameFrame(id("f"), "  ")).toEqual(noChange);
 });
 

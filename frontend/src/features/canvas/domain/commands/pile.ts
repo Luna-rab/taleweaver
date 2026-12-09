@@ -225,12 +225,16 @@ function join(
   return tidy(raw, catalog, {
     add: into.isNew ? [pile] : [],
     update: [
-      ...(into.isNew ? [] : [{ id: pile.id, z: pile.z }]),
+      ...(into.isNew ? [] : [{ id: pile.id, kind: "pile" as const, z: pile.z }]),
       // 束の中のカードは束の枠に従うが、束が消えたときに同じ枠に残るよう、カードにも書いておく
-      ...positions.map(({ card, position }) => {
-        const z = zOf.get(card.id);
-        return { id: card.id, position, pile: pile.id, frame, ...(z === undefined ? {} : { z }) };
-      }),
+      ...positions.map(({ card, position }) => ({
+        id: card.id,
+        kind: "card" as const,
+        position,
+        pile: pile.id,
+        frame,
+        z: zOf.get(card.id),
+      })),
     ],
     remove: joiningItems.flatMap((i) => (i.kind === "pile" ? [i.id] : [])),
   });

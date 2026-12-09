@@ -42,11 +42,14 @@ const update = (doc: Y.Doc, patches: ObjectPatch[]) =>
   writeChange(doc, { ...noChange, update: patches });
 const remove = (doc: Y.Doc, ids: string[]) =>
   writeChange(doc, { ...noChange, remove: ids.map(CanvasObjectId) });
-const move = (id: string, x: number, y: number, z = 0): ObjectPatch => ({
-  id: CanvasObjectId(id),
-  position: { x, y },
-  z,
-});
+/** カードを動かす変更。 */
+const move = (id: string, x: number, y: number, z = 0) =>
+  ({
+    id: CanvasObjectId(id),
+    kind: "card",
+    position: { x, y },
+    z,
+  }) as const satisfies ObjectPatch;
 
 /** 2 つのドキュメントの間で、互いの変更を届け合う。 */
 function connected() {
@@ -66,11 +69,39 @@ test("足したオブジェクトを読め、書き換えると渡した欄だ�
   expect(readRawCanvas(doc).objects).toEqual([card("a"), card("b", 50, 60, 3)]);
 });
 
+test("種類の違うオブジェクトには書かない", () => {
+  const doc = new Y.Doc();
+
+  add(doc, [card("a")]);
+  update(doc, [{ id: CanvasObjectId("a"), kind: "frame", name: "枠の名前" }]);
+
+  const written = doc.getMap<Y.Map<unknown>>("objects").get("a")!;
+  expect(written.has("name")).toBe(false);
+  expect(readRawCanvas(doc).objects).toEqual([card("a")]);
+});
+
+test("値が undefined の欄は書かない", () => {
+  const doc = new Y.Doc();
+
+  add(doc, [card("a")]);
+  update(doc, [{ ...move("a", 5, 5), z: undefined }]);
+
+  expect(readRawCanvas(doc).objects).toEqual([card("a", 5, 5)]);
+});
+
+test("同じ変更で足したものは、その変更の中で書き換えられる", () => {
+  const doc = new Y.Doc();
+
+  writeChange(doc, { ...noChange, add: [card("a")], update: [move("a", 7, 8)] });
+
+  expect(readRawCanvas(doc).objects).toEqual([card("a", 7, 8)]);
+});
+
 test("束と、束に入ったカードを読み書きできる", () => {
   const doc = new Y.Doc();
 
   add(doc, [pile("p"), card("a")]);
-  update(doc, [{ id: CanvasObjectId("a"), pile: CanvasObjectId("p") }]);
+  update(doc, [{ id: CanvasObjectId("a"), kind: "card", pile: CanvasObjectId("p") }]);
 
   expect(readRawCanvas(doc).objects).toEqual([pile("p"), { ...card("a"), pile: "p" }]);
 });
@@ -223,7 +254,7 @@ describe("元に戻す・やり直す", () => {
     writeChange(doc, {
       add: [pile("p")],
       update: [
-        { id: CanvasObjectId("a"), pile: CanvasObjectId("p") },
+        { id: CanvasObjectId("a"), kind: "card", pile: CanvasObjectId("p") },
         { ...move("b", 0, 22, 3), pile: CanvasObjectId("p") },
       ],
       remove: [],

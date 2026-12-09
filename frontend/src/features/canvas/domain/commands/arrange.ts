@@ -58,12 +58,14 @@ export function addFrame(
 /** 枠の名前を変える。空白だけの名前にはしない。 */
 export function renameFrame(id: CanvasObjectId, name: string): CanvasChange {
   const trimmed = name.trim();
-  return trimmed === "" ? noChange : { ...noChange, update: [{ id, name: trimmed }] };
+  return trimmed === ""
+    ? noChange
+    : { ...noChange, update: [{ id, kind: "frame", name: trimmed }] };
 }
 
 /** 枠の色を変える。 */
 export function recolorFrame(id: CanvasObjectId, color: FrameColor): CanvasChange {
-  return { ...noChange, update: [{ id, color }] };
+  return { ...noChange, update: [{ id, kind: "frame", color }] };
 }
 
 /** 枠の 1 行に並べる数を変える。null なら 1 行に並べる。 */
@@ -77,7 +79,7 @@ export function setFrameColumns(
   // 同じ数を書くと、何も変わらない元に戻す操作が 1 つ増える
   if (frame?.kind !== "frame" || frame.columns === columns) return noChange;
   // 並べ直した位置を、中のものの position にも書く（tidy）
-  return tidy(raw, catalog, { ...noChange, update: [{ id, columns }] });
+  return tidy(raw, catalog, { ...noChange, update: [{ id, kind: "frame", columns }] });
 }
 
 /**
@@ -96,9 +98,13 @@ export function sortFrame(
   return tidy(raw, catalog, {
     ...noChange,
     update: [
-      { id, sort },
+      { id, kind: "frame", sort },
       ...(sort === "custom"
-        ? restack(frameMembers(canvas, frame), raw).map(({ item, z }) => ({ id: item.id, z }))
+        ? restack(frameMembers(canvas, frame), raw).map(({ item, z }) => ({
+            id: item.id,
+            kind: item.kind,
+            z,
+          }))
         : []),
     ],
   });
@@ -144,22 +150,29 @@ export function move(raw: RawCanvas, catalog: CardCatalog, moves: readonly Move[
     return frame === undefined || !frames.has(frame.id);
   });
   const moved = raiseAsDrawn(raw, catalog, own);
-  const drawings = new Set(canvas.drawings.map((d) => d.id));
+  const kindOf = new Map(raw.objects.map((o) => [o.id, o.kind]));
   return tidy(raw, catalog, {
     ...noChange,
     update: moved.flatMap(({ id, to, z }): ObjectPatch[] => {
-      // 線とテキストは束にも枠にも入らないので、位置と重なり順だけを書く
-      if (frames.has(id) || drawings.has(id)) return [{ id, position: to, z }];
-      const pile = pileById(canvas, id);
-      return pile === undefined
-        ? [{ id, position: to, z, pile: null, frame: null }]
-        : [
-            { id, position: to, z, frame: null },
-            ...memberPositions(pile.cards, to).map(({ card, position }) => ({
+      const kind = kindOf.get(id);
+      switch (kind) {
+        case undefined:
+          return [];
+        case "card":
+          return [{ id, kind, position: to, z, pile: null, frame: null }];
+        case "pile":
+          return [
+            { id, kind, position: to, z, frame: null },
+            ...memberPositions(pileById(canvas, id)?.cards ?? [], to).map(({ card, position }) => ({
               id: card.id,
+              kind: "card" as const,
               position,
             })),
           ];
+        // 枠は枠に入らず、線とテキストは束にも枠にも入らない
+        default:
+          return [{ id, kind, position: to, z }];
+      }
     }),
   });
 }

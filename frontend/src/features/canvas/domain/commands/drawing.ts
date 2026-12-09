@@ -70,7 +70,7 @@ export function editText(
           ([key, value]) => value !== undefined && text[key as keyof TextSettings] !== value,
         ),
       ) as Partial<TextSettings>;
-      return Object.keys(changed).length === 0 ? [] : [{ id: text.id, ...changed }];
+      return Object.keys(changed).length === 0 ? [] : [{ id: text.id, kind: "text", ...changed }];
     }),
   };
 }

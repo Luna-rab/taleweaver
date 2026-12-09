@@ -11,7 +11,7 @@ import type { Move } from "@/features/canvas/domain/commands/move";
 import { restack, tidy } from "@/features/canvas/domain/commands/shared";
 import { CARD_WIDTH, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
-import { type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
+import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
 
 /**
@@ -68,13 +68,12 @@ export function enterFrame(
   return tidy(raw, catalog, {
     ...noChange,
     update: [
-      ...raised.map(({ item, z }) => ({
-        id: item.id,
-        z,
-        frame: frame.id,
-        ...(item.kind === "card" ? { pile: null } : {}),
-      })),
-      ...(reordered ? [{ id: frame.id, sort: "custom" as const }] : []),
+      ...raised.map(({ item, z }): ObjectPatch =>
+        item.kind === "card"
+          ? { id: item.id, kind: "card", z, frame: frame.id, pile: null }
+          : { id: item.id, kind: "pile", z, frame: frame.id },
+      ),
+      ...(reordered ? [{ id: frame.id, kind: "frame" as const, sort: "custom" as const }] : []),
     ],
   });
 }
