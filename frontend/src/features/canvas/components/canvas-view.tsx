@@ -98,6 +98,7 @@ function Flow({
   // 打っているテキストと幅を変えているテキスト。ほかの人が消したら、打つのをやめたとみなす
   const [editingText, setEditingText] = useState<CanvasObjectId | null>(null);
   const [resizingText, setResizingText] = useState<CanvasObjectId | null>(null);
+  const [fontSizePreview, setFontSizePreview] = useState<number | null>(null);
   const exists = (id: CanvasObjectId | null) =>
     id !== null && canvas.drawings.some((d) => d.id === id) ? id : null;
   const editing = exists(editingText);
@@ -197,7 +198,12 @@ function Flow({
         <MarkerFilter />
         <CanvasEditContext value={edit}>
           <TextEditingContext
-            value={{ editing, setEditing: setEditingText, setResizing: setResizingText }}
+            value={{
+              editing,
+              setEditing: setEditingText,
+              setResizing: setResizingText,
+              fontSizePreview,
+            }}
           >
             <ReactFlow
               nodes={nodes}
@@ -342,6 +348,7 @@ function Flow({
                 drawing={drawing}
                 selectedText={selectedTexts[0] ?? null}
                 onTextStyle={(style) => edit.editText(selectedTexts, style)}
+                onFontSizePreview={setFontSizePreview}
               />
             </ReactFlow>
           </TextEditingContext>

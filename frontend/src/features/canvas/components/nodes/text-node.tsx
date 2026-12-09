@@ -19,7 +19,9 @@ const MIN_WIDTH = 40;
  */
 export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode<Text>>) {
   const edit = useCanvasEdit();
-  const { editing, setEditing, setResizing } = useTextEditing();
+  const { editing, setEditing, setResizing, fontSizePreview } = useTextEditing();
+  // 道具の帯で大きさを打っている間は、選んでいるテキストをその大きさで見せる。書くのは打ち終えたとき
+  const fontSize = selected && fontSizePreview !== null ? fontSizePreview : data.fontSize;
   if (editing === data.id)
     return (
       <TextEditor
@@ -40,7 +42,7 @@ export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode
         inkColors[data.ink].ink,
         selected && "rounded-sm outline-2 outline-offset-4 outline-selection",
       )}
-      style={textSize(data.fontSize, data.width)}
+      style={textSize(fontSize, data.width)}
     >
       {data.text}
       {selected && draggable && (

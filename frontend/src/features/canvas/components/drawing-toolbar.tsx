@@ -34,11 +34,14 @@ export function DrawingToolbar({
   drawing,
   selectedText,
   onTextStyle,
+  onFontSizePreview,
 }: {
   drawing: DrawingTool;
   /** 選んでいるテキストのうち 1 つ。色と文字の大きさを出すのに使う。テキストを選んでいなければ null。 */
   selectedText: Text | null;
   onTextStyle: (style: { ink?: InkColor; fontSize?: number }) => void;
+  /** 文字の大きさを打っている途中の値。打ち終えたか、数として読めなければ null。 */
+  onFontSizePreview: (size: number | null) => void;
 }) {
   const { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize } = drawing;
   const styling = tool === "text" || selectedText !== null;
@@ -98,6 +101,7 @@ export function DrawingToolbar({
             // 選んだテキストを替えたら、そのテキストの大きさを出し直す
             key={selectedText?.fontSize ?? fontSize}
             value={selectedText?.fontSize ?? fontSize}
+            onPreview={onFontSizePreview}
             onCommit={(size) => {
               setFontSize(size);
               if (selectedText !== null) onTextStyle({ fontSize: size });
@@ -177,16 +181,32 @@ function InkPicker({ value, onChange }: { value: InkColor; onChange: (color: Ink
   ));
 }
 
+/** 打った文字の大きさ。正の数として読めなければ null。 */
+function sizeOf(draft: string): number | null {
+  const size = Number(draft);
+  return Number.isFinite(size) && size > 0 ? size : null;
+}
+
 /**
  * 文字の大きさを数で打つ欄。打っている間は書かず、Enter か欄を離れたときに 1 回だけ書く。
- * 1 文字ごとに書くと、「24」を打つ途中の「2」でテキストが小さくなり、元に戻す操作も増えるため。
+ * 1 文字ごとに書くと、「24」を打つ途中の「2」で書いた値がほかの人に届き、元に戻す操作も増えるため。
+ * 打っている間の値は onPreview で渡し、選んでいるテキストを書く前にその大きさで見せる。
  */
-function FontSizeInput({ value, onCommit }: { value: number; onCommit: (size: number) => void }) {
+function FontSizeInput({
+  value,
+  onPreview,
+  onCommit,
+}: {
+  value: number;
+  onPreview: (size: number | null) => void;
+  onCommit: (size: number) => void;
+}) {
   const [draft, setDraft] = useState(String(value));
   const commit = () => {
-    const size = Number(draft);
-    if (Number.isFinite(size) && size > 0) onCommit(size);
-    else setDraft(String(value));
+    const size = sizeOf(draft);
+    onPreview(null);
+    if (size === null) setDraft(String(value));
+    else onCommit(size);
   };
   return (
     <label className="flex items-center gap-1 pr-3 pl-1 text-xs whitespace-nowrap text-neutral-500">
@@ -197,7 +217,10 @@ function FontSizeInput({ value, onCommit }: { value: number; onCommit: (size: nu
         inputMode="numeric"
         aria-label="文字の大きさ"
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onPreview(sizeOf(event.target.value));
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
