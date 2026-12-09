@@ -1,10 +1,10 @@
 import { NodeResizeControl, type NodeProps, ResizeControlVariant } from "@xyflow/react";
 import { cn } from "cn";
 
+import { inkColors } from "@/features/canvas/appearance/colors";
+import { textBlock, textSize } from "@/features/canvas/appearance/text-look";
 import { TextEditor } from "@/features/canvas/components/text-editor";
 import type { Text } from "@/features/canvas/domain/canvas/canvas";
-import { inkColors } from "@/features/canvas/ink-colors";
-import { textBlock, textSize } from "@/features/canvas/text-look";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 import { useTextEditing } from "@/features/canvas/use-text-editing";

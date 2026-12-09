@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
-import type { CanvasShortcuts } from "@/features/canvas/canvas-shortcuts";
 import { DEFAULT_INK, type InkColor } from "@/features/canvas/domain/ink";
 import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
+import type { CanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
 
 /** キャンバスの上で左ボタンのドラッグが何をするか。 */
 export type Tool = "select" | "pen" | "eraser" | "text";

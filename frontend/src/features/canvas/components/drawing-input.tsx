@@ -2,14 +2,14 @@ import { useKeyPress, useViewport, ViewportPortal } from "@xyflow/react";
 import { cn } from "cn";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { inkColors } from "@/features/canvas/appearance/colors";
+import { strokePath } from "@/features/canvas/appearance/stroke-path";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Drawing } from "@/features/canvas/domain/canvas/canvas";
 import type { InkColor } from "@/features/canvas/domain/ink";
 import type { Position } from "@/features/canvas/domain/position";
 import type { StrokePoint } from "@/features/canvas/domain/raw/raw-canvas";
 import { erases, type InputPoint } from "@/features/canvas/domain/stroke";
-import { inkColors } from "@/features/canvas/ink-colors";
-import { strokePath } from "@/features/canvas/stroke-path";
 import { useFlowPoint } from "@/features/canvas/use-flow-point";
 
 /** 消しゴムの半径（画面の上の px）。拡大しても縮小しても、画面の上で同じ大きさで消す。 */

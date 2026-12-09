@@ -1,9 +1,9 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
+import { inkColors } from "@/features/canvas/appearance/colors";
+import { placedStrokePath } from "@/features/canvas/appearance/stroke-path";
 import type { Stroke } from "@/features/canvas/domain/canvas/canvas";
-import { inkColors } from "@/features/canvas/ink-colors";
-import { placedStrokePath } from "@/features/canvas/stroke-path";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 
 /**

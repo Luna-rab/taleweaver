@@ -19,12 +19,11 @@ import {
   type Text,
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropPreview, gatherable } from "@/features/canvas/domain/commands/pile";
-import type { FrameColor } from "@/features/canvas/domain/frame-color";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import { dropPreview } from "@/features/canvas/domain/commands/move";
+import { gatherable } from "@/features/canvas/domain/commands/pile";
+import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import type { InputPoint } from "@/features/canvas/domain/stroke";

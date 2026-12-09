@@ -1,7 +1,6 @@
 import { useHotkeys } from "react-hotkeys-hook";
 
 import { readClipboardObjects, writeClipboardObjects } from "@/features/canvas/adapters/clipboard";
-import type { CanvasShortcuts } from "@/features/canvas/canvas-shortcuts";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type Canvas,
@@ -12,6 +11,7 @@ import { topLevelObjects } from "@/features/canvas/domain/canvas/queries";
 import { copyOf, withNewIds } from "@/features/canvas/domain/clipboard/copy";
 import type { Position } from "@/features/canvas/domain/position";
 import type { CanvasEdit } from "@/features/canvas/use-canvas";
+import type { CanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
 
 /**
  * 選んでいるものをコピーし、クリップボードのものを貼り付ける。Ctrl+C・Ctrl+V（Mac では ⌘）でも動かす。

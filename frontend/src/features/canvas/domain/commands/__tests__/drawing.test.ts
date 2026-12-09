@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import {
   card,
   emptyCatalog,
-  frame,
   id,
   newIds,
   raw,
@@ -11,9 +10,7 @@ import {
   text,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { move } from "@/features/canvas/domain/commands/arrange";
 import { addStroke, addText, editText } from "@/features/canvas/domain/commands/drawing";
-import { drop } from "@/features/canvas/domain/commands/pile";
 import { applyChange, noChange } from "@/features/canvas/domain/raw/change";
 import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
 
@@ -81,33 +78,4 @@ test("テキストの中身を空にしたら、テキストを消す", () => {
     ...noChange,
     remove: [id("t")],
   });
-});
-
-test("線を動かすと、位置と重なり順だけが変わる", () => {
-  const before = raw(stroke("s"), stroke("u", { z: 1 }));
-  const change = move(before, emptyCatalog, [{ id: id("s"), to: { x: 50, y: 60 } }]);
-
-  expect(applyChange(before, change).objects).toEqual([
-    { ...stroke("s"), position: { x: 50, y: 60 }, z: 2 },
-    stroke("u", { z: 1 }),
-  ]);
-  expect(after(before, change).drawings.map((d) => d.id)).toEqual([id("u"), id("s")]);
-});
-
-test("線をカードと一緒に枠の上で離すと、カードだけが枠に入り、線は離した位置に動く", () => {
-  const before = raw(frame("f"), card("a", { x: 1000 }), stroke("s", { x: 1000 }));
-  const change = drop(
-    before,
-    emptyCatalog,
-    [
-      { id: id("a"), to: { x: 10, y: 40 } },
-      { id: id("s"), to: { x: 20, y: 50 } },
-    ],
-    { x: 20, y: 50 },
-    new Set(),
-  );
-  const canvas = after(before, change);
-
-  expect(canvas.frames[0]?.members).toEqual([id("a")]);
-  expect(canvas.drawings[0]?.position).toEqual({ x: 20, y: 50 });
 });

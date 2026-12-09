@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { loadGuest } from "@/features/canvas/adapters/guest";
 import { readOthers, writeOwn } from "@/features/canvas/adapters/presence";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import type { PeerActivity, PeerCursor, Presence } from "@/features/canvas/domain/presence";
 import type { Awareness } from "@/infrastructure/collab/collab";
 

@@ -8,9 +8,9 @@ import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { inkColors } from "@/features/canvas/appearance/colors";
 import type { Text } from "@/features/canvas/domain/canvas/canvas";
 import { INK_COLORS, type InkColor } from "@/features/canvas/domain/ink";
-import { inkColors } from "@/features/canvas/ink-colors";
 import {
   type DrawingTool,
   PEN_WIDTHS,

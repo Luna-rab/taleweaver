@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import { FRAME_COLORS } from "@/features/canvas/domain/frame-color";
-import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
-import { FRAME_SORTS } from "@/features/canvas/domain/frame-sort";
+import {
+  DEFAULT_FRAME_SETTINGS,
+  FRAME_COLORS,
+  FRAME_SORTS,
+} from "@/features/canvas/domain/frame-settings";
 import { DEFAULT_INK, INK_COLORS } from "@/features/canvas/domain/ink";
 import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
 

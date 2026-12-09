@@ -36,6 +36,7 @@ import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
 import { CanvasEditContext } from "@/features/canvas/use-canvas-edit";
+import { useCanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
 import { useProvideCardPlacement } from "@/features/canvas/use-card-placement";
 import { useDrawingTool } from "@/features/canvas/use-drawing-tool";
 import { useDrop } from "@/features/canvas/use-drop";
@@ -55,13 +56,6 @@ const nodeTypes = {
 
 /** 置いている途中の、まだ書いていないテキスト。中身を打って欄を離れたときに書く。 */
 type NewText = { readonly id: CanvasObjectId; readonly at: Position };
-
-/**
- * キャンバスの外にあって、フォーカスがあるあいだキャンバスのショートカットを止める要素。
- * tabindex="-1" は含めない。キャンバスの地を押すと、フォーカスはキャンバスを囲むスクロールの枠（tabindex="-1"）に移るため。
- */
-const OUTSIDE_CONTROLS =
-  'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
@@ -93,17 +87,7 @@ function Flow({
 }: OpenedCanvas) {
   const flowPoint = useFlowPoint();
   const pane = useRef<HTMLDivElement>(null);
-  const shortcuts = {
-    preventDefault: true,
-    // キーは document で受けるので、キャンバスの外のボタンやタブ（右のパネル・左のキャンバスの一覧）にフォーカスがあるときは効かせない。
-    // 効かせると、カードを探す結果の余白を押してから、打ち間違いを消すつもりで打った Backspace で、選んでいるカードが消えるため。
-    // 右のパネルの中身は、タブの中身の枠（tabindex="0"）の中にあるので、どこを押してもここに当たる。
-    // 「キャンバスの中にフォーカスがあるときだけ効かせる」にはしない。キャンバスの地を押しても、フォーカスはキャンバスの中に入らないため
-    ignoreEventWhen: (event: KeyboardEvent) =>
-      event.target instanceof Element &&
-      !(pane.current?.contains(event.target) ?? false) &&
-      event.target.closest(OUTSIDE_CONTROLS) !== null,
-  };
+  const shortcuts = useCanvasShortcuts(pane);
 
   const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
   const { preview, onDragOver, onDrop } = useDrop({ dropPreview, edit });

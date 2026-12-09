@@ -23,12 +23,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Slider, SliderLabel } from "@/components/ui/slider";
-import { WHITE_GLASS, WHITE_GLASS_MENU } from "@/features/canvas/components/white-glass";
+import { frameColors } from "@/features/canvas/appearance/colors";
+import { WHITE_GLASS, WHITE_GLASS_MENU } from "@/features/canvas/appearance/white-glass";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
-import { FRAME_COLORS, type FrameColor } from "@/features/canvas/domain/frame-color";
-import { FRAME_SORTS, type FrameSort } from "@/features/canvas/domain/frame-sort";
-import { frameColors } from "@/features/canvas/frame-colors";
+import {
+  FRAME_COLORS,
+  FRAME_SORTS,
+  type FrameColor,
+  type FrameSort,
+} from "@/features/canvas/domain/frame-settings";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
 
 /**

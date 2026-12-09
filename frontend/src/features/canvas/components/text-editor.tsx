@@ -1,9 +1,9 @@
 import { cn } from "cn";
 import { useState } from "react";
 
+import { inkColors } from "@/features/canvas/appearance/colors";
+import { textBlock, textSize } from "@/features/canvas/appearance/text-look";
 import type { InkColor } from "@/features/canvas/domain/ink";
-import { inkColors } from "@/features/canvas/ink-colors";
-import { textBlock, textSize } from "@/features/canvas/text-look";
 
 /**
  * テキストの中身を打つ欄。打っている間は手元にだけ持ち、欄を離れたとき（Escape でも離れる）に onCommit で 1 回だけ書く。

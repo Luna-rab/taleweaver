@@ -2,14 +2,13 @@ import type { Node, OnNodesChange } from "@xyflow/react";
 import { cn } from "cn";
 import { useState } from "react";
 
+import { presenceColors } from "@/features/canvas/appearance/colors";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject, Frame, Pile } from "@/features/canvas/domain/canvas/canvas";
 import { drawOrder } from "@/features/canvas/domain/canvas/queries";
-import type { Move } from "@/features/canvas/domain/commands/move";
 import { pileSize } from "@/features/canvas/domain/layout";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import type { PeerActivity, PresenceColor } from "@/features/canvas/domain/presence";
-import { presenceColorClasses } from "@/features/canvas/presence-colors";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** 描くものの種類ごとのノード。ノードの type に kind を使い、nodeTypes で種類ごとのコンポーネントを選ばせる。 */
@@ -167,7 +166,7 @@ export function useObjectFlowNodes({
         selectedBy !== undefined && [
           "rounded-[7px] outline-2",
           item.kind === "card" ? "outline-offset-4" : "outline-offset-8",
-          presenceColorClasses[selectedBy].outline,
+          presenceColors[selectedBy].outline,
         ],
         // 押しても下にあるもの（閉じた束なら束）が受けるよう、マウスの操作を素通りさせる。
         // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする。

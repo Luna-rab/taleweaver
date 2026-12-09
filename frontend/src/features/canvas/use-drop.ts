@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/commands/move";
+import type { Move } from "@/features/canvas/domain/position";
 import type { CanvasEdit, OpenedCanvas } from "@/features/canvas/use-canvas";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 

@@ -1,7 +1,6 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 
 // 同じキャンバスを開いているほかの人が、今どこを指し、何を選び、何を動かしているか。
 // 保存せず、つないでいる間だけ配る。キャンバスの中身ではないので、RawCanvas・Canvas には入れない。

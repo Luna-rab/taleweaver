@@ -1,8 +1,11 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import { type FrameSettings, frameSettingsOf } from "@/features/canvas/domain/frame-settings";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import {
+  type FrameSettings,
+  type FrameSort,
+  frameSettingsOf,
+} from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
 import { frameLayout, memberPositions, pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";

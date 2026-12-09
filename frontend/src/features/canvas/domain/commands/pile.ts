@@ -6,20 +6,13 @@ import {
 } from "@/features/canvas/domain/canvas/canvas";
 import {
   drawOrder,
-  frameAt,
-  frameById,
   frameContaining,
-  itemAt,
   pileById,
   topLevelAmong,
 } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import { move } from "@/features/canvas/domain/commands/arrange";
-import { enterFrame } from "@/features/canvas/domain/commands/frame";
-import type { Move } from "@/features/canvas/domain/commands/move";
 import { raiseAsDrawn, tidy } from "@/features/canvas/domain/commands/shared";
 import { memberPositions } from "@/features/canvas/domain/layout";
-import type { Position } from "@/features/canvas/domain/position";
 import {
   applyChange,
   type CanvasChange,
@@ -29,92 +22,9 @@ import {
 import type { RawCanvas, RawCard, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
 import { raise } from "@/features/canvas/domain/raw/stack-order";
 
-// 束を作る・増やす・減らす操作と、ドラッグしたものを離す操作。
+// 束を作る・増やす・減らす操作。
 // 束には同じカード（同じ cardId）だけを入れる。束にするのは右クリックの「束にする」と、＋で増やすときだけで、
-// ドラッグして重ねても束にはしない。
-
-/**
- * ドラッグしたものを point で離す。
- * - 開いた束の中のカードを、同じ束の上に落としたら、何もしない。
- * - 先が枠の中なら、枠に入れる（enterFrame）。枠は枠に入れないので、枠をドラッグしていたら入れずに動かす。
- * - それ以外は、落とした位置に動かす。カードや束の上でも、重ねて置くだけにする。束や枠の中のものはそこから出る。
- *
- * ほかの人がドラッグしているもの（locked）は、先にあっても見ない。Yjs の上ではドラッグを始める前の位置にあり、
- * 見えている位置と違うため。
- * 線とテキストは枠にも束にも入らないので、カードと一緒にドラッグしても、落とした位置に動かすだけにする。
- */
-export function drop(
-  raw: RawCanvas,
-  catalog: CardCatalog,
-  moves: readonly Move[],
-  point: Position,
-  locked: ReadonlySet<CanvasObjectId>,
-): CanvasChange {
-  const { items, drawings } = splitMoves(raw, moves);
-  const rest = dropItems(raw, catalog, items, point, locked);
-  return drawings.length === 0
-    ? rest
-    : combine(rest, move(applyChange(raw, rest), catalog, drawings));
-}
-
-/** 動かすものを、カード・束・枠と、線・テキストに分ける。 */
-function splitMoves(raw: RawCanvas, moves: readonly Move[]) {
-  const drawings = new Set(
-    raw.objects.flatMap((o) => (o.kind === "stroke" || o.kind === "text" ? [o.id] : [])),
-  );
-  return {
-    items: moves.filter((m) => !drawings.has(m.id)),
-    drawings: moves.filter((m) => drawings.has(m.id)),
-  };
-}
-
-/** カード・束・枠を point で離す（drop）。 */
-function dropItems(
-  raw: RawCanvas,
-  catalog: CardCatalog,
-  moves: readonly Move[],
-  point: Position,
-  locked: ReadonlySet<CanvasObjectId>,
-): CanvasChange {
-  if (moves.length === 0) return noChange;
-  const canvas = interpretCanvas(raw, catalog);
-  const dragged = moves.map((m) => m.id);
-  if (onOwnPile(canvas, dragged, point, locked)) return noChange;
-  const frame = dragged.some((id) => frameById(canvas, id) !== undefined)
-    ? undefined
-    : frameAt(canvas, point, locked);
-  return frame === undefined
-    ? move(raw, catalog, moves)
-    : enterFrame(raw, catalog, canvas, frame, moves, point);
-}
-
-/** ドラッグしているのが全部、point にある束の中のカード。開いた束から取り出しかけて、元の束の上で離したとき。 */
-function onOwnPile(
-  canvas: Canvas,
-  dragged: readonly CanvasObjectId[],
-  point: Position,
-  locked: ReadonlySet<CanvasObjectId>,
-): boolean {
-  const target = itemAt(canvas, point, new Set([...dragged, ...locked]));
-  if (target?.kind !== "pile") return false;
-  const inTarget = new Set(target.cards.map((c) => c.id));
-  return dragged.every((id) => inTarget.has(id));
-}
-
-/**
- * ドラッグしているものを今 point で離したら、どう描くか。ドラッグしている間に、枠の中の並び替えと枠の大きさを
- * 先に見せるのに使う。線とテキストは並び替えに関わらないので、離した後の位置を求めない。
- */
-export function dropPreview(
-  raw: RawCanvas,
-  catalog: CardCatalog,
-  moves: readonly Move[],
-  point: Position,
-  locked: ReadonlySet<CanvasObjectId>,
-): Canvas {
-  const { items } = splitMoves(raw, moves);
-  return interpretCanvas(applyChange(raw, dropItems(raw, catalog, items, point, locked)), catalog);
-}
+// ドラッグして重ねても束にはしない（move.ts の drop）。
 
 /**
  * ids のうち、1 つの束にまとめるもの（束に入っていないカードと束）を、下から上へ描く順に並べたもの。

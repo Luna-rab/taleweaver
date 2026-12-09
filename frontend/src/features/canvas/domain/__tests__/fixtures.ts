@@ -2,8 +2,7 @@ import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import { DEFAULT_FRAME_SETTINGS, type FrameSort } from "@/features/canvas/domain/frame-settings";
 import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
 import type {
   RawCanvas,

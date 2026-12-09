@@ -1,24 +1,20 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import { addCard, addFrame, paste } from "@/features/canvas/domain/commands/add";
+import { addStroke, addText, editText } from "@/features/canvas/domain/commands/drawing";
 import {
-  addCard,
-  addFrame,
-  move,
-  paste,
   recolorFrame,
   renameFrame,
   setFrameColumns,
   sortFrame,
-} from "@/features/canvas/domain/commands/arrange";
-import { addStroke, addText, editText } from "@/features/canvas/domain/commands/drawing";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import { decrease, drop, gather, increase } from "@/features/canvas/domain/commands/pile";
+} from "@/features/canvas/domain/commands/frame";
+import { drop, move } from "@/features/canvas/domain/commands/move";
+import { decrease, gather, increase } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
-import type { FrameColor } from "@/features/canvas/domain/frame-color";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import type { CanvasChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import type { InputPoint } from "@/features/canvas/domain/stroke";
