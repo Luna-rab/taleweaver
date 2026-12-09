@@ -187,6 +187,10 @@ function Flow({
         ref={pane}
         className={cn(
           "relative size-full",
+          // ノードを並べる層で重なりを閉じ、ノードの zIndex（描く順の番号）をノードの間でだけ比べる。
+          // 閉じないと、ノードの後ろに置く ViewportPortal の中身（描いている途中の線・置いている途中のテキスト）が、
+          // zIndex が 1 以上のノードの下に隠れる
+          String.raw`[&_.react-flow\_\_nodes]:isolate`,
           // React Flow が地に当てるつかむ手のカーソルを、持っている道具のカーソルで上書きする
           (tool === "pen" || tool === "eraser") &&
             String.raw`[&_.react-flow\_\_pane]:cursor-crosshair!`,
