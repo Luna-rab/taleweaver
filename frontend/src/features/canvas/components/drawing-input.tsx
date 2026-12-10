@@ -138,6 +138,10 @@ export function DrawingInput({
     cancel();
   });
 
+  // 押している途中に道具を持ち替えて外れたら（Escape など）、消しかけの線を薄いまま残さない
+  const abandon = useEffectEvent(cancel);
+  useEffect(() => () => abandon(), []);
+
   useEffect(() => {
     const element = pane.current;
     if (element === null) return;

@@ -49,10 +49,12 @@ export function TextEditor({
             event.currentTarget.blur();
           }
         }}
-        // React Flow に、欄の上のドラッグとホイールを画面やノードの操作として受けさせない
+        // React Flow に、欄の上のドラッグとホイールを画面やノードの操作として受けさせない。
+        // 置いたばかりのテキストの欄は ViewportPortal の中にあり、React Flow の CSS で押せず選べない
+        // （pointer-events と user-select が none）ので、押せて選べるように戻す
         className={cn(
           textBlock(width),
-          "nodrag nowheel nopan col-start-1 row-start-1 resize-none overflow-hidden bg-transparent outline-none",
+          "nodrag nowheel nopan pointer-events-auto col-start-1 row-start-1 resize-none overflow-hidden bg-transparent outline-none select-text",
         )}
       />
     </div>

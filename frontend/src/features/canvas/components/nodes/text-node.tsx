@@ -1,5 +1,6 @@
 import { NodeResizeControl, type NodeProps, ResizeControlVariant } from "@xyflow/react";
 import { cn } from "cn";
+import { useRef } from "react";
 
 import { inkColors } from "@/features/canvas/appearance/colors";
 import { textBlock, textSize } from "@/features/canvas/appearance/text-look";
@@ -20,6 +21,7 @@ const MIN_WIDTH = 40;
 export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode<Text>>) {
   const edit = useCanvasEdit();
   const { editing, setEditing, setResizing, fontSizePreview } = useTextEditing();
+  const startWidth = useRef<number | null>(null);
   // 道具の帯で大きさを打っている間は、選んでいるテキストをその大きさで見せる。書くのは打ち終えたとき
   const fontSize = selected && fontSizePreview !== null ? fontSizePreview : data.fontSize;
   if (editing === data.id)
@@ -51,9 +53,14 @@ export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode
           position="right"
           resizeDirection="horizontal"
           minWidth={MIN_WIDTH}
-          onResizeStart={() => setResizing(data.id)}
+          onResizeStart={(_, { width: start }) => {
+            startWidth.current = Math.round(start);
+            setResizing(data.id);
+          }}
           onResizeEnd={(_, { width: resized }) => {
-            edit.editText([data], { width: Math.round(resized) });
+            // 動かさずに離したときも呼ばれる。書くと、中身に合わせて広がるテキストの幅が固まるので書かない
+            if (Math.round(resized) !== startWidth.current)
+              edit.editText([data], { width: Math.round(resized) });
             setResizing(null);
           }}
           // 線の幅を広げて、つかみやすくする

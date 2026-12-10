@@ -1,7 +1,7 @@
 import { Panel } from "@xyflow/react";
 import { cn } from "cn";
 import { EraserIcon, MousePointer2Icon, PenLineIcon, TypeIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { Shortcut } from "@/components/shortcut";
@@ -115,12 +115,19 @@ function ToolButton({
   label,
   keys,
   pressed,
+  keepFocus = false,
   onClick,
   children,
 }: {
   label: string;
   keys?: string;
   pressed: boolean;
+  /**
+   * 押してもフォーカスを取らない。テキストを打ちながら色を替えられるよう、色のボタンで使う。
+   * 道具のボタンはフォーカスを取り、打っている欄を離れさせて中身を書く。開いたまま道具を替えると、
+   * 書かれないテキストがほかの人から触れないまま残るため。
+   */
+  keepFocus?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -133,8 +140,7 @@ function ToolButton({
             size="icon-lg"
             aria-label={label}
             aria-pressed={pressed}
-            // 押してもフォーカスを取らない。テキストを打っている欄から、フォーカスを奪わないため
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={keepFocus ? (event) => event.preventDefault() : undefined}
             onClick={onClick}
             className={cn(
               "rounded-full",
@@ -161,6 +167,7 @@ function InkPicker({ value, onChange }: { value: InkColor; onChange: (color: Ink
       key={color}
       label={inkColors[color].label}
       pressed={false}
+      keepFocus
       onClick={() => onChange(color)}
     >
       <span
@@ -196,6 +203,10 @@ function FontSizeInput({
   onCommit: (size: number) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
+  // 打ち終える前に欄が消えたら（ほかの人が大きさを変えて作り直したときなど）、書く前の大きさで見せるのをやめる。
+  // 消える欄では onBlur が呼ばれないことがある
+  const clearPreview = useEffectEvent(() => onPreview(null));
+  useEffect(() => () => clearPreview(), []);
   const commit = () => {
     const size = sizeOf(draft);
     onPreview(null);
