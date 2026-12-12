@@ -12,11 +12,12 @@ import {
   emptyCatalog,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { decrease, drop, dropPreview, increase } from "@/features/canvas/domain/commands/pile";
-import { remove } from "@/features/canvas/domain/commands/remove";
-import { CARD_WIDTH, FRAME_GAP, FRAME_HEADER } from "@/features/canvas/domain/layout";
+import { renameFrame, setFrameColumns, sortFrame } from "@/features/canvas/domain/commands/frame";
+import { drop, dropPreview } from "@/features/canvas/domain/commands/move";
+import { increase } from "@/features/canvas/domain/commands/pile";
+import { CARD_HEIGHT, CARD_WIDTH, FRAME_GAP, FRAME_HEADER } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
-import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
+import { applyChange, type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
 
 /** a・b・c が並んだ枠 f と、枠の外の x。 */
@@ -266,38 +267,43 @@ describe("離したものを枠に入れる", () => {
   });
 });
 
-test("枠の中の 2 枚の束から減らすと、残った 1 枚は枠の中の束のいたマスに残る", () => {
-  const before = raw(
-    frame("f"),
-    card("c", { frame: "f" }),
-    pile("p", { z: 1, frame: "f" }),
-    card("a", { pile: "p", cardId: "x" }),
-    card("b", { z: 1, pile: "p", cardId: "x" }),
-  );
-
-  expect(framed(before, decrease(before, emptyCatalog, id("p")))).toEqual({ f: ["c", "a"] });
-});
-
-describe("枠を消す", () => {
-  test("中のものは消さず、描いていた位置のまま枠の外に出す", () => {
-    const before = board();
-    const drawn = new Map(
-      interpretCanvas(before, emptyCatalog).items.map((i) => [i.id, i.position]),
+describe("枠の設定を変える", () => {
+  test("名前順から手で並べた順に戻すと、今見えている名前の並びのまま手で並べた順にする", () => {
+    const before = raw(
+      frame("f", { sort: "name" }),
+      card("a", { z: 1, frame: "f" }),
+      card("b", { z: 2, frame: "f" }),
     );
+    const names = catalogOf({ "card-a": "Zephyr", "card-b": "Acerbica" });
+    expect(framed(before, noChange, names)).toEqual({ f: [id("b"), id("a")] });
 
-    const after = applyChange(before, remove(before, emptyCatalog, [id("f")]));
+    const change = sortFrame(before, names, id("f"), "custom");
 
-    expect(interpretCanvas(after, emptyCatalog).frames).toEqual([]);
-    expect(after.objects.map((o) => [o.id, o.position])).toEqual(
-      ["a", "b", "c", "x"].map((n) => [n, drawn.get(id(n))]),
-    );
+    // 名前がなくても、書いた z だけで同じ並びになる
+    expect(framed(before, change)).toEqual({ f: [id("b"), id("a")] });
   });
 
-  test("一緒に選んでいた中のものは消す", () => {
-    const before = board();
+  test("横の枚数を変えると、中のものの position も並べ直した位置に書き直す", () => {
+    const before = raw(frame("f"), card("a", { frame: "f" }), card("b", { z: 1, frame: "f" }));
 
-    const after = applyChange(before, remove(before, emptyCatalog, [id("f"), id("b")]));
+    const after = applyChange(before, setFrameColumns(before, emptyCatalog, id("f"), 1));
 
-    expect(after.objects.map((o) => o.id)).toEqual(["a", "c", "x"]);
+    expect(after.objects.find((o) => o.id === id("b"))?.position).toEqual({
+      x: FRAME_GAP,
+      y: FRAME_HEADER + 2 * FRAME_GAP + CARD_HEIGHT,
+    });
+  });
+
+  test("横の枚数を今と同じ数にしても、何も書かない", () => {
+    const before = raw(frame("f", { columns: 3 }), card("a", { x: 999, frame: "f" }));
+
+    expect(setFrameColumns(before, emptyCatalog, id("f"), 3)).toEqual(noChange);
+  });
+
+  test("枠の名前は前後の空白を除いて書き、空白だけなら変えない", () => {
+    expect(renameFrame(id("f"), "  メイン ").update).toEqual([
+      { id: id("f"), kind: "frame", name: "メイン" },
+    ]);
+    expect(renameFrame(id("f"), "  ")).toEqual(noChange);
   });
 });

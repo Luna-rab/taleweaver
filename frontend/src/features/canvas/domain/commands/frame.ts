@@ -1,18 +1,82 @@
-import type { Canvas, CanvasItem, Frame } from "@/features/canvas/domain/canvas/canvas";
+import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import {
+  type Canvas,
+  type CanvasItem,
+  type Frame,
+  interpretCanvas,
+} from "@/features/canvas/domain/canvas/canvas";
 import {
   contains,
   drawOrder,
+  frameById,
   frameMembers,
   pileContaining,
   sizeOf,
 } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import type { Move } from "@/features/canvas/domain/commands/move";
 import { restack, tidy } from "@/features/canvas/domain/commands/shared";
+import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import { CARD_WIDTH, type Size } from "@/features/canvas/domain/layout";
-import type { Position } from "@/features/canvas/domain/position";
-import { type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
+import type { Move, Position } from "@/features/canvas/domain/position";
+import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
+
+// 枠の設定を変える操作と、枠にものを入れる操作。
+
+/** 枠の名前を変える。空白だけの名前にはしない。 */
+export function renameFrame(id: CanvasObjectId, name: string): CanvasChange {
+  const trimmed = name.trim();
+  return trimmed === ""
+    ? noChange
+    : { ...noChange, update: [{ id, kind: "frame", name: trimmed }] };
+}
+
+/** 枠の色を変える。 */
+export function recolorFrame(id: CanvasObjectId, color: FrameColor): CanvasChange {
+  return { ...noChange, update: [{ id, kind: "frame", color }] };
+}
+
+/** 枠の 1 行に並べる数を変える。null なら 1 行に並べる。 */
+export function setFrameColumns(
+  raw: RawCanvas,
+  catalog: CardCatalog,
+  id: CanvasObjectId,
+  columns: number | null,
+): CanvasChange {
+  const frame = raw.objects.find((o) => o.id === id);
+  // 同じ数を書くと、何も変わらない元に戻す操作が 1 つ増える
+  if (frame?.kind !== "frame" || frame.columns === columns) return noChange;
+  // 並べ直した位置を、中のものの position にも書く（tidy）
+  return tidy(raw, catalog, { ...noChange, update: [{ id, kind: "frame", columns }] });
+}
+
+/**
+ * 枠の並び順を変える。手で並べた順（custom）に戻すときは、今見えている並びのまま手で並べた順にする。
+ * 切り替えた途端に並びが変わらないよう、中のものの z を今の並びの順に書き直す。
+ */
+export function sortFrame(
+  raw: RawCanvas,
+  catalog: CardCatalog,
+  id: CanvasObjectId,
+  sort: FrameSort,
+): CanvasChange {
+  const canvas = interpretCanvas(raw, catalog);
+  const frame = frameById(canvas, id);
+  if (frame === undefined || frame.sort === sort) return noChange;
+  return tidy(raw, catalog, {
+    ...noChange,
+    update: [
+      { id, kind: "frame", sort },
+      ...(sort === "custom"
+        ? restack(frameMembers(canvas, frame), raw).map(({ item, z }) => ({
+            id: item.id,
+            kind: item.kind,
+            z,
+          }))
+        : []),
+    ],
+  });
+}
 
 /**
  * ドラッグしたものを、マウスの先が point の位置で枠に入れる。並びのどこに入れるかは before で決める。
@@ -68,13 +132,12 @@ export function enterFrame(
   return tidy(raw, catalog, {
     ...noChange,
     update: [
-      ...raised.map(({ item, z }) => ({
-        id: item.id,
-        z,
-        frame: frame.id,
-        ...(item.kind === "card" ? { pile: null } : {}),
-      })),
-      ...(reordered ? [{ id: frame.id, sort: "custom" as const }] : []),
+      ...raised.map(({ item, z }): ObjectPatch =>
+        item.kind === "card"
+          ? { id: item.id, kind: "card", z, frame: frame.id, pile: null }
+          : { id: item.id, kind: "pile", z, frame: frame.id },
+      ),
+      ...(reordered ? [{ id: frame.id, kind: "frame" as const, sort: "custom" as const }] : []),
     ],
   });
 }

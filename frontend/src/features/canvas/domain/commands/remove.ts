@@ -22,7 +22,12 @@ export function remove(
       const frame = frameById(canvas, id);
       return frame === undefined
         ? []
-        : frameMembers(canvas, frame).map((i) => ({ id: i.id, position: i.position, frame: null }));
+        : frameMembers(canvas, frame).map((i) => ({
+            id: i.id,
+            kind: i.kind,
+            position: i.position,
+            frame: null,
+          }));
     }),
     remove: ids.flatMap((id) => [id, ...(pileById(canvas, id)?.cards ?? []).map((c) => c.id)]),
   });

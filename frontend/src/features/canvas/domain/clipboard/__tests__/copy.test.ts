@@ -8,10 +8,26 @@ import {
   pile,
   raw,
   emptyCatalog,
+  stroke,
+  text,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas, type Pile } from "@/features/canvas/domain/canvas/canvas";
 import { copyOf, withNewIds } from "@/features/canvas/domain/clipboard/copy";
 import { PILE_STEP } from "@/features/canvas/domain/layout";
+
+test("線とテキストをコピーすると、上下の順を保ち、点と中身もそのまま写す", () => {
+  const before = raw(text("t", { z: 5 }), stroke("s", { z: 2 }), card("a", { z: 9 }));
+  const canvas = interpretCanvas(before, emptyCatalog);
+
+  const pasted = interpretCanvas(
+    { objects: withNewIds(copyOf(canvas, canvas.drawings), newIds()) },
+    emptyCatalog,
+  );
+
+  expect(pasted.drawings).toEqual(
+    canvas.drawings.map((d, i) => ({ ...d, id: id(["p1", "p2"][i]!) })),
+  );
+});
 
 test("束をコピーして貼り付けると、中のカードも新しい束に入る", () => {
   const canvas = interpretCanvas(

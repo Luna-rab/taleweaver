@@ -16,15 +16,18 @@ import {
   type Frame,
   interpretCanvas,
   type Pile,
+  type Text,
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import { dropPreview, gatherable } from "@/features/canvas/domain/commands/pile";
-import type { FrameColor } from "@/features/canvas/domain/frame-color";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
-import type { Position } from "@/features/canvas/domain/position";
+import { dropPreview } from "@/features/canvas/domain/commands/move";
+import { gatherable } from "@/features/canvas/domain/commands/pile";
+import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
+import type { InkColor } from "@/features/canvas/domain/ink";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
+import type { InputPoint } from "@/features/canvas/domain/stroke";
+import type { TextSettings } from "@/features/canvas/domain/text-settings";
 import { cachedCardCatalog, cardIdsOf, useCardCatalog } from "@/features/canvas/use-card-catalog";
 import { usePresence } from "@/features/canvas/use-presence";
 import { loadCards } from "@/features/catalog/use-card";
@@ -91,9 +94,13 @@ export function useCanvas(canvasId: CanvasId) {
     updateCanvas(doc, () => decide(latest, latestCatalog, command));
   };
   const draggedByOthers = draggedBy(presence.others);
-  // ほかの人がドラッグしているもの。domain の判定から外すのはここだけで、React Flow の操作から外すのは
-  // useObjectFlowNodes が受け取って行う
-  const locked = lockedBy(draggedByOthers, canvas);
+  // ほかの人がドラッグしているものと編集しているテキスト。domain の判定から外すのはここだけで、
+  // React Flow の操作から外すのは useObjectFlowNodes が受け取って行う
+  const locked = lockedBy(
+    draggedByOthers,
+    canvas,
+    presence.others.map((o) => o.editing),
+  );
   return {
     canvas,
     draggedByOthers,
@@ -125,6 +132,14 @@ export function useCanvas(canvasId: CanvasId) {
       /** 束からいちばん上のカードを 1 枚除く。 */
       decrease: (pile: Pile) => dispatch({ kind: "decrease", id: pile.id }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
+      /** 消しゴムでなぞった線を消す。ほかの人が触っている線は、なぞるときに外す（DrawingInput）。 */
+      erase: (strokeIds: readonly CanvasObjectId[]) => dispatch({ kind: "remove", ids: strokeIds }),
+      addStroke: (points: readonly InputPoint[], ink: InkColor, width: number) =>
+        dispatch({ kind: "add-stroke", points, ink, width }),
+      addText: (id: CanvasObjectId, at: Position, settings: TextSettings) =>
+        dispatch({ kind: "add-text", id, at, settings }),
+      editText: (texts: readonly Text[], settings: Partial<TextSettings>) =>
+        dispatch({ kind: "edit-text", ids: ids(texts), settings }),
     },
     presence,
     undo: () => history.undo(),

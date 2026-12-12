@@ -1,8 +1,12 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import { type FrameSettings, frameSettingsOf } from "@/features/canvas/domain/frame-settings";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import {
+  type FrameSettings,
+  type FrameSort,
+  frameSettingsOf,
+} from "@/features/canvas/domain/frame-settings";
+import type { InkColor } from "@/features/canvas/domain/ink";
 import { frameLayout, memberPositions, pileSize, type Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import type {
@@ -10,8 +14,11 @@ import type {
   RawCanvasObject,
   RawCard,
   RawPile,
+  StrokePoint,
 } from "@/features/canvas/domain/raw/raw-canvas";
 import { compareStackOrder } from "@/features/canvas/domain/raw/stack-order";
+import { strokeSize } from "@/features/canvas/domain/stroke";
+import type { TextSettings } from "@/features/canvas/domain/text-settings";
 
 // RawCanvas を、規則を守った形に読み替えたもの。描くときと、何をするか判断するときはこちらを見る。
 // 上下の順は配列の順で表し、z は持たない。束とカードの関係は、束がカードの配列を持つことで表す。
@@ -49,11 +56,40 @@ export type Frame = FrameSettings & {
   readonly cardCount: number;
 };
 
-/** 選んだり、消したり、写したりできるもの。 */
-export type CanvasObject = CanvasItem | Frame;
+/** 描く線。position は囲む四角の左上で、points はそこからのずれ。 */
+export type Stroke = {
+  readonly kind: "stroke";
+  readonly id: CanvasObjectId;
+  readonly position: Position;
+  readonly points: readonly StrokePoint[];
+  readonly ink: InkColor;
+  readonly width: number;
+  /** 囲む四角の大きさ。点から決める。 */
+  readonly size: Size;
+};
 
-/** frames と items は、それぞれ下から上へ描く順。枠は、どのカードと束よりも下に描く。 */
-export type Canvas = { readonly frames: readonly Frame[]; readonly items: readonly CanvasItem[] };
+/** 描くテキスト。 */
+export type Text = TextSettings & {
+  readonly kind: "text";
+  readonly id: CanvasObjectId;
+  readonly position: Position;
+};
+
+/** ペンの線か、テキスト。カードの上に書き込むもので、枠や束には入らない。 */
+export type Drawing = Stroke | Text;
+
+/** 選んだり、消したり、写したりできるもの。 */
+export type CanvasObject = CanvasItem | Frame | Drawing;
+
+/**
+ * frames・items・drawings は、それぞれ下から上へ描く順。枠はどのカードと束よりも下に、線とテキストはどのカードと束
+ * よりも上に描く。カードの上に書き込んだものが、後からカードを動かしても隠れないようにするため。
+ */
+export type Canvas = {
+  readonly frames: readonly Frame[];
+  readonly items: readonly CanvasItem[];
+  readonly drawings: readonly Drawing[];
+};
 
 /** 束に入っていないカードか、中にカードのある束の、生の値。 */
 type Loose = { readonly object: RawCard | RawPile; readonly cards: readonly RawCard[] };
@@ -82,6 +118,8 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
         return cards.length === 0 ? [] : [{ object: o, cards }];
       }
       case "frame":
+      case "stroke":
+      case "text":
         return [];
     }
   });
@@ -124,6 +162,21 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
       cardCount: cells.reduce((sum, { member }) => sum + cardCount(member), 0),
     })),
     items: loose.map((l) => toItem(l, placed.get(l.object.id) ?? l.object.position)),
+    // 線とテキストは z を持たず、配列の順で上下を表す
+    drawings: sorted.flatMap((o): Drawing[] => {
+      switch (o.kind) {
+        case "stroke": {
+          const { z: _z, ...stroke } = o;
+          return [{ ...stroke, size: strokeSize(o.points, o.width) }];
+        }
+        case "text": {
+          const { z: _z, ...text } = o;
+          return [text];
+        }
+        default:
+          return [];
+      }
+    }),
   };
 }
 

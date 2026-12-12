@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import {
   card,
   drawn,
+  frame,
+  framed,
   id,
   newIds,
   pile,
@@ -10,112 +12,9 @@ import {
   emptyCatalog,
 } from "@/features/canvas/domain/__tests__/fixtures";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import {
-  decrease,
-  drop,
-  gather,
-  gatherable,
-  increase,
-} from "@/features/canvas/domain/commands/pile";
+import { decrease, gather, gatherable, increase } from "@/features/canvas/domain/commands/pile";
 import { PILE_STEP } from "@/features/canvas/domain/layout";
 import { applyChange, noChange } from "@/features/canvas/domain/raw/change";
-
-describe("落とす", () => {
-  test("同じカードの上に落としても束にせず、重ねて置くだけにする", () => {
-    const before = raw(
-      card("a", { x: 50, z: 1, cardId: "x" }),
-      card("b", { x: 200, z: 2, cardId: "x" }),
-    );
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("a"), to: { x: 210, y: 5 } }],
-      { x: 260, y: 50 },
-      new Set(),
-    );
-
-    expect(drawn(before, change)).toEqual(["b", "a"]);
-    expect(applyChange(before, change).objects.find((o) => o.id === "a")?.position).toEqual({
-      x: 210,
-      y: 5,
-    });
-  });
-
-  test("束の上に落としても、束には入れない", () => {
-    const before = raw(
-      pile("p", { z: 5 }),
-      card("a", { z: 1, pile: "p", cardId: "x" }),
-      card("b", { z: 2, pile: "p", cardId: "x" }),
-      card("c", { x: 300, z: 6, cardId: "x" }),
-    );
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("c"), to: { x: 0, y: 0 } }],
-      { x: 50, y: 50 },
-      new Set(),
-    );
-
-    expect(drawn(before, change)).toEqual([["a", "b"], "c"]);
-  });
-
-  test("開いた束の中のカードを外に落とすと、束から出る。残りが 1 枚なら束は解ける", () => {
-    const before = raw(
-      pile("p", { x: 10, y: 20, z: 1 }),
-      card("a", { z: 1, pile: "p", cardId: "x" }),
-      card("b", { z: 2, pile: "p", cardId: "x" }),
-    );
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("b"), to: { x: 500, y: 0 } }],
-      { x: 550, y: 50 },
-      new Set(),
-    );
-
-    expect(drawn(before, change)).toEqual(["a", "b"]);
-    const after = applyChange(before, change);
-    expect(after.objects.find((o) => o.id === "a")?.position).toEqual({ x: 10, y: 20 });
-    expect(after.objects.some((o) => o.id === "p")).toBe(false);
-  });
-
-  test("開いた束の中のカードを同じ束の上に落としても、何も変えない", () => {
-    const before = raw(pile("p"), card("a", { pile: "p" }), card("b", { z: 1, pile: "p" }));
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("a"), to: { x: 0, y: 40 } }],
-      { x: 50, y: 50 },
-      new Set(),
-    );
-
-    expect(change).toEqual(noChange);
-  });
-
-  test("落とさなかったものには触れない", () => {
-    const before = raw(
-      card("a", { z: 1 }),
-      card("b", { x: 200, z: 2 }),
-      card("c", { x: 400, z: 3 }),
-    );
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("a"), to: { x: 200, y: 0 } }],
-      { x: 250, y: 50 },
-      new Set(),
-    );
-
-    expect(applyChange(before, change).objects.find((o) => o.id === "c")).toEqual(
-      before.objects[2],
-    );
-  });
-});
 
 describe("まとめる", () => {
   test("選んだ同じカードと束を、いちばん下のものの位置に、描いている順で 1 つの束にする", () => {
@@ -224,5 +123,17 @@ describe("枚数を増やす・減らす", () => {
     const before = raw(pile("p"), card("a", { pile: "p" }));
 
     expect(decrease(before, emptyCatalog, id("p"))).toEqual(noChange);
+  });
+
+  test("枠の中の 2 枚の束から減らすと、残った 1 枚は枠の中の束のいたマスに残る", () => {
+    const before = raw(
+      frame("f"),
+      card("c", { frame: "f" }),
+      pile("p", { z: 1, frame: "f" }),
+      card("a", { pile: "p", cardId: "x" }),
+      card("b", { z: 1, pile: "p", cardId: "x" }),
+    );
+
+    expect(framed(before, decrease(before, emptyCatalog, id("p")))).toEqual({ f: ["c", "a"] });
   });
 });

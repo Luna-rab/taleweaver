@@ -1,8 +1,8 @@
 import { useViewport } from "@xyflow/react";
 import { cn } from "cn";
 
+import { presenceColors } from "@/features/canvas/appearance/colors";
 import type { PeerCursor } from "@/features/canvas/domain/presence";
-import { presenceColorClasses } from "@/features/canvas/presence-colors";
 
 /**
  * ほかの人のカーソルを、その人の色の矢印と名前で描く。ReactFlow の中に置く。
@@ -18,7 +18,7 @@ export function RemoteCursors({ cursors }: { cursors: readonly PeerCursor[] }) {
         <g key={c.client} transform={`translate(${c.at.x * zoom + x} ${c.at.y * zoom + y})`}>
           <path
             d="M0 0 L0 17 L4.5 12.5 L8 20 L11 18.5 L7.5 11.5 L13 11.5 Z"
-            className={cn(presenceColorClasses[c.guest.color].fill, "stroke-white")}
+            className={cn(presenceColors[c.guest.color].fill, "stroke-white")}
             strokeWidth={1.5}
             strokeLinejoin="round"
           />
@@ -26,7 +26,7 @@ export function RemoteCursors({ cursors }: { cursors: readonly PeerCursor[] }) {
             <span
               className={cn(
                 "inline-block rounded px-1.5 py-0.5 text-xs whitespace-nowrap text-white",
-                presenceColorClasses[c.guest.color].bg,
+                presenceColors[c.guest.color].bg,
               )}
             >
               {c.guest.name}

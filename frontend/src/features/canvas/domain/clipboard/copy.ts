@@ -1,10 +1,10 @@
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasItem, CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 import {
-  drawOrder,
   frameContaining,
   frameMembers,
   pileContaining,
+  stackOrder,
 } from "@/features/canvas/domain/canvas/queries";
 import { frameSettingsOf } from "@/features/canvas/domain/frame-settings";
 import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
@@ -16,7 +16,7 @@ import type { RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
  */
 export function copyOf(canvas: Canvas, objects: readonly CanvasObject[]): RawCanvasObject[] {
   const ids = new Set(objects.map((o) => o.id));
-  const order = new Map(drawOrder(canvas).map((i, index) => [i.id, index]));
+  const order = new Map(stackOrder(canvas).map((i, index) => [i.id, index]));
   const z = (id: CanvasObjectId) => order.get(id) ?? 0;
   const itemOf = (item: CanvasItem, frame: CanvasObjectId | null): RawCanvasObject[] =>
     item.kind === "pile"
@@ -30,11 +30,21 @@ export function copyOf(canvas: Canvas, objects: readonly CanvasObject[]): RawCan
       (container) => container !== undefined && ids.has(container.id),
     );
   return objects.flatMap((o): RawCanvasObject[] => {
-    if (o.kind !== "frame") return insideCopied(o.id) ? [] : itemOf(o, null);
-    return [
-      { ...frameSettingsOf(o), id: o.id, kind: "frame", position: o.position, z: 0 },
-      ...frameMembers(canvas, o).flatMap((i) => itemOf(i, o.id)),
-    ];
+    switch (o.kind) {
+      case "frame":
+        return [
+          { ...frameSettingsOf(o), id: o.id, kind: "frame", position: o.position, z: 0 },
+          ...frameMembers(canvas, o).flatMap((i) => itemOf(i, o.id)),
+        ];
+      case "stroke": {
+        const { size: _size, ...stroke } = o;
+        return [{ ...stroke, z: z(o.id) }];
+      }
+      case "text":
+        return [{ ...o, z: z(o.id) }];
+      default:
+        return insideCopied(o.id) ? [] : itemOf(o, null);
+    }
   });
 }
 
@@ -50,6 +60,8 @@ export function withNewIds(
   return objects.map((o) => {
     switch (o.kind) {
       case "frame":
+      case "stroke":
+      case "text":
         return { ...o, id: renamed(o.id) };
       case "pile":
         return { ...o, id: renamed(o.id), frame: within(o.frame) };

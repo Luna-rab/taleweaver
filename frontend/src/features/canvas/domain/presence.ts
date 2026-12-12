@@ -1,7 +1,6 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/commands/move";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 
 // 同じキャンバスを開いているほかの人が、今どこを指し、何を選び、何を動かしているか。
 // 保存せず、つないでいる間だけ配る。キャンバスの中身ではないので、RawCanvas・Canvas には入れない。
@@ -30,6 +29,8 @@ export type Presence = {
   readonly selection: readonly CanvasObjectId[];
   /** ドラッグしている間の、今の位置。落とすと空になり、位置は Yjs のドキュメントから届く。 */
   readonly dragging: readonly Move[];
+  /** 中身を打っているか、幅を変えているテキスト。ほかの人からは触れないようにする。 */
+  readonly editing: CanvasObjectId | null;
 };
 
 /** ほかの人の状態。client は接続ごとの番号で、同じ人が 2 つのタブで開いていても別の番号になる。 */
@@ -61,12 +62,16 @@ export function draggedBy(
  * ほかの人がドラッグしていて、自分からは触れないもの。選ぶ・動かす・押す・落とす先にする、のどれからも外す。
  * Yjs の上ではドラッグを始める前の位置にあり、見えている位置と違うので、触れると食い違うため。
  * 束や枠がドラッグされていたら、一緒に動いている中のものもロックする。
+ * ほかの人が編集しているテキストもロックする。編集中の下書きはその人の手元にだけあり、確定するまで届かないので、
+ * 触ると確定したときに食い違うため。
  */
 export function lockedBy(
   dragged: ReadonlyMap<CanvasObjectId, Position>,
   canvas: Canvas,
+  editing: readonly (CanvasObjectId | null)[],
 ): ReadonlySet<CanvasObjectId> {
   const moving = new Set([
+    ...editing.flatMap((id) => (id === null ? [] : [id])),
     ...dragged.keys(),
     ...canvas.frames.flatMap((f) => (dragged.has(f.id) ? f.members : [])),
   ]);

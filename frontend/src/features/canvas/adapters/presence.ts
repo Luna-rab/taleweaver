@@ -20,6 +20,8 @@ const presenceSchema = z.object({
   cursor: position.nullable(),
   selection: z.array(objectId),
   dragging: z.array(z.object({ id: objectId, to: position })),
+  // 編集中のテキストを配る前の版のクライアントは、何も編集していないとみなす。読み飛ばして人ごと消さないため
+  editing: objectId.nullable().default(null),
 }) satisfies z.ZodType<Presence>;
 
 /**

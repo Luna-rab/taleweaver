@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
-import type { CanvasShortcuts } from "@/features/canvas/canvas-shortcuts";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
 import { pileById } from "@/features/canvas/domain/canvas/queries";
+import type { CanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
 
 /**
  * 中のカードを動かせるよう開いている束。PowerPoint のグループと同じく、ダブルクリックで開き、外を押すか Escape で閉じる。

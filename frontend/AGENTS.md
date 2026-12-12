@@ -24,7 +24,10 @@ feature の中は、backend の層に合わせて分ける。使わない場所�
 | `domain/`         | その feature の値の型と、規則を持つ純粋な関数（下の「domain」）                                                                    |
 | `adapters/`       | 外の形とその feature の値を変換して読み書きするもの（Yjs のドキュメント・クリップボード）と、外から来た値を確かめる zod のスキーマ |
 | `components/`     | React のコンポーネント                                                                                                             |
+| `appearance/`     | 描き方を決める定数と関数（domain の色の名前ごとの Tailwind のクラス、線の輪郭の SVG の path など）。React を import しない         |
 | 直下の `use-*.ts` | hook。domain と adapters をつなぎ、コンポーネントに渡す                                                                            |
+
+- `appearance/` を `components/` の中に置かないのは、hook も使うため（人の色を、ノードの枠の色にする `use-object-flow-nodes.ts`）。コンポーネントのファイルからは、コンポーネント以外を export しない（React の Fast Refresh が効かなくなる）ので、こうした定数と関数は別のファイルに置く。
 
 - feature の `adapters/` に置くのは、その feature の domain の型に変換するもの。`src/infrastructure/` は features を import できないため。どの feature の値も知らずに済むもの（collab につなぐ・backend の API を呼ぶ）は `src/infrastructure/` に置く。
   - `infrastructure/` と名付ける案は退けた。`src/infrastructure/` と同じ名前で別の役目になり、DB やサーバーとのつなぎ込みにも聞こえるため。

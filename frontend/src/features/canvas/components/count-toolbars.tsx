@@ -4,7 +4,7 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { WHITE_GLASS } from "@/features/canvas/components/white-glass";
+import { WHITE_GLASS } from "@/features/canvas/appearance/white-glass";
 import type { CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
 
 /**

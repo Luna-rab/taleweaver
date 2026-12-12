@@ -23,7 +23,18 @@ const presence: Presence = {
   cursor: { x: 10, y: 20 },
   selection: [CanvasObjectId("a")],
   dragging: [{ id: CanvasObjectId("a"), to: { x: 30, y: 40 } }],
+  editing: CanvasObjectId("t"),
 };
+
+test("編集中のテキストを配らない前の版の人は、何も編集していないとみなす", () => {
+  const mine = open();
+  const theirs = open();
+  const { editing: _editing, ...old } = presence;
+  theirs.setLocalState(old);
+  deliver(theirs, mine);
+
+  expect(readOthers(mine)).toEqual([{ ...presence, editing: null, client: theirs.clientID }]);
+});
 
 test("ほかの人の状態を読み、自分の状態は読まない", () => {
   const mine = open();

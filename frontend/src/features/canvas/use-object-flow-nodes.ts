@@ -2,14 +2,13 @@ import type { Node, OnNodesChange } from "@xyflow/react";
 import { cn } from "cn";
 import { useState } from "react";
 
+import { presenceColors } from "@/features/canvas/appearance/colors";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Canvas, CanvasObject, Frame, Pile } from "@/features/canvas/domain/canvas/canvas";
 import { drawOrder } from "@/features/canvas/domain/canvas/queries";
-import type { Move } from "@/features/canvas/domain/commands/move";
 import { pileSize } from "@/features/canvas/domain/layout";
-import type { Position } from "@/features/canvas/domain/position";
+import type { Move, Position } from "@/features/canvas/domain/position";
 import type { PeerActivity, PresenceColor } from "@/features/canvas/domain/presence";
-import { presenceColorClasses } from "@/features/canvas/presence-colors";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** 描くものの種類ごとのノード。ノードの type に kind を使い、nodeTypes で種類ごとのコンポーネントを選ばせる。 */
@@ -23,8 +22,11 @@ type Placement = {
   readonly parent: Frame | Pile | null;
 };
 
-/** React Flow に持たせる、キャンバスにない状態。 */
-type NodeView = Pick<ObjectFlowNode, "id" | "position" | "selected" | "dragging" | "measured">;
+/** React Flow に持たせる、キャンバスにない状態。幅は、テキストの幅を変えている間だけ使う。 */
+type NodeView = Pick<
+  ObjectFlowNode,
+  "id" | "position" | "selected" | "dragging" | "measured" | "width" | "resizing"
+>;
 
 /** 指で動かしたときは、離した指の位置。 */
 const pointerOf = (event: Pointer | TouchEvent): Pointer =>
@@ -49,6 +51,8 @@ export function useObjectFlowNodes({
   others,
   draggedByOthers,
   locked,
+  interactive,
+  fading,
   onMove,
   onDragOver,
   onDrop,
@@ -67,6 +71,13 @@ export function useObjectFlowNodes({
   draggedByOthers: ReadonlyMap<CanvasObjectId, Position>;
   /** ほかの人がドラッグしているもの。選べず、動かせず、押せないようにする（useCanvas の locked）。 */
   locked: ReadonlySet<CanvasObjectId>;
+  /**
+   * 選んだり動かしたりできるか。ペン・消しゴム・テキストを持っている間は、どのノードもマウスを受けず、
+   * キャンバスの上の操作は描く・消す・置くに使う。
+   */
+  interactive: boolean;
+  /** 消しゴムでなぞっている線。離すと消えるので、薄く描く。 */
+  fading: ReadonlySet<CanvasObjectId>;
   /** 矢印キーで動かしたとき。 */
   onMove: (moves: readonly Move[]) => void;
   /** ドラッグしている間、マウスが動くたびに。to はキャンバスの上の位置。 */
@@ -81,14 +92,15 @@ export function useObjectFlowNodes({
     others.flatMap((o) => o.selection.map((id): [string, PresenceColor] => [id, o.guest.color])),
   );
   const frameOf = new Map(canvas.frames.flatMap((f) => f.members.map((m) => [m, f])));
-  // 下から上へ描く順。枠はどのカードと束よりも下に描くので先に並べる。React Flow は、親のノードが子のノードより
-  // 前に並んでいることを求めるので、束の直後に中のカードを並べる
+  // 下から上へ描く順。枠はどのカードと束よりも下に、線とテキストはどのカードと束よりも上に描く。
+  // React Flow は、親のノードが子のノードより前に並んでいることを求めるので、束の直後に中のカードを並べる
   const ordered: readonly Placement[] = [
     ...canvas.frames.map((frame) => ({ object: frame, parent: null })),
     ...canvas.items.flatMap((item): Placement[] => [
       { object: item, parent: frameOf.get(item.id) ?? null },
       ...(item.kind === "pile" ? item.cards.map((card) => ({ object: card, parent: item })) : []),
     ]),
+    ...canvas.drawings.map((drawing) => ({ object: drawing, parent: null })),
   ];
 
   const previewFrames = new Map(preview?.frames.map((f) => [f.id, f]));
@@ -114,6 +126,7 @@ export function useObjectFlowNodes({
     const v = viewById.get(item.id);
     // ほかの人がドラッグしているもの（ロック中）と、閉じた束の中のカードは、選べず、動かせず、押せない
     const operable =
+      interactive &&
       !locked.has(item.id) &&
       (parent === null || parent.kind === "frame" || parent.id === openPile);
     // ほかの人がドラッグしている間は、その人の今の位置に描く。キャンバスの上の位置で届く
@@ -153,12 +166,14 @@ export function useObjectFlowNodes({
         selectedBy !== undefined && [
           "rounded-[7px] outline-2",
           item.kind === "card" ? "outline-offset-4" : "outline-offset-8",
-          presenceColorClasses[selectedBy].outline,
+          presenceColors[selectedBy].outline,
         ],
         // 押しても下にあるもの（閉じた束なら束）が受けるよう、マウスの操作を素通りさせる。
         // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする。
-        // 枠は上の帯だけで受け、中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする
-        (!operable || item.kind === "frame") && "pointer-events-none!",
+        // 枠は上の帯だけで受け、中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする。
+        // 線も、囲む四角ではなく線の上だけで受ける
+        (!operable || item.kind === "frame" || item.kind === "stroke") && "pointer-events-none!",
+        fading.has(item.id) && "opacity-25",
       ),
     };
     switch (item.kind) {
@@ -171,6 +186,19 @@ export function useObjectFlowNodes({
         return { ...common, type: "pile", data: item, ...pileSize(item.cards.length) };
       case "card":
         return { ...common, type: "card", data: item };
+      case "stroke":
+        return { ...common, type: "stroke", data: item, ...item.size };
+      case "text": {
+        // 幅を変えている間は React Flow が持つ幅で描き、離したら書いた幅で描く
+        const width = v?.resizing && v.width !== undefined ? v.width : item.width;
+        return {
+          ...common,
+          type: "text",
+          data: { ...item, width },
+          resizing: v?.resizing,
+          width: width ?? undefined,
+        };
+      }
     }
   };
   const nodes = ordered.map(toNode);

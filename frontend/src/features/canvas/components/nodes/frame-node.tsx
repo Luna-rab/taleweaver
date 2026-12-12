@@ -1,9 +1,9 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
+import { frameColors } from "@/features/canvas/appearance/colors";
 import { MARKER } from "@/features/canvas/components/marker-filter";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
-import { frameColors } from "@/features/canvas/frame-colors";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 
 /**

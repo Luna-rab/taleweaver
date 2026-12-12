@@ -1,6 +1,6 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { drawOrder, pileById } from "@/features/canvas/domain/canvas/queries";
+import { drawOrder, pileById, stackOrder } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import {
   applyChange,
@@ -18,13 +18,14 @@ import { raise } from "@/features/canvas/domain/raw/stack-order";
 /**
  * objects を、今描いている上下の順を保ったまま、いちばん上に重ねる。
  * 束の中のカードの z は束の中の順にしか使わず、束の外のものの z と比べられないので、描く順で並べ直す。
+ * 線とテキストはカードより上に描くので、カードの後に並べる。
  */
 export function raiseAsDrawn<O extends { readonly id: CanvasObjectId }>(
   raw: RawCanvas,
   catalog: CardCatalog,
   objects: readonly O[],
 ): (O & { readonly z: number })[] {
-  const order = new Map(drawOrder(interpretCanvas(raw, catalog)).map((i, index) => [i.id, index]));
+  const order = new Map(stackOrder(interpretCanvas(raw, catalog)).map((i, index) => [i.id, index]));
   return raise(
     objects.map((o) => ({ ...o, z: order.get(o.id) ?? -1 })),
     raw.objects,
@@ -61,7 +62,16 @@ export function tidy(raw: RawCanvas, catalog: CardCatalog, change: CanvasChange)
     update: lonely.flatMap(({ pile, member }) =>
       member === undefined
         ? []
-        : [{ id: member.id, position: pile.position, z: pile.z, pile: null, frame: pile.frame }],
+        : [
+            {
+              id: member.id,
+              kind: "card" as const,
+              position: pile.position,
+              z: pile.z,
+              pile: null,
+              frame: pile.frame,
+            },
+          ],
     ),
     remove: lonely.map(({ pile }) => pile.id),
   });
@@ -81,5 +91,5 @@ function settle(raw: RawCanvas, catalog: CardCatalog): ObjectPatch[] {
       const at = stored.get(id);
       return at === undefined || at.x !== position.x || at.y !== position.y;
     })
-    .map(({ id, position }) => ({ id, position }));
+    .map(({ id, kind, position }) => ({ id, kind, position }));
 }

@@ -2,15 +2,17 @@ import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
-import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
-import type { FrameSort } from "@/features/canvas/domain/frame-sort";
+import { DEFAULT_FRAME_SETTINGS, type FrameSort } from "@/features/canvas/domain/frame-settings";
 import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
 import type {
   RawCanvas,
   RawCard,
   RawFrame,
   RawPile,
+  RawStroke,
+  RawText,
 } from "@/features/canvas/domain/raw/raw-canvas";
+import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
 
 // domain のテストで使う、生の値の組み立て方。
 
@@ -80,6 +82,35 @@ export const frame = (
   name: `枠 ${name}`,
   columns,
   sort,
+});
+
+/** (x, y) を左上に、点 (0,0)→(10,0) の横線を描く。 */
+export const stroke = (
+  name: string,
+  { x = 0, y = 0, z = 0 }: { x?: number; y?: number; z?: number } = {},
+): RawStroke => ({
+  id: id(name),
+  kind: "stroke",
+  position: { x, y },
+  z,
+  points: [
+    [0, 0],
+    [10, 0],
+  ],
+  ink: "black",
+  width: 4,
+});
+
+export const text = (
+  name: string,
+  { x = 0, y = 0, z = 0 }: { x?: number; y?: number; z?: number } = {},
+): RawText => ({
+  ...DEFAULT_TEXT_STYLE,
+  id: id(name),
+  kind: "text",
+  position: { x, y },
+  z,
+  text: `テキスト ${name}`,
 });
 
 export const raw = (...objects: RawCanvas["objects"]): RawCanvas => ({ objects });

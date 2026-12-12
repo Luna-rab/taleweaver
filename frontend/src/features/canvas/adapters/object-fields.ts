@@ -2,9 +2,12 @@ import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import { FRAME_COLORS } from "@/features/canvas/domain/frame-color";
-import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
-import { FRAME_SORTS } from "@/features/canvas/domain/frame-sort";
+import {
+  DEFAULT_FRAME_SETTINGS,
+  FRAME_COLORS,
+  FRAME_SORTS,
+} from "@/features/canvas/domain/frame-settings";
+import { DEFAULT_INK, INK_COLORS } from "@/features/canvas/domain/ink";
 import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/raw/raw-canvas";
 
 /** キャンバスの上の位置。Yjs のドキュメント・クリップボード・awareness で共通に使う。 */
@@ -14,6 +17,8 @@ export const objectId = z.string().transform(CanvasObjectId);
 const stackOrder = z.number().default(0);
 // 枠を持つ前に書いたカードと束は、枠に入っていないとみなす
 const inFrame = objectId.nullable().default(null);
+// 新しい版のクライアントが足した知らない色の線とテキストは、決まった色で描く。線ごと読み飛ばして消えないようにするため
+const ink = z.enum(INK_COLORS).catch(DEFAULT_INK);
 
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。
@@ -41,6 +46,30 @@ const objectFields = z.discriminatedUnion("kind", [
     // 横の枚数と並び順を持つ前に書いた枠も、新しい枠と同じく並べる
     columns: z.number().int().min(1).nullable().catch(DEFAULT_FRAME_SETTINGS.columns),
     sort: z.enum(FRAME_SORTS).catch(DEFAULT_FRAME_SETTINGS.sort),
+  }),
+  z.object({
+    kind: z.literal("stroke"),
+    position,
+    z: stackOrder,
+    points: z
+      .array(
+        z.union([
+          z.tuple([z.number(), z.number()]).readonly(),
+          z.tuple([z.number(), z.number(), z.number()]).readonly(),
+        ]),
+      )
+      .readonly(),
+    ink,
+    width: z.number(),
+  }),
+  z.object({
+    kind: z.literal("text"),
+    position,
+    z: stackOrder,
+    text: z.string(),
+    width: z.number().nullable(),
+    fontSize: z.number(),
+    ink,
   }),
 ]) satisfies z.ZodType<RawObjectFields>;
 
