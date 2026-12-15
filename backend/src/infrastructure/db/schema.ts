@@ -87,7 +87,7 @@ export const cardFaces = pgTable(
     types: text("types").array().notNull(),
     subtypes: text("subtypes").array().notNull(),
 
-    costType: text("cost_type", { enum: ["memory", "reserve", "none"] }).notNull(),
+    costType: text("cost_type", { enum: ["memory", "reserve", "aria", "none"] }).notNull(),
     costValue: smallint("cost_value"),
     // API は X コストを -1 で返す。並べ替えに -1 が混ざらないよう、costValue を NULL にして分ける。
     costIsX: boolean("cost_is_x").notNull(),

@@ -303,6 +303,27 @@ describe("DrizzleCardRepository", () => {
     );
   });
 
+  it("アリアコストの Unlockable のカードを読め、同期し直しても保存しない", async () => {
+    const s = snapshot({
+      front: face({
+        types: ["UNLOCKABLE", "ACTION"],
+        level: null,
+        life: null,
+        cost: { type: "aria", value: 4 },
+        speed: "fast",
+      }),
+    });
+    const saved = await sync(s);
+    await sync(s);
+
+    expect(await uow.run((tx) => tx.cards.findById(saved.id))).toMatchObject({
+      version: 1,
+      front: {
+        characteristics: { types: ["UNLOCKABLE", "ACTION"], cost: { type: "aria", value: 4 } },
+      },
+    });
+  });
+
   it.each<[string, (card: Card) => SQL]>([
     [
       "業務の規則に合わない値（レアリティ 0）",

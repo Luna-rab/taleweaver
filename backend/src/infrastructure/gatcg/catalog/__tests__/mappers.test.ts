@@ -28,12 +28,23 @@ describe("toCardSnapshot", () => {
     expect(snapshot.legality).toEqual({ STANDARD: 1, SPOILER: 0 });
   });
 
+  it("中身が null のフォーマットは、制限がないものとして落とす", () => {
+    const snapshot = toCardSnapshot(
+      parse(card("a", { legality: { DRAFT: null, STANDARD: { limit: 0 } } })),
+    );
+
+    expect(snapshot.legality).toEqual({ STANDARD: 0 });
+  });
+
   it("コストのない面はコストを none にし、数字の文字列のコストは数にする", () => {
     const noCost = toCardSnapshot(parse(card("a", { cost: { type: "none" } })));
     const numeric = toCardSnapshot(parse(card("b", { cost: { type: "memory", value: "-1" } })));
 
+    const aria = toCardSnapshot(parse(card("c", { cost: { type: "aria", value: "4" } })));
+
     expect(noCost.front.cost).toEqual({ type: "none" });
     expect(numeric.front.cost).toEqual({ type: "memory", value: -1 });
+    expect(aria.front.cost).toEqual({ type: "aria", value: 4 });
   });
 
   it("speed が false なら slow にする", () => {

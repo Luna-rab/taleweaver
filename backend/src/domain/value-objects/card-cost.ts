@@ -2,11 +2,13 @@ import { type Brand, createBrand } from "./utils/brand.js";
 import { ensure } from "./utils/rule-violation.js";
 
 /**
- * カードのコスト。メモリーコストとリザーブコストは別の資源なので、種類を値と一緒に持つ。
+ * カードのコスト。メモリーコスト・リザーブコスト・アリアコストは別の資源なので、種類を値と一緒に持つ。
+ * アリアコストは、チャンピオンの aria カウンターを取り除いて払う（カード Chromatic の文。総合ルールにはまだない）。
  * X コストは数値と混ぜず "X" で表す（取得元は -1 で返すので、並べ替えに -1 が混ざらないようにする）。
  */
 export type CardCost = Brand<
-  { readonly type: "memory" | "reserve"; readonly value: number | "X" } | { readonly type: "none" },
+  | { readonly type: "memory" | "reserve" | "aria"; readonly value: number | "X" }
+  | { readonly type: "none" },
   "CardCost"
 >;
 

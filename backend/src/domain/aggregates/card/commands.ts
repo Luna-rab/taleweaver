@@ -15,7 +15,7 @@ export type CardFaceSnapshot = {
   readonly types: readonly string[];
   readonly subtypes: readonly string[];
   readonly cost:
-    | { readonly type: "memory" | "reserve"; readonly value: number | "X" }
+    | { readonly type: "memory" | "reserve" | "aria"; readonly value: number | "X" }
     | { readonly type: "none" };
   readonly level: number | null;
   readonly life: number | null;

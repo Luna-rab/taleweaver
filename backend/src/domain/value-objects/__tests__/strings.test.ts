@@ -99,4 +99,11 @@ describe("総合ルールの一覧から選ぶ値", () => {
     expect(() => Element("SHADOW")).toThrow(RuleViolation);
     expect(() => CardType("SPELL")).toThrow(RuleViolation);
   });
+
+  it.each(["TOKEN", "UNLOCKABLE"])(
+    "一覧になくても、カードの typeline に書かれる %s は type として受け付ける",
+    (v) => {
+      expect(CardType(v)).toBe(v);
+    },
+  );
 });

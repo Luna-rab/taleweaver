@@ -43,14 +43,14 @@ const costColumnsSchema = z.union([
     .transform(() => ({ type: "none" as const })),
   z
     .object({
-      costType: z.enum(["memory", "reserve"]),
+      costType: z.enum(["memory", "reserve", "aria"]),
       costValue: z.null(),
       costIsX: z.literal(true),
     })
     .transform((c) => ({ type: c.costType, value: "X" as const })),
   z
     .object({
-      costType: z.enum(["memory", "reserve"]),
+      costType: z.enum(["memory", "reserve", "aria"]),
       costValue: z.number().int(),
       costIsX: z.literal(false),
     })

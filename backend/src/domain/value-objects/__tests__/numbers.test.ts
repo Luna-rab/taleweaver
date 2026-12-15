@@ -75,6 +75,7 @@ describe("CardCost", () => {
     { type: "memory", value: 0 },
     { type: "reserve", value: 3 },
     { type: "reserve", value: "X" },
+    { type: "aria", value: 1 },
     { type: "none" },
   ] as const)("0 以上の整数か X のコストと、コストなしを受け付ける: %o", (v) => {
     expect(CardCost(v)).toEqual(v);

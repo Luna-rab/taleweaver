@@ -9,7 +9,7 @@ const timestamp = z.iso.datetime({ offset: true });
 const cost = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   // value は数字の文字列か "X"。
-  z.object({ type: z.enum(["memory", "reserve"]), value: z.string() }),
+  z.object({ type: z.enum(["memory", "reserve", "aria"]), value: z.string() }),
 ]);
 
 const faceFields = {
@@ -68,8 +68,8 @@ const edition = z.object({
 
 export const cardSchema = z.object({
   ...faceFields,
-  // 制限のないカードは null で返る。
-  legality: z.record(z.string(), z.object({ limit: z.number() })).nullable(),
+  // 制限のないカードは null で返る。フォーマットの中身だけが null のこともある（{ DRAFT: null }）。
+  legality: z.record(z.string(), z.object({ limit: z.number() }).nullable()).nullable(),
   rule: z.array(z.object({ title: z.string(), date_added: z.string(), description: z.string() })),
   references: z.array(z.object({ kind: z.string(), slug: z.string() })),
   editions: z.array(edition),
