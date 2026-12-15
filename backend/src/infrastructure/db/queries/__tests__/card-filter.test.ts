@@ -244,3 +244,54 @@ describe("DrizzleCatalogQueries.listCards で text を渡したときの順", ()
     ]);
   });
 });
+
+describe("DrizzleCatalogQueries.listCardFilterOptions", () => {
+  const WITHDRAWN = { withdrawnAt: new Date("2026-01-01T00:00:00Z") };
+  let optionsDb: TestDatabase;
+  let optionQueries: DrizzleCatalogQueries;
+
+  beforeAll(async () => {
+    optionsDb = await createTestDatabase();
+    optionQueries = new DrizzleCatalogQueries(optionsDb.db);
+    const uow = new DrizzleUnitOfWork(optionsDb.db);
+    await uow.run((tx) => tx.cardSets.save(cbl));
+    const saved = [
+      card({
+        front: cardFace({ name: "Front", subtypes: ["SWORD", "HUMAN"] }),
+        back: cardFace({ name: "Back", subtypes: ["ANGEL"] }),
+        editions: [
+          edition(cbl, 10, "Bob Art", { back: cardEditionFace({ illustrator: "Carol" }) }),
+          edition(cbl, 2, "Bob Art"),
+          edition(cbl, 2, " bob art"),
+          edition(cbl, 2, "BOB ART\n"),
+          edition(cbl, 2, null),
+          edition(cbl, 2, " "),
+          edition(cbl, 7, "Withdrawn Edition", WITHDRAWN),
+        ],
+      }),
+      card({
+        front: cardFace({ name: "Other", subtypes: ["HUMAN"] }),
+        editions: [edition(cbl, 1, "alice")],
+      }),
+      card({
+        front: cardFace({ name: "Gone", subtypes: ["GHOST"] }),
+        editions: [edition(cbl, 8, "Withdrawn Card")],
+        ...WITHDRAWN,
+      }),
+    ];
+    for (const c of saved) await uow.run((tx) => tx.cards.save(c));
+  });
+
+  afterAll(async () => {
+    await optionsDb.drop();
+  });
+
+  it("取り下げていないカードとエディションの値を、重ねずに順に返す", async () => {
+    expect(await optionQueries.listCardFilterOptions()).toEqual({
+      subtypes: ["ANGEL", "HUMAN", "SWORD"],
+      // Bob Art は空白と大文字・小文字の違う書き方をまとめ、最も多い書き方で返す
+      illustrators: ["alice", "Bob Art", "Carol"],
+      rarities: [1, 2, 10],
+    });
+  });
+});

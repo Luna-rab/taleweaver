@@ -6,6 +6,7 @@ import {
   type CardEditionView,
   type CardFaceView,
   type CardFilter,
+  type CardFilterOptions,
   type CardPage,
   type CardSetView,
   type CardView,
@@ -15,7 +16,10 @@ import {
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
+import { Illustrator } from "../../../domain/value-objects/illustrator.js";
+import { Rarity } from "../../../domain/value-objects/rarity.js";
 import { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
+import { Subtype } from "../../../domain/value-objects/subtype.js";
 import { imagePath } from "../../storage/storage-key.js";
 import type { Database, Tx } from "../client.js";
 import { cardSetRowSchema } from "../rows/card-set.js";
@@ -55,6 +59,11 @@ const editionFaceWithImageRowSchema = z
   .object({ face: editionFaceRowSchema, image: imageRowSchema.nullable() })
   .transform(({ face, image }) => ({ ...face, image }));
 
+const optionSchema = <T>(value: z.ZodType<T>) => z.object({ value }).transform((r) => r.value);
+const subtypeOptionSchema = optionSchema(z.string().transform(Subtype));
+const illustratorOptionSchema = optionSchema(z.string().transform(Illustrator));
+const rarityOptionSchema = optionSchema(z.number().transform(Rarity));
+
 type CardRow = z.output<typeof cardRowSchema>;
 type EditionRow = z.output<typeof editionRowSchema>;
 type EditionFaceWithImageRow = z.output<typeof editionFaceWithImageRowSchema>;
@@ -72,6 +81,41 @@ export class DrizzleCatalogQueries implements CatalogQueries {
       const { total, rows } = await searchCards(tx, filter, { limit, offset });
       const roots = parseRows("cards", cardRowSchema, rows);
       return { items: await this.#cardViews(tx, roots), total, limit, offset };
+    });
+  }
+
+  async listCardFilterOptions(): Promise<CardFilterOptions> {
+    return await readOnly(this.#db, async (tx) => {
+      const subtypes = await tx
+        .selectDistinct({ value: sql`unnest(${cardFaces.subtypes})`.as("value") })
+        .from(cardFaces)
+        .innerJoin(cards, eq(cards.id, cardFaces.cardId))
+        .where(isNull(cards.withdrawnAt))
+        .orderBy(sql`value`);
+
+      const shown = and(isNull(cards.withdrawnAt), isNull(cardEditions.withdrawnAt));
+      // 取得元には末尾が改行の名前もある。btrim は、文字を指定しないと半角の空白しか除かない。
+      const name = sql`btrim(${cardEditionFaces.illustrator}, E' \\t\\r\\n')`;
+      const illustrators = await tx
+        .select({ value: sql`mode() within group (order by ${name})` })
+        .from(cardEditionFaces)
+        .innerJoin(cardEditions, eq(cardEditions.id, cardEditionFaces.editionId))
+        .innerJoin(cards, eq(cards.id, cardEditions.cardId))
+        .where(and(shown, sql`${name} <> ''`))
+        .groupBy(sql`lower(${name})`)
+        .orderBy(sql`lower(${name})`);
+      const rarities = await tx
+        .selectDistinct({ value: cardEditions.rarity })
+        .from(cardEditions)
+        .innerJoin(cards, eq(cards.id, cardEditions.cardId))
+        .where(shown)
+        .orderBy(asc(cardEditions.rarity));
+
+      return {
+        subtypes: parseRows("card_faces", subtypeOptionSchema, subtypes),
+        illustrators: parseRows("card_edition_faces", illustratorOptionSchema, illustrators),
+        rarities: parseRows("card_editions", rarityOptionSchema, rarities),
+      };
     });
   }
 

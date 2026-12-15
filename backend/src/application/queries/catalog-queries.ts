@@ -155,6 +155,17 @@ export function displayEdition<E extends EditionToShow>(editions: readonly E[]):
   return byId.find((e) => e.isDefault) ?? byId.find((e) => e.withdrawnAt === null) ?? byId[0];
 }
 
+/**
+ * カードを絞る条件のうち、取りうる値がコードに決まっておらず、取り込んだカードで決まるものの値。
+ * どの値も、その条件だけで絞れば 1 枚以上のカードに当たる。
+ */
+export type CardFilterOptions = {
+  readonly subtypes: readonly Subtype[];
+  /** 前後の空白・改行と大文字・小文字だけが違う名前は、最も多く使われている書き方 1 つにまとめる。 */
+  readonly illustrators: readonly Illustrator[];
+  readonly rarities: readonly Rarity[];
+};
+
 /** カタログを読む。どれも 1 つの読み取り専用のトランザクションで読み、途中で同期が書いても混ざらない。 */
 export interface CatalogQueries {
   /**
@@ -166,6 +177,8 @@ export interface CatalogQueries {
   listCards(
     query: CardFilter & { readonly limit: number; readonly offset: number },
   ): Promise<CardPage>;
+  /** listCards の条件に使える値を、名前や数の順に返す。セットは listSets で読む。 */
+  listCardFilterOptions(): Promise<CardFilterOptions>;
   /** 取り下げたカードも返す。デッキなどが id で参照し続けるため。 */
   findCard(id: CardId): Promise<CardView | null>;
   /** 取り下げたエディションも返す。 */

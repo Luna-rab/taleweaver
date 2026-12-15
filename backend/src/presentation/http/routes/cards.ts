@@ -112,13 +112,21 @@ const cardListQuery = pageQuery.extend({
   illustrator: phrase,
 });
 
-export function cardRoutes(catalog: Pick<CatalogQueries, "listCards" | "findCard">) {
-  return new Hono()
-    .get("/", validate("query", cardListQuery), async (c) => {
-      return c.json(await catalog.listCards(c.req.valid("query")), 200);
-    })
-    .get("/:id", validate("param", cardIdParam), async (c) => {
-      const card = await catalog.findCard(c.req.valid("param").id);
-      return card === null ? c.json({ error: "カードがない" }, 404) : c.json(card, 200);
-    });
+export function cardRoutes(
+  catalog: Pick<CatalogQueries, "listCards" | "listCardFilterOptions" | "findCard">,
+) {
+  return (
+    new Hono()
+      .get("/", validate("query", cardListQuery), async (c) => {
+        return c.json(await catalog.listCards(c.req.valid("query")), 200);
+      })
+      // /:id より先に置く。後に置くと、filter-options が id として読まれて 400 になる。
+      .get("/filter-options", async (c) => {
+        return c.json(await catalog.listCardFilterOptions(), 200);
+      })
+      .get("/:id", validate("param", cardIdParam), async (c) => {
+        const card = await catalog.findCard(c.req.valid("param").id);
+        return card === null ? c.json({ error: "カードがない" }, 404) : c.json(card, 200);
+      })
+  );
 }
