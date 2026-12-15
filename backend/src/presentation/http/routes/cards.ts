@@ -11,6 +11,7 @@ import { CardType } from "../../../domain/value-objects/card-type.js";
 import { Element } from "../../../domain/value-objects/element.js";
 import { Rarity } from "../../../domain/value-objects/rarity.js";
 import { Subtype } from "../../../domain/value-objects/subtype.js";
+import { normalizeText } from "../../../domain/value-objects/utils/normalize-text.js";
 import { RuleViolation } from "../../../domain/value-objects/utils/rule-violation.js";
 import { pageQuery, validate } from "../validation.js";
 
@@ -60,7 +61,7 @@ const allOfAny = <T>(item: z.ZodType<T, string>) =>
 // 上限は、比べる量を抑えるため。カードの名前は長くても 30 文字。
 const phrase = z
   .string()
-  .trim()
+  .overwrite(normalizeText)
   .max(100)
   .transform((v) => (v === "" ? undefined : v))
   .optional();
