@@ -17,7 +17,6 @@ import type { CardFace } from "../../../domain/aggregates/card/entities/card-fac
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
 import { Illustrator } from "../../../domain/value-objects/illustrator.js";
-import { Rarity } from "../../../domain/value-objects/rarity.js";
 import { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
 import { Subtype } from "../../../domain/value-objects/subtype.js";
 import { imagePath } from "../../storage/storage-key.js";
@@ -62,7 +61,7 @@ const editionFaceWithImageRowSchema = z
 const optionSchema = <T>(value: z.ZodType<T>) => z.object({ value }).transform((r) => r.value);
 const subtypeOptionSchema = optionSchema(z.string().transform(Subtype));
 const illustratorOptionSchema = optionSchema(z.string().transform(Illustrator));
-const rarityOptionSchema = optionSchema(z.number().transform(Rarity));
+const rarityOptionSchema = optionSchema(editionRowSchema.shape.rarity);
 
 type CardRow = z.output<typeof cardRowSchema>;
 type EditionRow = z.output<typeof editionRowSchema>;
@@ -259,13 +258,8 @@ async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) 
     .as("matched");
   const active = and(isNull(cards.withdrawnAt), editionCondition(tx, filter));
 
-  const [countRow] = await tx
-    .select({ total: count() })
-    .from(cards)
-    .innerJoin(matched, eq(matched.cardId, cards.id))
-    .where(active);
   const page = await tx
-    .select({ card: cards })
+    .select({ card: cards, total: sql`count(*) over()`.mapWith(Number) })
     .from(cards)
     .innerJoin(matched, eq(matched.cardId, cards.id))
     .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
@@ -280,8 +274,17 @@ async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) 
     )
     .limit(limit)
     .offset(offset);
+  // 総数は、面をもう一度比べずに済むよう、ページと一緒に数える。offset が総数を超えると行がなく総数も読めないので、数え直す。
+  const [totalRow] =
+    page.length > 0
+      ? page
+      : await tx
+          .select({ total: count() })
+          .from(cards)
+          .innerJoin(matched, eq(matched.cardId, cards.id))
+          .where(active);
   return {
-    total: parseRow("cards", countRowSchema, countRow).total,
+    total: parseRow("cards", countRowSchema, totalRow).total,
     rows: page.map((r) => r.card),
   };
 }

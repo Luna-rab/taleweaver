@@ -3,7 +3,7 @@ import { randomUUIDv7 } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { CardView } from "../../../../application/queries/catalog-queries.js";
+import type { CardFilter, CardView } from "../../../../application/queries/catalog-queries.js";
 import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
 import type { CardEdition } from "../../../../domain/aggregates/card/entities/card-edition.js";
 import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
@@ -14,6 +14,7 @@ import { CardFaceSlug } from "../../../../domain/value-objects/card-face-slug.js
 import { CardId } from "../../../../domain/value-objects/card-id.js";
 import { CardReference } from "../../../../domain/value-objects/card-reference.js";
 import { Legality } from "../../../../domain/value-objects/legality.js";
+import { Rarity } from "../../../../domain/value-objects/rarity.js";
 import { ReferenceKind } from "../../../../domain/value-objects/reference-kind.js";
 import { RulingDescription } from "../../../../domain/value-objects/ruling-description.js";
 import { Ruling } from "../../../../domain/value-objects/ruling.js";
@@ -118,6 +119,19 @@ function edition(o: {
     withdrawnAt: o.withdrawnAt ?? null,
     front: cardEditionFace({ imageId: o.imageId ?? null }),
     back: o.back === true ? cardEditionFace() : null,
+  });
+}
+
+function printed(
+  rarity: number,
+  illustrator: string | null,
+  overrides: Partial<CardEdition> = {},
+): CardEdition {
+  return cardEdition({
+    setId: set.id,
+    rarity: Rarity(rarity),
+    front: cardEditionFace({ illustrator }),
+    ...overrides,
   });
 }
 
@@ -370,7 +384,7 @@ describe("DrizzleCatalogQueries", () => {
 });
 
 // 並べる順を確かめるには、含むカードと似ているだけのカードが要る。上のカードに足すと上の total が変わるので、DB を分ける。
-describe("DrizzleCatalogQueries.listCards で name を渡したときの順", () => {
+describe("DrizzleCatalogQueries.listCards で name か text を渡したときの順", () => {
   let searchDb: TestDatabase;
   let searchQueries: DrizzleCatalogQueries;
   // "flame" を含む 2 枚と、含まないが似ている（word_similarity が 0.67）1 枚
@@ -386,7 +400,18 @@ describe("DrizzleCatalogQueries.listCards で name を渡したときの順", ()
     zetaFlame = card("Zeta Flame");
     flame = card("Flame");
     flam = card("Flam");
-    for (const c of [zetaFlame, flame, flam, card("Water")]) {
+    // 名前の順に並べると、"draw two cards" に近い順の逆になる
+    const withEffects = [
+      [
+        "Amber Far",
+        "Draw a card. If you control two or more allies, banish all cards in a graveyard.",
+      ],
+      ["Birch Near", "Each player draws two cards."],
+      ["Cedar Exact", "Draw two cards."],
+      ["Dune Exact", "You may draw two cards, then discard a card."],
+      ["Elm None", "Destroy target ally."],
+    ].map(([name, effectRaw]) => card(name!, { front: cardFace({ name: name!, effectRaw }) }));
+    for (const c of [zetaFlame, flame, flam, card("Water"), ...withEffects]) {
       await uow.run((tx) => tx.cards.save(c));
     }
   });
@@ -400,5 +425,75 @@ describe("DrizzleCatalogQueries.listCards で name を渡したときの順", ()
 
     expect(page.total).toBe(3);
     expect(page.items.map((c) => c.id)).toEqual([flame.id, zetaFlame.id, flam.id]);
+  });
+
+  const names = async (filter: CardFilter) =>
+    (await searchQueries.listCards({ limit: 10, offset: 0, ...filter })).items.map(
+      (c) => c.front.characteristics.name,
+    );
+
+  it("効果文が text をひと続きで含むカードを名前の順に先にし、その後に似ている順に置く", async () => {
+    expect(await names({ text: "draw two cards" })).toEqual([
+      "Cedar Exact",
+      "Dune Exact",
+      "Birch Near",
+      "Amber Far",
+    ]);
+  });
+
+  it("name と text を渡すと、名前の近さを先に比べる", async () => {
+    expect(await names({ text: "draw two cards", name: "dune exact" })).toEqual([
+      "Dune Exact",
+      "Cedar Exact",
+    ]);
+  });
+});
+
+// 返す値を全部確かめるので、ほかのテストのカードが混ざらないよう DB を分ける。
+describe("DrizzleCatalogQueries.listCardFilterOptions", () => {
+  let optionsDb: TestDatabase;
+
+  beforeAll(async () => {
+    optionsDb = await createTestDatabase();
+    const uow = new DrizzleUnitOfWork(optionsDb.db);
+    await uow.run((tx) => tx.cardSets.save(set));
+    const saved = [
+      cardEntity({
+        front: cardFace({ name: "Front", subtypes: ["SWORD", "HUMAN"] }),
+        back: cardFace({ name: "Back", subtypes: ["ANGEL"] }),
+        editions: [
+          printed(10, "Bob Art", { back: cardEditionFace({ illustrator: "Carol" }) }),
+          printed(2, "Bob Art"),
+          printed(2, " bob art"),
+          printed(2, "BOB ART\n"),
+          printed(2, null),
+          printed(2, " "),
+          printed(7, "Withdrawn Edition", { withdrawnAt: WITHDRAWN_AT }),
+        ],
+      }),
+      cardEntity({
+        front: cardFace({ name: "Other", subtypes: ["HUMAN"] }),
+        editions: [printed(1, "alice")],
+      }),
+      cardEntity({
+        front: cardFace({ name: "Gone", subtypes: ["GHOST"] }),
+        editions: [printed(8, "Withdrawn Card")],
+        withdrawnAt: WITHDRAWN_AT,
+      }),
+    ];
+    for (const c of saved) await uow.run((tx) => tx.cards.save(c));
+  });
+
+  afterAll(async () => {
+    await optionsDb.drop();
+  });
+
+  it("取り下げていないカードとエディションの値を、重ねずに順に返す", async () => {
+    expect(await new DrizzleCatalogQueries(optionsDb.db).listCardFilterOptions()).toEqual({
+      subtypes: ["ANGEL", "HUMAN", "SWORD"],
+      // Bob Art は空白と大文字・小文字の違う書き方をまとめ、最も多い書き方で返す
+      illustrators: ["alice", "Bob Art", "Carol"],
+      rarities: [1, 2, 10],
+    });
   });
 });

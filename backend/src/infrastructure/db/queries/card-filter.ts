@@ -110,7 +110,7 @@ function isNamedLike(name: string): SQL | undefined {
  */
 function hasTextLike(text: string): SQL | undefined {
   return or(
-    includes(cardFaces.effectRaw, text),
+    textCloseness(text).contains,
     sql`to_tsvector('english', ${cardFaces.effectRaw}) @@ plainto_tsquery('english', ${text})`,
   );
 }
