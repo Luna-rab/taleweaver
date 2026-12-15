@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { CatalogQueries, NumberRange } from "../../../application/queries/catalog-queries.js";
 import { CardClass } from "../../../domain/value-objects/card-class.js";
+import { PAID_COST_TYPES } from "../../../domain/value-objects/card-cost.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
 import { CardSetPrefix } from "../../../domain/value-objects/card-set-prefix.js";
 import { CardSpeed } from "../../../domain/value-objects/card-speed.js";
@@ -90,7 +91,7 @@ const cardListQuery = pageQuery.extend({
   class: allOfAny(upperCased(CardClass)),
   type: allOfAny(upperCased(CardType)),
   subtype: allOfAny(upperCased(Subtype)),
-  costType: anyOf(z.enum(["memory", "reserve", "aria", "none"])),
+  costType: anyOf(z.enum([...PAID_COST_TYPES, "none"])),
   cost: z
     .string()
     .trim()
@@ -101,7 +102,7 @@ const cardListQuery = pageQuery.extend({
   power: range,
   durability: range,
   speed: anyOf(z.enum(["fast", "slow"]).transform(CardSpeed)),
-  set: anyOf(valueObject(CardSetPrefix)),
+  set: anyOf(z.string().transform(CardSetPrefix)),
   rarity: anyOf(
     z
       .string()

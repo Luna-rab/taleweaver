@@ -1,3 +1,4 @@
+import type { PaidCostType } from "../../value-objects/card-cost.js";
 import type { CardEditionId } from "../../value-objects/card-edition-id.js";
 import type { FaceSide } from "../../value-objects/face-side.js";
 import type { ImageId } from "../../value-objects/image-id.js";
@@ -15,7 +16,7 @@ export type CardFaceSnapshot = {
   readonly types: readonly string[];
   readonly subtypes: readonly string[];
   readonly cost:
-    | { readonly type: "memory" | "reserve" | "aria"; readonly value: number | "X" }
+    | { readonly type: PaidCostType; readonly value: number | "X" }
     | { readonly type: "none" };
   readonly level: number | null;
   readonly life: number | null;

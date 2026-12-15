@@ -5,9 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { CardView } from "../../../../application/queries/catalog-queries.js";
 import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
-import { parseCardEditionFace } from "../../../../domain/aggregates/card/entities/card-edition-face.js";
 import type { CardEdition } from "../../../../domain/aggregates/card/entities/card-edition.js";
-import { parseCardFace } from "../../../../domain/aggregates/card/entities/card-face.js";
 import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
 import type { Image } from "../../../../domain/aggregates/image/entities/image.js";
 import { CalendarDate } from "../../../../domain/value-objects/calendar-date.js";
@@ -15,19 +13,23 @@ import { CardEditionId } from "../../../../domain/value-objects/card-edition-id.
 import { CardFaceSlug } from "../../../../domain/value-objects/card-face-slug.js";
 import { CardId } from "../../../../domain/value-objects/card-id.js";
 import { CardReference } from "../../../../domain/value-objects/card-reference.js";
-import { CollectorNumber } from "../../../../domain/value-objects/collector-number.js";
 import { Legality } from "../../../../domain/value-objects/legality.js";
-import { Rarity } from "../../../../domain/value-objects/rarity.js";
 import { ReferenceKind } from "../../../../domain/value-objects/reference-kind.js";
 import { RulingDescription } from "../../../../domain/value-objects/ruling-description.js";
 import { Ruling } from "../../../../domain/value-objects/ruling.js";
-import { cardSet, image } from "../../__tests__/helpers/entities.js";
+import {
+  card as cardEntity,
+  cardEdition,
+  cardEditionFace,
+  cardFace,
+  cardSet,
+  image,
+} from "../../__tests__/helpers/entities.js";
 import { createTestDatabase, type TestDatabase } from "../../__tests__/helpers/test-database.js";
 import { CorruptRowError } from "../../rows/corrupt-row.js";
 import { DrizzleUnitOfWork } from "../../unit-of-work.js";
 import { DrizzleCatalogQueries } from "../catalog-queries.js";
 
-const UPDATED_AT = new Date("2026-01-01T00:00:00Z");
 const WITHDRAWN_AT = new Date("2026-11-28T00:00:00Z");
 
 let database: TestDatabase;
@@ -93,39 +95,15 @@ afterAll(async () => {
 });
 
 function face(name: string) {
-  return parseCardFace({
-    sourceId: unique("face"),
-    slug: unique("face-slug"),
+  return cardFace({
     name,
-    elements: ["NORM"],
     classes: ["WARRIOR"],
     types: ["ALLY"],
     subtypes: ["HUMAN"],
     cost: { type: "reserve", value: "X" },
-    level: null,
     life: 3,
     power: 2,
-    durability: null,
-    speed: null,
-    effect: null,
-    effectRaw: null,
-    sourceUpdatedAt: UPDATED_AT,
   });
-}
-
-function editionFace(imageId: Image["id"] | null) {
-  return {
-    ...parseCardEditionFace({
-      sourceId: unique("ed"),
-      slug: unique("ed-slug"),
-      illustrator: "someone",
-      collaborators: ["helper"],
-      flavor: "A flavor.",
-      imageSourcePath: `/cards/images/${unique("img")}.jpg`,
-      sourceUpdatedAt: UPDATED_AT,
-    }),
-    imageId,
-  };
 }
 
 function edition(o: {
@@ -134,31 +112,22 @@ function edition(o: {
   imageId?: Image["id"];
   back?: boolean;
 }): CardEdition {
-  return {
-    id: CardEditionId(randomUUIDv7()),
+  return cardEdition({
     setId: set.id,
-    collectorNumber: CollectorNumber("001A"),
-    rarity: Rarity(3),
     isDefault: o.isDefault ?? false,
     withdrawnAt: o.withdrawnAt ?? null,
-    front: editionFace(o.imageId ?? null),
-    back: o.back === true ? editionFace(null) : null,
-  };
+    front: cardEditionFace({ imageId: o.imageId ?? null }),
+    back: o.back === true ? cardEditionFace() : null,
+  });
 }
 
 function card(name: string, overrides: Partial<Card> = {}): Card {
-  return {
-    id: CardId(randomUUIDv7()),
-    version: 0,
+  return cardEntity({
     front: face(name),
-    back: null,
     legality: Legality({ STANDARD: 3 }),
-    rulings: [],
-    references: [],
     editions: [edition({ isDefault: true })],
-    withdrawnAt: null,
     ...overrides,
-  };
+  });
 }
 
 /** 壊すテストだけが使う画像。共有の picture を壊すと、ほかのテストが読む画像が変わる。 */
@@ -178,10 +147,6 @@ function ruling(description: string) {
 
 function reference(kind: string, slug: string) {
   return CardReference({ kind: ReferenceKind(kind), targetSlug: CardFaceSlug(slug) });
-}
-
-function unique(name: string): string {
-  return `${name}-${randomUUIDv7().slice(-12)}`;
 }
 
 /** id の順に並べる。randomUUIDv7 は同じミリ秒の中では作った順に並ばない。 */

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PAID_COST_TYPES } from "../../../domain/value-objects/card-cost.js";
+
 // 取得元の応答の形だけを確かめる。値の規則（属性の一覧、コストが 0 以上か など）は domain が確かめる。
 // 使う項目だけを書き、ほかの項目は無視する。
 
@@ -9,7 +11,7 @@ const timestamp = z.iso.datetime({ offset: true });
 const cost = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
   // value は数字の文字列か "X"。
-  z.object({ type: z.enum(["memory", "reserve", "aria"]), value: z.string() }),
+  z.object({ type: z.enum(PAID_COST_TYPES), value: z.string() }),
 ]);
 
 const faceFields = {

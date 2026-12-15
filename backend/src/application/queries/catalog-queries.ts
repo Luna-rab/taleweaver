@@ -113,28 +113,28 @@ export type AllOfAny<T> = readonly (readonly T[])[];
 export type CardFilter = {
   // 面の条件
   /** 名前が似ている。似ているとみなす基準は docs/catalog-search.md。 */
-  readonly name?: string | undefined;
+  readonly name?: string;
   /** 効果文（記法を外したもの）が含む。大文字と小文字は区別しない。 */
-  readonly text?: string | undefined;
-  readonly element?: AllOfAny<Element> | undefined;
-  readonly class?: AllOfAny<CardClass> | undefined;
-  readonly type?: AllOfAny<CardType> | undefined;
-  readonly subtype?: AllOfAny<Subtype> | undefined;
-  readonly costType?: readonly CardCost["type"][] | undefined;
+  readonly text?: string;
+  readonly element?: AllOfAny<Element>;
+  readonly class?: AllOfAny<CardClass>;
+  readonly type?: AllOfAny<CardType>;
+  readonly subtype?: AllOfAny<Subtype>;
+  readonly costType?: readonly CardCost["type"][];
   /** 印刷されたコストの値。範囲は X コストとコストのないカードに当たらない。X は "X" で探す。 */
-  readonly cost?: NumberRange | "X" | undefined;
+  readonly cost?: NumberRange | "X";
   // 値を持たない面には当たらない。
-  readonly level?: NumberRange | undefined;
-  readonly life?: NumberRange | undefined;
-  readonly power?: NumberRange | undefined;
-  readonly durability?: NumberRange | undefined;
-  readonly speed?: readonly CardSpeed[] | undefined;
+  readonly level?: NumberRange;
+  readonly life?: NumberRange;
+  readonly power?: NumberRange;
+  readonly durability?: NumberRange;
+  readonly speed?: readonly CardSpeed[];
   // エディションの条件
   /** セットの略号のどれか。大文字と小文字は区別しない。 */
-  readonly set?: readonly CardSetPrefix[] | undefined;
-  readonly rarity?: readonly Rarity[] | undefined;
+  readonly set?: readonly CardSetPrefix[];
+  readonly rarity?: readonly Rarity[];
   /** どちらかの面のイラストレーターの名前が含む。大文字と小文字は区別しない。 */
-  readonly illustrator?: string | undefined;
+  readonly illustrator?: string;
 };
 
 type EditionToShow = {
@@ -158,12 +158,10 @@ export function displayEdition<E extends EditionToShow>(editions: readonly E[]):
 /** カタログを読む。どれも 1 つの読み取り専用のトランザクションで読み、途中で同期が書いても混ざらない。 */
 export interface CatalogQueries {
   /**
-   * 取り下げていないカードを 1 ページ分返す。total は条件に合うカードの数。
+   * 条件に合う、取り下げていないカードを 1 ページ分返す。total は条件に合うカードの数。
    *
-   * name がなければ、表の面の名前の順（同じ名前は id の順）に並べる。
-   * name があれば、どちらかの面の名前が name に似ているカードだけを返す。似ているとは、名前が name を含む
-   * （大文字と小文字は区別しない）か、name と名前の中の語の似かたが閾値以上であること。並べる順は、
-   * 名前が name を含むものを先にし、次に似ている順、同じなら表の面の名前の順、同じ名前は id の順。
+   * 表の面の名前の順（同じ名前は id の順）に並べる。name があれば、その前に、名前が name を含むものを先にし、
+   * 次に似ている順に並べる。
    */
   listCards(
     query: CardFilter & { readonly limit: number; readonly offset: number },

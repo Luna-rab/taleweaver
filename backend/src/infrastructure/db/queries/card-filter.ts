@@ -44,13 +44,13 @@ export function faceCondition(filter: CardFilter): SQL | undefined {
     allOfAny(cardFaces.classes, filter.class),
     allOfAny(cardFaces.types, filter.type),
     allOfAny(cardFaces.subtypes, filter.subtype),
-    filter.costType === undefined ? undefined : inArray(cardFaces.costType, [...filter.costType]),
+    filter.costType === undefined ? undefined : inArray(cardFaces.costType, filter.costType),
     filter.cost === "X" ? eq(cardFaces.costIsX, true) : within(cardFaces.costValue, filter.cost),
     within(cardFaces.level, filter.level),
     within(cardFaces.life, filter.life),
     within(cardFaces.power, filter.power),
     within(cardFaces.durability, filter.durability),
-    filter.speed === undefined ? undefined : inArray(cardFaces.speed, [...filter.speed]),
+    filter.speed === undefined ? undefined : inArray(cardFaces.speed, filter.speed),
   );
 }
 
@@ -63,7 +63,7 @@ export function editionCondition(tx: Tx, filter: CardFilter): SQL | undefined {
           sql`lower(${cardSets.prefix})`,
           filter.set.map((prefix) => prefix.toLowerCase()),
         ),
-    filter.rarity === undefined ? undefined : inArray(cardEditions.rarity, [...filter.rarity]),
+    filter.rarity === undefined ? undefined : inArray(cardEditions.rarity, filter.rarity),
     filter.illustrator === undefined
       ? undefined
       : exists(
