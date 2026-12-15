@@ -22,6 +22,13 @@
       "when": 1796552014595,
       "tag": "0002_board_canvases",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797353260270,
+      "tag": "0003_card_text_search",
+      "breakpoints": true
     }
   ]
 }

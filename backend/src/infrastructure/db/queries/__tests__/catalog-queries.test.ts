@@ -464,10 +464,8 @@ describe("DrizzleCatalogQueries.listCardFilterOptions", () => {
         editions: [
           printed(10, "Bob Art", { back: cardEditionFace({ illustrator: "Carol" }) }),
           printed(2, "Bob Art"),
-          printed(2, " bob art"),
-          printed(2, "BOB ART\n"),
+          printed(2, "BOB ART"),
           printed(2, null),
-          printed(2, " "),
           printed(7, "Withdrawn Edition", { withdrawnAt: WITHDRAWN_AT }),
         ],
       }),
@@ -491,7 +489,7 @@ describe("DrizzleCatalogQueries.listCardFilterOptions", () => {
   it("取り下げていないカードとエディションの値を、重ねずに順に返す", async () => {
     expect(await new DrizzleCatalogQueries(optionsDb.db).listCardFilterOptions()).toEqual({
       subtypes: ["ANGEL", "HUMAN", "SWORD"],
-      // Bob Art は空白と大文字・小文字の違う書き方をまとめ、最も多い書き方で返す
+      // Bob Art は大文字・小文字の違う書き方をまとめ、最も多い書き方で返す
       illustrators: ["alice", "Bob Art", "Carol"],
       rarities: [1, 2, 10],
     });

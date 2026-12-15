@@ -130,7 +130,7 @@ describe("DrizzleCatalogQueries.listCards の絞り込み", () => {
     ["効果文が、語の途中までを含む", { text: "aw 100% of a ca" }, ["Ally"]],
     ["効果文の語の順と語形が違う", { text: "cards  drawing entered" }, ["Ally"]],
     ["効果文が、一部の語しか含まない", { text: "draw two cards" }, []],
-    ["全文検索が無視する語だけの文字列", { text: "of a" }, ["Ally"]],
+    ["効果文が、all や can't のような語だけを含まない", { text: "can't draw all cards" }, []],
     ["属性のどれか", { element: [[Element("WIND"), Element("CRUX")]] }, ["Ally", "Champion"]],
     ["属性のすべて", { element: [[Element("FIRE")], [Element("WIND")]] }, ["Ally"]],
     [

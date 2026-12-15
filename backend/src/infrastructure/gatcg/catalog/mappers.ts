@@ -4,9 +4,11 @@ import type {
   CardFaceSnapshot,
   CardSnapshot,
 } from "../../../domain/aggregates/card/commands.js";
+import { normalizeText } from "../../../domain/value-objects/utils/normalize-text.js";
 import type { GatcgCard, GatcgEditionFace, GatcgFace, GatcgSet } from "./schemas.js";
 
 // 取得元の表記の揺れは、ここで直してから domain に渡す（docs/gatcg-source.md の「表記の揺れ」）。
+// 文のうち effect と flavor だけを normalizeText に通さない理由も、そこに書いてある。
 
 export function toCardSnapshot(card: GatcgCard): CardSnapshot {
   // 裏面はカードの項目になく、エディションの other_orientations に入っている。
@@ -22,7 +24,7 @@ export function toCardSnapshot(card: GatcgCard): CardSnapshot {
     rulings: card.rule.map((r) => ({
       title: r.title === "" ? null : r.title,
       addedOn: padDate(r.date_added),
-      description: r.description,
+      description: normalizeText(r.description),
     })),
     references: card.references.map((r) => ({ kind: r.kind, targetSlug: r.slug })),
     editions: card.editions.map((e) => {
@@ -52,7 +54,7 @@ function toCardSetSnapshot(set: GatcgSet): CardSetSnapshot {
   return {
     sourceId: set.id,
     prefix: set.prefix,
-    name: set.name,
+    name: normalizeText(set.name),
     language: set.language,
     // 時刻つきで返るので日付に直す。
     releaseDate: set.release_date === null ? null : set.release_date.slice(0, 10),
@@ -64,7 +66,7 @@ function toFace(face: GatcgFace): CardFaceSnapshot {
   return {
     sourceId: face.uuid,
     slug: face.slug,
-    name: face.name,
+    name: normalizeText(face.name),
     elements: face.elements,
     classes: face.classes,
     types: face.types,
@@ -83,7 +85,7 @@ function toFace(face: GatcgFace): CardFaceSnapshot {
     durability: face.durability,
     speed: face.speed === null ? null : face.speed ? "fast" : "slow",
     effect: face.effect,
-    effectRaw: face.effect_raw,
+    effectRaw: face.effect_raw === null ? null : normalizeText(face.effect_raw),
     sourceUpdatedAt: new Date(face.last_update),
   };
 }
@@ -92,9 +94,10 @@ function toEditionFace(face: GatcgEditionFace): CardEditionFaceSnapshot {
   return {
     sourceId: face.uuid,
     slug: face.slug,
-    illustrator: face.illustrator,
+    illustrator: face.illustrator === null ? null : normalizeText(face.illustrator),
     collaborators: face.collaborators,
-    flavor: face.flavor,
+    // normalizeText に通すと、残したい改行と全角の句読点が消える。
+    flavor: face.flavor?.trim() || null,
     imageSourcePath: face.image,
     sourceUpdatedAt: new Date(face.last_update),
   };

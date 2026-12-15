@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -93,14 +93,13 @@ export class DrizzleCatalogQueries implements CatalogQueries {
         .orderBy(sql`value`);
 
       const shown = and(isNull(cards.withdrawnAt), isNull(cardEditions.withdrawnAt));
-      // 取得元には末尾が改行の名前もある。btrim は、文字を指定しないと半角の空白しか除かない。
-      const name = sql`btrim(${cardEditionFaces.illustrator}, E' \\t\\r\\n')`;
+      const name = cardEditionFaces.illustrator;
       const illustrators = await tx
         .select({ value: sql`mode() within group (order by ${name})` })
         .from(cardEditionFaces)
         .innerJoin(cardEditions, eq(cardEditions.id, cardEditionFaces.editionId))
         .innerJoin(cards, eq(cards.id, cardEditions.cardId))
-        .where(and(shown, sql`${name} <> ''`))
+        .where(and(shown, isNotNull(name)))
         .groupBy(sql`lower(${name})`)
         .orderBy(sql`lower(${name})`);
       const rarities = await tx

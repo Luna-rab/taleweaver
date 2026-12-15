@@ -122,6 +122,11 @@ describe("GET /", () => {
     ["set=DOA 1st,CBL", { set: ["DOA 1st", "CBL"] }],
     ["rarity=1,9", { rarity: [1, 9] }],
     ["text= draw a card &illustrator=studio", { text: "draw a card", illustrator: "studio" }],
+    // 検索語の書き方をそろえる
+    [
+      "name=Avarita’s&text=ｃａｎ’ｔ  draw&illustrator=Hanh　Chu",
+      { name: "Avarita's", text: "can't draw", illustrator: "Hanh Chu" },
+    ],
     // 空の値は、付けなかったものとして扱う
     ["element=&type=,&type=ally&cost=&power= &set=,", { type: [["ALLY"]] }],
   ])("%s を条件に直して渡す", async (q, filter) => {

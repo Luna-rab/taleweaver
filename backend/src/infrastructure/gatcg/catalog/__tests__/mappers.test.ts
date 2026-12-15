@@ -12,6 +12,12 @@ function singleFaced(uuid: string, overrides: Record<string, unknown> = {}) {
   return card(uuid, { editions: [{ ...edition, other_orientations: [] }], ...overrides });
 }
 
+/** 項目を上書きした、裏面のない 1 つのエディションを持つカード。 */
+function withEdition(uuid: string, overrides: Record<string, unknown>, cardOverrides = {}) {
+  const edition = singleFaced(uuid).editions[0]!;
+  return parse(card(uuid, { editions: [{ ...edition, ...overrides }], ...cardOverrides }));
+}
+
 describe("toCardSnapshot", () => {
   it("どのエディションにも裏面がなければ、カードとエディションの裏面を null にする", () => {
     const snapshot = toCardSnapshot(parse(singleFaced("a")));
@@ -51,6 +57,50 @@ describe("toCardSnapshot", () => {
     expect(toCardSnapshot(parse(card("a", { speed: false }))).front.speed).toBe("slow");
   });
 
+  it("名前・裁定・イラストレーターの書き方をそろえ、フレーバーは前後の空白だけを除く", () => {
+    const snapshot = toCardSnapshot(
+      withEdition(
+        "a",
+        { illustrator: " 木叶\n", flavor: "“你好，  吧？” \n — Nico " },
+        {
+          name: "Avarita’s  Mire ",
+          rule: [{ title: "", date_added: "2023-02-06", description: "’ranged 3.’\n\n" }],
+        },
+      ),
+    );
+
+    expect(snapshot.front.name).toBe("Avarita's Mire");
+    expect(snapshot.rulings[0]!.description).toBe("'ranged 3.'");
+    expect(snapshot.editions[0]!.front).toMatchObject({
+      illustrator: "木叶",
+      flavor: "“你好，  吧？” \n — Nico",
+    });
+  });
+
+  it.each([null, "", " \n"])("フレーバーが %j なら null にする", (flavor) => {
+    const { editions } = toCardSnapshot(withEdition("a", { flavor }));
+
+    expect(editions[0]!.front.flavor).toBeNull();
+  });
+
+  it("イラストレーターがなければ null のまま渡す", () => {
+    const { editions } = toCardSnapshot(withEdition("a", { illustrator: null }));
+
+    expect(editions[0]!.front.illustrator).toBeNull();
+  });
+
+  it("検索用の効果文は書き方をそろえ、記法つきの効果文は取得元のまま渡す", () => {
+    const { front } = toCardSnapshot(
+      parse(card("a", { effect: "**Can’t**  draw.\n", effect_raw: "Can’t  draw.\n" })),
+    );
+
+    expect(front).toMatchObject({ effect: "**Can’t**  draw.\n", effectRaw: "Can't draw." });
+  });
+
+  it("検索用の効果文がなければ null のまま渡す", () => {
+    expect(toCardSnapshot(parse(card("a", { effect_raw: null }))).front.effectRaw).toBeNull();
+  });
+
   it("裁定の題が空でなければそのまま渡し、0 で埋められない形の日付はそのまま渡す", () => {
     const snapshot = toCardSnapshot(
       parse(card("a", { rule: [{ title: "Q", date_added: "Feb 6", description: "A." }] })),
@@ -76,8 +126,7 @@ describe("toCardSnapshot", () => {
 
 /** セットの値を上書きした、1 つのエディションを持つカード。 */
 function inSet(uuid: string, overrides: Record<string, unknown>) {
-  const edition = singleFaced(uuid).editions[0]!;
-  return parse(card(uuid, { editions: [{ ...edition, set: { ...set, ...overrides } }] }));
+  return withEdition(uuid, { set: { ...set, ...overrides } });
 }
 
 describe("collectSets", () => {
@@ -85,6 +134,12 @@ describe("collectSets", () => {
     const sets = collectSets([inSet("a", { release_date: null })]);
 
     expect(sets.map((s) => s.releaseDate)).toEqual([null]);
+  });
+
+  it("セットの名前の引用符をそろえる", () => {
+    const sets = collectSets([inSet("a", { name: "Pantheon Deck Sky’s Cantatrice" })]);
+
+    expect(sets.map((s) => s.name)).toEqual(["Pantheon Deck Sky's Cantatrice"]);
   });
 
   it("複数のカードに同じ id のセットが出ても 1 つにまとめ、最初に出たものを使う", () => {

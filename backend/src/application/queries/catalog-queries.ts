@@ -109,12 +109,14 @@ export type AllOfAny<T> = readonly (readonly T[])[];
  *
  * 面の条件は、1 つの面がすべて満たすときだけ当たる。表が FIRE の CHAMPION で裏が WIND の ALLY のカードを、
  * FIRE の ALLY として返さないため。エディションの条件も同じく、取り下げていない 1 つのエディションがすべて満たすときだけ当たる。
+ *
+ * name・text・illustrator は、保存した文と同じく normalizeText に通して渡す。
  */
 export type CardFilter = {
   // 面の条件
   /** 名前が似ている。似ているとみなす基準は docs/catalog-search.md。 */
   readonly name?: string;
-  /** 効果文（記法を外したもの）が近い。近いとみなす基準は docs/catalog-search.md。 */
+  /** 効果文（PlainEffectText）が近い。近いとみなす基準は docs/catalog-search.md。 */
   readonly text?: string;
   readonly element?: AllOfAny<Element>;
   readonly class?: AllOfAny<CardClass>;
@@ -161,7 +163,7 @@ export function displayEdition<E extends EditionToShow>(editions: readonly E[]):
  */
 export type CardFilterOptions = {
   readonly subtypes: readonly Subtype[];
-  /** 前後の空白・改行と大文字・小文字だけが違う名前は、最も多く使われている書き方 1 つにまとめる。 */
+  /** 大文字・小文字だけが違う名前は、最も多く使われている書き方 1 つにまとめる。 */
   readonly illustrators: readonly Illustrator[];
   readonly rarities: readonly Rarity[];
 };
