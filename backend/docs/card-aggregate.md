@@ -60,7 +60,9 @@ slug で見つかったものの元の sourceId が今回の取得にも残っ�
 
 ## 値の一覧
 
-属性・class・type は、総合ルールの一覧（[type-list](https://rules.gatcg.com/glossary/type-list)）にある値だけを受け付ける。type には、トークンを表すカードの TOKEN も入れる。
+属性・class・type は、総合ルールの一覧（[type-list](https://rules.gatcg.com/glossary/type-list)）にある値だけを受け付ける。type には、トークンを表すカードの TOKEN と、CBL で出た UNLOCKABLE（総合ルールの一覧にはまだない）も入れる。
+
+コストの種類も、`card-cost.ts` の一覧にある値だけを受け付ける。ただし取得元の応答の形として zod が確かめるので、新しい種類のカードは拒否ではなく、飛ばしたカード（`skipped`）として報告される。
 
 新しい弾で一覧にない値が出ると、そのカードは拒否される。拒否の理由に値が載るので、ジョブの結果を見て `element.ts`・`card-class.ts`・`card-type.ts` に値を足す。
 

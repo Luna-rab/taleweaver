@@ -5,6 +5,7 @@ import { parseCardEditionFace } from "../../../domain/aggregates/card/entities/c
 import type { CardEdition } from "../../../domain/aggregates/card/entities/card-edition.js";
 import { parseCardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import { CalendarDate } from "../../../domain/value-objects/calendar-date.js";
+import { PAID_COST_TYPES } from "../../../domain/value-objects/card-cost.js";
 import { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import { CardFaceSlug } from "../../../domain/value-objects/card-face-slug.js";
 import { CardId } from "../../../domain/value-objects/card-id.js";
@@ -43,14 +44,14 @@ const costColumnsSchema = z.union([
     .transform(() => ({ type: "none" as const })),
   z
     .object({
-      costType: z.enum(["memory", "reserve"]),
+      costType: z.enum(PAID_COST_TYPES),
       costValue: z.null(),
       costIsX: z.literal(true),
     })
     .transform((c) => ({ type: c.costType, value: "X" as const })),
   z
     .object({
-      costType: z.enum(["memory", "reserve"]),
+      costType: z.enum(PAID_COST_TYPES),
       costValue: z.number().int(),
       costIsX: z.literal(false),
     })

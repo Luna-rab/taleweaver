@@ -1,10 +1,12 @@
-import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   type CardEditionFaceView,
   type CardEditionView,
   type CardFaceView,
+  type CardFilter,
+  type CardFilterOptions,
   type CardPage,
   type CardSetView,
   type CardView,
@@ -14,7 +16,9 @@ import {
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
+import { Illustrator } from "../../../domain/value-objects/illustrator.js";
 import { ReferenceKind } from "../../../domain/value-objects/reference-kind.js";
+import { Subtype } from "../../../domain/value-objects/subtype.js";
 import { imagePath } from "../../storage/storage-key.js";
 import type { Database, Tx } from "../client.js";
 import { cardSetRowSchema } from "../rows/card-set.js";
@@ -39,6 +43,7 @@ import {
   cards,
   images,
 } from "../schema.js";
+import { editionCondition, faceCondition, nameCloseness, textCloseness } from "./card-filter.js";
 import { countRowSchema, readOnly } from "./read-only.js";
 
 // 表の行は repository と同じ rows/ の schema で確かめる。ここに置くのは、この query だけが選ぶ列の組。
@@ -53,6 +58,11 @@ const editionFaceWithImageRowSchema = z
   .object({ face: editionFaceRowSchema, image: imageRowSchema.nullable() })
   .transform(({ face, image }) => ({ ...face, image }));
 
+const optionSchema = <T>(value: z.ZodType<T>) => z.object({ value }).transform((r) => r.value);
+const subtypeOptionSchema = optionSchema(z.string().transform(Subtype));
+const illustratorOptionSchema = optionSchema(z.string().transform(Illustrator));
+const rarityOptionSchema = optionSchema(editionRowSchema.shape.rarity);
+
 type CardRow = z.output<typeof cardRowSchema>;
 type EditionRow = z.output<typeof editionRowSchema>;
 type EditionFaceWithImageRow = z.output<typeof editionFaceWithImageRowSchema>;
@@ -65,22 +75,46 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     this.#db = db;
   }
 
-  async listCards({
-    limit,
-    offset,
-    name,
-  }: {
-    limit: number;
-    offset: number;
-    name?: string;
-  }): Promise<CardPage> {
+  async listCards({ limit, offset, ...filter }: CardFilter & Page): Promise<CardPage> {
     return await readOnly(this.#db, async (tx) => {
-      const { total, rows } =
-        name === undefined
-          ? await allCards(tx, { limit, offset })
-          : await cardsNamed(tx, name, { limit, offset });
+      const { total, rows } = await searchCards(tx, filter, { limit, offset });
       const roots = parseRows("cards", cardRowSchema, rows);
       return { items: await this.#cardViews(tx, roots), total, limit, offset };
+    });
+  }
+
+  async listCardFilterOptions(): Promise<CardFilterOptions> {
+    return await readOnly(this.#db, async (tx) => {
+      const subtypes = await tx
+        .selectDistinct({ value: sql`unnest(${cardFaces.subtypes})`.as("value") })
+        .from(cardFaces)
+        .innerJoin(cards, eq(cards.id, cardFaces.cardId))
+        .where(isNull(cards.withdrawnAt))
+        .orderBy(sql`value`);
+
+      const shown = and(isNull(cards.withdrawnAt), isNull(cardEditions.withdrawnAt));
+      // 取得元には末尾が改行の名前もある。btrim は、文字を指定しないと半角の空白しか除かない。
+      const name = sql`btrim(${cardEditionFaces.illustrator}, E' \\t\\r\\n')`;
+      const illustrators = await tx
+        .select({ value: sql`mode() within group (order by ${name})` })
+        .from(cardEditionFaces)
+        .innerJoin(cardEditions, eq(cardEditions.id, cardEditionFaces.editionId))
+        .innerJoin(cards, eq(cards.id, cardEditions.cardId))
+        .where(and(shown, sql`${name} <> ''`))
+        .groupBy(sql`lower(${name})`)
+        .orderBy(sql`lower(${name})`);
+      const rarities = await tx
+        .selectDistinct({ value: cardEditions.rarity })
+        .from(cardEditions)
+        .innerJoin(cards, eq(cards.id, cardEditions.cardId))
+        .where(shown)
+        .orderBy(asc(cardEditions.rarity));
+
+      return {
+        subtypes: parseRows("card_faces", subtypeOptionSchema, subtypes),
+        illustrators: parseRows("card_edition_faces", illustratorOptionSchema, illustrators),
+        rarities: parseRows("card_editions", rarityOptionSchema, rarities),
+      };
     });
   }
 
@@ -204,65 +238,53 @@ export class DrizzleCatalogQueries implements CatalogQueries {
 type Page = { readonly limit: number; readonly offset: number };
 
 /**
- * 名前の中の語と探す文字列の似かた（pg_trgm の word_similarity）が、これ以上なら似ているとみなす。
- * 決めた根拠は docs/catalog-search.md にある。
+ * 条件に合う、取り下げていないカードを 1 ページ読む。並べる順は CatalogQueries.listCards。
+ * 面ごとに比べてからカードごとにまとめ、両面とも合うカードを 1 枚と数える。
  */
-const WORD_SIMILARITY_THRESHOLD = 0.5;
-
-/** 取り下げていないカードを、表の面の名前の順に 1 ページ読む。 */
-async function allCards(tx: Tx, { limit, offset }: Page) {
-  const active = isNull(cards.withdrawnAt);
-  const [countRow] = await tx.select({ total: count() }).from(cards).where(active);
-  const page = await tx
-    .select({ card: cards })
-    .from(cards)
-    .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
-    .where(active)
-    .orderBy(asc(cardFaces.name), asc(cards.id))
-    .limit(limit)
-    .offset(offset);
-  return {
-    total: parseRow("cards", countRowSchema, countRow).total,
-    rows: page.map((r) => r.card),
-  };
-}
-
-/**
- * どちらかの面の名前が name に似ている、取り下げていないカードを 1 ページ読む。並べる順は CatalogQueries.listCards。
- * 面ごとに比べてからカードごとにまとめ、両面とも似ているカードを 1 枚と数える。
- */
-async function cardsNamed(tx: Tx, name: string, { limit, offset }: Page) {
-  // LIKE は name の % と _ を特別な文字として読むので、strpos で含むかを見る
-  const contains = sql`strpos(lower(${cardFaces.name}), lower(${name})) > 0`;
-  const similarity = sql`word_similarity(${name}, ${cardFaces.name})`;
+async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) {
+  const name = nameCloseness(filter.name);
+  const text = textCloseness(filter.text);
   const matched = tx
     .select({
       cardId: cardFaces.cardId,
-      contains: sql<boolean>`bool_or(${contains})`.as("contains"),
-      similarity: sql<number>`max(${similarity})`.as("similarity"),
+      nameContains: sql<boolean>`bool_or(${name.contains})`.as("name_contains"),
+      nameSimilarity: sql<number>`max(${name.similarity})`.as("name_similarity"),
+      textContains: sql<boolean>`bool_or(${text.contains})`.as("text_contains"),
+      textSimilarity: sql<number>`max(${text.similarity})`.as("text_similarity"),
     })
     .from(cardFaces)
-    .where(or(contains, sql`${similarity} >= ${WORD_SIMILARITY_THRESHOLD}`))
+    .where(faceCondition(filter))
     .groupBy(cardFaces.cardId)
     .as("matched");
-  const active = isNull(cards.withdrawnAt);
+  const active = and(isNull(cards.withdrawnAt), editionCondition(tx, filter));
 
-  const [countRow] = await tx
-    .select({ total: count() })
-    .from(cards)
-    .innerJoin(matched, eq(matched.cardId, cards.id))
-    .where(active);
   const page = await tx
-    .select({ card: cards })
+    .select({ card: cards, total: sql`count(*) over()`.mapWith(Number) })
     .from(cards)
     .innerJoin(matched, eq(matched.cardId, cards.id))
     .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
     .where(active)
-    .orderBy(desc(matched.contains), desc(matched.similarity), asc(cardFaces.name), asc(cards.id))
+    .orderBy(
+      desc(matched.nameContains),
+      desc(matched.nameSimilarity),
+      desc(matched.textContains),
+      desc(matched.textSimilarity),
+      asc(cardFaces.name),
+      asc(cards.id),
+    )
     .limit(limit)
     .offset(offset);
+  // 総数は、面をもう一度比べずに済むよう、ページと一緒に数える。offset が総数を超えると行がなく総数も読めないので、数え直す。
+  const [totalRow] =
+    page.length > 0
+      ? page
+      : await tx
+          .select({ total: count() })
+          .from(cards)
+          .innerJoin(matched, eq(matched.cardId, cards.id))
+          .where(active);
   return {
-    total: parseRow("cards", countRowSchema, countRow).total,
+    total: parseRow("cards", countRowSchema, totalRow).total,
     rows: page.map((r) => r.card),
   };
 }

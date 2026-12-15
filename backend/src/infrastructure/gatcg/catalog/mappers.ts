@@ -15,7 +15,9 @@ export function toCardSnapshot(card: GatcgCard): CardSnapshot {
     front: toFace(card),
     back: back === undefined ? null : toFace(back),
     legality: Object.fromEntries(
-      Object.entries(card.legality ?? {}).map(([format, { limit }]) => [format, limit]),
+      Object.entries(card.legality ?? {}).flatMap(([format, restriction]) =>
+        restriction === null ? [] : [[format, restriction.limit]],
+      ),
     ),
     rulings: card.rule.map((r) => ({
       title: r.title === "" ? null : r.title,
