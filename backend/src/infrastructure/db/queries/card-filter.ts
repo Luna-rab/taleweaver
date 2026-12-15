@@ -27,19 +27,30 @@ import { cardEditionFaces, cardEditions, cardFaces, cardSets, cards } from "../s
  */
 const WORD_SIMILARITY_THRESHOLD = 0.5;
 
-/** 面の名前が name をどれだけ表しているか。絞り込みと並べる順の両方に使う。 */
-export function nameMatch(name: string) {
-  return {
-    contains: includes(cardFaces.name, name),
-    similarity: sql`word_similarity(${name}, ${cardFaces.name})`,
-  };
+/** 面の名前か効果文が、探す文字列にどれだけ近いか。含むものを先に、次に似ている順に並べる。 */
+type Closeness = { readonly contains: SQL; readonly similarity: SQL };
+
+// 探す文字列がなければどの面も同じ値にし、並べる順に影響させない。
+const UNRANKED: Closeness = { contains: sql`true`, similarity: sql`0` };
+
+export const nameCloseness = (name: string | undefined) => closeness(cardFaces.name, name);
+
+export const textCloseness = (text: string | undefined) => closeness(cardFaces.effectRaw, text);
+
+function closeness(column: AnyPgColumn, part: string | undefined): Closeness {
+  return part === undefined
+    ? UNRANKED
+    : {
+        contains: includes(column, part),
+        similarity: sql`word_similarity(${part}, ${column})`,
+      };
 }
 
 /** 1 つの cardFaces の行が、面の条件をすべて満たすか。条件がなければ undefined。 */
 export function faceCondition(filter: CardFilter): SQL | undefined {
   return and(
     filter.name === undefined ? undefined : isNamedLike(filter.name),
-    filter.text === undefined ? undefined : includes(cardFaces.effectRaw, filter.text),
+    filter.text === undefined ? undefined : hasTextLike(filter.text),
     allOfAny(cardFaces.elements, filter.element),
     allOfAny(cardFaces.classes, filter.class),
     allOfAny(cardFaces.types, filter.type),
@@ -89,8 +100,19 @@ export function editionCondition(tx: Tx, filter: CardFilter): SQL | undefined {
 }
 
 function isNamedLike(name: string): SQL | undefined {
-  const { contains, similarity } = nameMatch(name);
+  const { contains, similarity } = nameCloseness(name);
   return or(contains, sql`${similarity} >= ${WORD_SIMILARITY_THRESHOLD}`);
+}
+
+/**
+ * 全文検索は、語の順と語形の違いを無視して、すべての語を持つ文に当てる。語の途中までの文字列や、
+ * 全文検索が無視する語（if・you・do など）だけの文字列には当たらないので、含むかも見る。
+ */
+function hasTextLike(text: string): SQL | undefined {
+  return or(
+    includes(cardFaces.effectRaw, text),
+    sql`to_tsvector('english', ${cardFaces.effectRaw}) @@ plainto_tsquery('english', ${text})`,
+  );
 }
 
 /** LIKE は part の % と _ を特別な文字として読むので、strpos で含むかを見る。 */

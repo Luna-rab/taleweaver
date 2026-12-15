@@ -40,7 +40,7 @@ import {
   cards,
   images,
 } from "../schema.js";
-import { editionCondition, faceCondition, nameMatch } from "./card-filter.js";
+import { editionCondition, faceCondition, nameCloseness, textCloseness } from "./card-filter.js";
 import { countRowSchema, readOnly } from "./read-only.js";
 
 // 表の行は repository と同じ rows/ の schema で確かめる。ここに置くのは、この query だけが選ぶ列の組。
@@ -199,16 +199,15 @@ type Page = { readonly limit: number; readonly offset: number };
  * 面ごとに比べてからカードごとにまとめ、両面とも合うカードを 1 枚と数える。
  */
 async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) {
-  // name がなければどのカードも同じ値にし、名前の順だけで並べる。
-  const { contains, similarity } =
-    filter.name === undefined
-      ? { contains: sql`true`, similarity: sql`0` }
-      : nameMatch(filter.name);
+  const name = nameCloseness(filter.name);
+  const text = textCloseness(filter.text);
   const matched = tx
     .select({
       cardId: cardFaces.cardId,
-      contains: sql<boolean>`bool_or(${contains})`.as("contains"),
-      similarity: sql<number>`max(${similarity})`.as("similarity"),
+      nameContains: sql<boolean>`bool_or(${name.contains})`.as("name_contains"),
+      nameSimilarity: sql<number>`max(${name.similarity})`.as("name_similarity"),
+      textContains: sql<boolean>`bool_or(${text.contains})`.as("text_contains"),
+      textSimilarity: sql<number>`max(${text.similarity})`.as("text_similarity"),
     })
     .from(cardFaces)
     .where(faceCondition(filter))
@@ -227,7 +226,14 @@ async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) 
     .innerJoin(matched, eq(matched.cardId, cards.id))
     .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
     .where(active)
-    .orderBy(desc(matched.contains), desc(matched.similarity), asc(cardFaces.name), asc(cards.id))
+    .orderBy(
+      desc(matched.nameContains),
+      desc(matched.nameSimilarity),
+      desc(matched.textContains),
+      desc(matched.textSimilarity),
+      asc(cardFaces.name),
+      asc(cards.id),
+    )
     .limit(limit)
     .offset(offset);
   return {

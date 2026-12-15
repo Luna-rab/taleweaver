@@ -114,7 +114,7 @@ export type CardFilter = {
   // 面の条件
   /** 名前が似ている。似ているとみなす基準は docs/catalog-search.md。 */
   readonly name?: string;
-  /** 効果文（記法を外したもの）が含む。大文字と小文字は区別しない。 */
+  /** 効果文（記法を外したもの）が近い。近いとみなす基準は docs/catalog-search.md。 */
   readonly text?: string;
   readonly element?: AllOfAny<Element>;
   readonly class?: AllOfAny<CardClass>;
@@ -161,7 +161,7 @@ export interface CatalogQueries {
    * 条件に合う、取り下げていないカードを 1 ページ分返す。total は条件に合うカードの数。
    *
    * 表の面の名前の順（同じ名前は id の順）に並べる。name があれば、その前に、名前が name を含むものを先にし、
-   * 次に似ている順に並べる。
+   * 次に似ている順に並べる。text も同じで、両方あれば name を優先する。
    */
   listCards(
     query: CardFilter & { readonly limit: number; readonly offset: number },

@@ -126,7 +126,11 @@ describe("DrizzleCatalogQueries.listCards の絞り込み", () => {
   it.each<[string, CardFilter, string[]]>([
     ["効果文が含む文字列（大文字小文字を区別しない）", { text: "dRAW" }, ["Ally"]],
     ["効果文の % は記号として読まない", { text: "100% of" }, ["Ally"]],
-    ["効果文の % を何にでも合う記号にしない", { text: "On%card" }, []],
+    ["効果文の % を何にでも合う記号にしない", { text: "0%of" }, []],
+    ["効果文が、語の途中までを含む", { text: "aw 100% of a ca" }, ["Ally"]],
+    ["効果文の語の順と語形が違う", { text: "cards  drawing entered" }, ["Ally"]],
+    ["効果文が、一部の語しか含まない", { text: "draw two cards" }, []],
+    ["全文検索が無視する語だけの文字列", { text: "of a" }, ["Ally"]],
     ["属性のどれか", { element: [[Element("WIND"), Element("CRUX")]] }, ["Ally", "Champion"]],
     ["属性のすべて", { element: [[Element("FIRE")], [Element("WIND")]] }, ["Ally"]],
     [
@@ -184,5 +188,59 @@ describe("DrizzleCatalogQueries.listCards の絞り込み", () => {
 
     expect(page.items.map((c) => c.front.characteristics.name)).toEqual(names);
     expect(page.total).toBe(names.length);
+  });
+});
+
+// 並べる順を確かめるには、同じ文字列に当たるカードが何枚も要る。上のカードに足すと上の結果が変わるので、DB を分ける。
+describe("DrizzleCatalogQueries.listCards で text を渡したときの順", () => {
+  let textDb: TestDatabase;
+  let textQueries: DrizzleCatalogQueries;
+
+  beforeAll(async () => {
+    textDb = await createTestDatabase();
+    textQueries = new DrizzleCatalogQueries(textDb.db);
+    const uow = new DrizzleUnitOfWork(textDb.db);
+    await uow.run((tx) => tx.cardSets.save(cbl));
+    // 名前の順に並べると、近い順の逆になる
+    const effects: [string, string][] = [
+      [
+        "Amber Far",
+        "Draw a card. If you control two or more allies, banish all cards in a graveyard.",
+      ],
+      ["Birch Near", "Each player draws two cards."],
+      ["Cedar Exact", "Draw two cards."],
+      ["Dune Exact", "You may draw two cards, then discard a card."],
+      ["Elm None", "Destroy target ally."],
+    ];
+    for (const [name, effectRaw] of effects) {
+      const c = card({ front: cardFace({ name, effectRaw }), editions: [edition(cbl, 1, null)] });
+      await uow.run((tx) => tx.cards.save(c));
+    }
+  });
+
+  afterAll(async () => {
+    await textDb.drop();
+  });
+
+  const names = async (filter: CardFilter) =>
+    (await textQueries.listCards({ limit: 10, offset: 0, ...filter })).items.map(
+      (c) => c.front.characteristics.name,
+    );
+
+  it("ひと続きで含むカードを名前の順に先にし、その後に似ている順に置く", async () => {
+    expect(await names({ text: "draw two cards" })).toEqual([
+      "Cedar Exact",
+      "Dune Exact",
+      "Birch Near",
+      "Amber Far",
+    ]);
+  });
+
+  it("name も渡すと、名前の近さを先に比べる", async () => {
+    expect(await names({ text: "draw two cards", name: "near" })).toEqual(["Birch Near"]);
+    expect(await names({ text: "draw two cards", name: "dune exact" })).toEqual([
+      "Dune Exact",
+      "Cedar Exact",
+    ]);
   });
 });
