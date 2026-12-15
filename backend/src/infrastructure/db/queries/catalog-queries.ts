@@ -1,10 +1,11 @@
-import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   type CardEditionFaceView,
   type CardEditionView,
   type CardFaceView,
+  type CardFilter,
   type CardPage,
   type CardSetView,
   type CardView,
@@ -39,6 +40,7 @@ import {
   cards,
   images,
 } from "../schema.js";
+import { editionCondition, faceCondition, nameMatch } from "./card-filter.js";
 import { countRowSchema, readOnly } from "./read-only.js";
 
 // 表の行は repository と同じ rows/ の schema で確かめる。ここに置くのは、この query だけが選ぶ列の組。
@@ -65,20 +67,9 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     this.#db = db;
   }
 
-  async listCards({
-    limit,
-    offset,
-    name,
-  }: {
-    limit: number;
-    offset: number;
-    name?: string;
-  }): Promise<CardPage> {
+  async listCards({ limit, offset, ...filter }: CardFilter & Page): Promise<CardPage> {
     return await readOnly(this.#db, async (tx) => {
-      const { total, rows } =
-        name === undefined
-          ? await allCards(tx, { limit, offset })
-          : await cardsNamed(tx, name, { limit, offset });
+      const { total, rows } = await searchCards(tx, filter, { limit, offset });
       const roots = parseRows("cards", cardRowSchema, rows);
       return { items: await this.#cardViews(tx, roots), total, limit, offset };
     });
@@ -204,37 +195,15 @@ export class DrizzleCatalogQueries implements CatalogQueries {
 type Page = { readonly limit: number; readonly offset: number };
 
 /**
- * 名前の中の語と探す文字列の似かた（pg_trgm の word_similarity）が、これ以上なら似ているとみなす。
- * 決めた根拠は docs/catalog-search.md にある。
+ * 条件に合う、取り下げていないカードを 1 ページ読む。並べる順は CatalogQueries.listCards。
+ * 面ごとに比べてからカードごとにまとめ、両面とも合うカードを 1 枚と数える。
  */
-const WORD_SIMILARITY_THRESHOLD = 0.5;
-
-/** 取り下げていないカードを、表の面の名前の順に 1 ページ読む。 */
-async function allCards(tx: Tx, { limit, offset }: Page) {
-  const active = isNull(cards.withdrawnAt);
-  const [countRow] = await tx.select({ total: count() }).from(cards).where(active);
-  const page = await tx
-    .select({ card: cards })
-    .from(cards)
-    .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
-    .where(active)
-    .orderBy(asc(cardFaces.name), asc(cards.id))
-    .limit(limit)
-    .offset(offset);
-  return {
-    total: parseRow("cards", countRowSchema, countRow).total,
-    rows: page.map((r) => r.card),
-  };
-}
-
-/**
- * どちらかの面の名前が name に似ている、取り下げていないカードを 1 ページ読む。並べる順は CatalogQueries.listCards。
- * 面ごとに比べてからカードごとにまとめ、両面とも似ているカードを 1 枚と数える。
- */
-async function cardsNamed(tx: Tx, name: string, { limit, offset }: Page) {
-  // LIKE は name の % と _ を特別な文字として読むので、strpos で含むかを見る
-  const contains = sql`strpos(lower(${cardFaces.name}), lower(${name})) > 0`;
-  const similarity = sql`word_similarity(${name}, ${cardFaces.name})`;
+async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) {
+  // name がなければどのカードも同じ値にし、名前の順だけで並べる。
+  const { contains, similarity } =
+    filter.name === undefined
+      ? { contains: sql`true`, similarity: sql`0` }
+      : nameMatch(filter.name);
   const matched = tx
     .select({
       cardId: cardFaces.cardId,
@@ -242,10 +211,10 @@ async function cardsNamed(tx: Tx, name: string, { limit, offset }: Page) {
       similarity: sql<number>`max(${similarity})`.as("similarity"),
     })
     .from(cardFaces)
-    .where(or(contains, sql`${similarity} >= ${WORD_SIMILARITY_THRESHOLD}`))
+    .where(faceCondition(filter))
     .groupBy(cardFaces.cardId)
     .as("matched");
-  const active = isNull(cards.withdrawnAt);
+  const active = and(isNull(cards.withdrawnAt), editionCondition(tx, filter));
 
   const [countRow] = await tx
     .select({ total: count() })

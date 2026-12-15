@@ -80,7 +80,54 @@ describe("GET /", () => {
     expect((await routes.request(`/?name=${"a".repeat(100)}`)).status).toBe(200);
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    // 大文字にそろえ、カンマ区切りは「どれか」、キーの繰り返しは「すべて」
+    ["element=fire, WIND", { element: [["FIRE", "WIND"]] }],
+    ["type=ally,item&type=unique", { type: [["ALLY", "ITEM"], ["UNIQUE"]] }],
+    ["type=lesser boon", { type: [["LESSER BOON"]] }],
+    ["class=mage", { class: [["MAGE"]] }],
+    ["subtype=song", { subtype: [["SONG"]] }],
+    ["costType=aria,none", { costType: ["aria", "none"] }],
+    ["cost=x", { cost: "X" }],
+    ["cost=0", { cost: { min: 0, max: 0 } }],
+    ["level=2..", { level: { min: 2, max: null } }],
+    ["life=..9999", { life: { min: null, max: 9999 } }],
+    ["power=0..3", { power: { min: 0, max: 3 } }],
+    ["durability= 1 ", { durability: { min: 1, max: 1 } }],
+    ["speed=fast,slow", { speed: ["fast", "slow"] }],
+    ["set=DOA 1st,CBL", { set: ["DOA 1st", "CBL"] }],
+    ["rarity=1,9", { rarity: [1, 9] }],
+    ["text= draw a card &illustrator=studio", { text: "draw a card", illustrator: "studio" }],
+    // 空の値は、付けなかったものとして扱う
+    ["element=&type=,&type=ally&cost=&power= &set=,", { type: [["ALLY"]] }],
+  ])("%s を条件に直して渡す", async (q, filter) => {
+    const { routes, catalog } = setup();
+
+    const res = await routes.request(`/?${q.replaceAll(" ", "%20")}`);
+
+    expect(res.status).toBe(200);
+    expect(catalog.listCards).toHaveBeenCalledWith({ limit: 50, offset: 0, ...filter });
+  });
+
   it.each([
+    "element=shadow",
+    "type=ally,spell",
+    "class=bard",
+    "costType=gold",
+    "cost=-1",
+    "cost=..",
+    "cost=10000",
+    "power=1...3",
+    "power=1..2..3",
+    "power=X",
+    "life=abc",
+    "life=..10000",
+    "speed=quick",
+    "rarity=0",
+    "rarity=1.5",
+    "rarity=10000",
+    "set=CBL&set=DOA",
+    `text=${"a".repeat(101)}`,
     "limit=0",
     "limit=101",
     "limit=abc",
