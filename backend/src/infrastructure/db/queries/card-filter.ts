@@ -105,13 +105,13 @@ function isNamedLike(name: string): SQL | undefined {
 }
 
 /**
- * 全文検索は、語の順と語形の違いを無視して、すべての語を持つ文に当てる。語の途中までの文字列や、
- * 全文検索が無視する語（if・you・do など）だけの文字列には当たらないので、含むかも見る。
+ * 全文検索は、語の順と語形の違いを無視して、すべての語を持つ文に当てる。
+ * 語の途中までの文字列には当たらないので、含むかも見る。
  */
 function hasTextLike(text: string): SQL | undefined {
   return or(
     textCloseness(text).contains,
-    sql`to_tsvector('english', ${cardFaces.effectRaw}) @@ plainto_tsquery('english', ${text})`,
+    sql`to_tsvector('card_text', ${cardFaces.effectRaw}) @@ plainto_tsquery('card_text', ${text})`,
   );
 }
 

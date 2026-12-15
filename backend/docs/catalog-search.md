@@ -84,7 +84,9 @@
 記法を外した効果文（`effect_raw`）と比べ、次のどちらかに当たれば返す。
 
 - `text` をひと続きの文字列として含む。大文字と小文字は区別しない。
-- `text` の語をすべて含む（PostgreSQL の全文検索、`english` の辞書）。語の順・間に入る語・空白の数・規則的な語形（`draws` と `draw`）の違いは無視する。
+- `text` の語をすべて含む（PostgreSQL の全文検索）。語の順・間に入る語・空白の数・規則的な語形（`draws` と `draw`）の違いは無視する。
+
+全文検索には、マイグレーション（`drizzle/0003_card_text_search.sql`）で作った設定 `card_text` を使う。PostgreSQL の `english` は `can't`・`all`・`no`・`other` などを無視するので、`can't attack` が `attack` だけで探したのと同じになり、544 面に当たる（`card_text` では 114 面）。代わりに `a` や `the` も一致が要り、効果文にない `the` を足した `destroy the target ally` は 15 面から 2 面に減る。
 
 似かた（`word_similarity`）は並べる順にだけ使う。取り込んだ 2,797 面の効果文で比べた（2026-12-15）。
 
@@ -93,7 +95,7 @@
 | `draw two cards`                      | 48             | 663             | 57              | 133      |
 | `two cards draw`                      | 0              | 663             | 57              | 133      |
 | `destroy target ally`                 | 2              | 243             | 45              | 15       |
-| `put a card from graveyard into hand` | 0              | 72              | 0               | 11       |
+| `put a card from graveyard into hand` | 0              | 72              | 0               | 4        |
 
 - 似かたで選ぶ案は退けた。効果文は長いので、閾値が低いと関係ない文が混ざり、高いと長い `text` がどれにも当たらない。
 - 全文検索の順位（`ts_rank_cd`）で並べる案は退けた。`draw two cards` で、`Draw a card` と `Draw two cards` の両方を持つ長い文が先頭に来る。
