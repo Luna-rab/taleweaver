@@ -4,17 +4,19 @@ import { Suspense } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
+import { CardSearch } from "@/features/catalog/components/card-search";
 import {
-  CardSearch,
   CardSearchEmpty,
-  CardSearchInput,
   CardSearchItem,
   CardSearchList,
-  CardSearchMore,
+} from "@/features/catalog/components/card-search-list";
+import { CardSearchMore } from "@/features/catalog/components/card-search-more";
+import {
   CardSearchNext,
   CardSearchPrev,
   CardSearchRange,
-} from "@/features/catalog/components/card-search";
+} from "@/features/catalog/components/card-search-pages";
+import { SearchFilterName } from "@/features/catalog/components/search-filter/name";
 import { type CardSearchMode, useCardSearch } from "@/features/catalog/use-card-search";
 
 /** backend の代わりに、総数 total 枚のうち、問い合わせのページの分のカードを返す。送られた問い合わせを記録する。 */
@@ -45,7 +47,7 @@ function renderSearch({
   render(
     <QueryClientProvider client={createQueryClient()}>
       <CardSearch limit={10} mode={mode} onSelect={onSelect}>
-        <CardSearchInput aria-label="名前" />
+        <SearchFilterName aria-label="名前" />
         {mode === "pages" && <CardSearchPrev />}
         <Suspense fallback="読み込み中">
           <CardSearchEmpty>見つからない</CardSearchEmpty>
@@ -202,7 +204,7 @@ test("render で検索欄・一覧・1 枚の要素を差し替えても、打�
   render(
     <QueryClientProvider client={createQueryClient()}>
       <CardSearch limit={10} onSelect={onSelect}>
-        <CardSearchInput render={<textarea aria-label="名前" />} />
+        <SearchFilterName render={<textarea aria-label="名前" />} />
         <Suspense>
           <CardSearchList render={<ul />}>
             {(card) => (

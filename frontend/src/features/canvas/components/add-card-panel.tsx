@@ -1,25 +1,39 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
+import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidePanelElement } from "@/components/use-side-panel-element";
+import { AddCardFilterFields } from "@/features/canvas/components/add-card-filter";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { CardImage } from "@/features/catalog/components/card-image";
+import { CardSearch } from "@/features/catalog/components/card-search";
+import { CardSearchEmpty, CardSearchItem } from "@/features/catalog/components/card-search-list";
+import { CardSearchMore } from "@/features/catalog/components/card-search-more";
+import { CardSearchTotal } from "@/features/catalog/components/card-search-total";
+import { SearchFilterChips } from "@/features/catalog/components/search-filter/chips";
 import {
-  CardSearch,
-  CardSearchEmpty,
-  CardSearchItem,
-  CardSearchMore,
-} from "@/features/catalog/components/card-search";
+  SearchFilterClear,
+  SearchFilterCount,
+} from "@/features/catalog/components/search-filter/clear";
+import { useRetryCatalog } from "@/features/catalog/use-card";
 import {
   type CardSearchResult,
   useCardSearch,
-  useCardSearchInput,
+  useCardSearchFilter,
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
+import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 
 /**
  * タイル 1 枚の幅とタイルの間（px）。Tile の w-45 と、行の gap-3 にそろえる。
@@ -66,34 +80,112 @@ export function AddCardPanel() {
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const columns = useColumns(results);
+  const retryCatalog = useRetryCatalog();
+  const [filterOpen, setFilterOpen] = useState(false);
+  // 条件を外すボタン（チップの ×・すべて解除）は、押すと消えるか押せなくなり、フォーカスが body に落ちる。
+  // そのまま打った Backspace で、キャンバスで選んでいるカードが消えないよう、検索欄に移す
+  const keepFocusInPanel = () => input.current?.focus({ preventScroll: true });
   return (
     <CardSearch limit={24} mode="infinite" onSelect={placeCard}>
       <SearchAutocomplete>
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="relative shrink-0 border-b border-sidebar-border p-3">
-            <SearchIcon
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-5.5 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Autocomplete.Input
-              ref={input}
-              render={<Input className="pl-8" />}
-              aria-label="カードの名前"
-              placeholder="カードの名前"
-              onKeyDown={(event) => {
-                setSmoothScroll(!event.repeat);
-                if (event.key !== "Enter") return;
-                setEnterHeld(true);
-                // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
-                if (event.repeat) event.preventBaseUIHandler();
-              }}
-              onKeyUp={(event) => {
-                if (event.key === "Enter") setEnterHeld(false);
-              }}
-              // 押したまま検索欄の外へ移ると keyup が届かない
-              onBlur={() => setEnterHeld(false)}
-            />
+          <div className="flex shrink-0 flex-col gap-2 border-b border-sidebar-border p-3">
+            <div className="flex gap-2">
+              <InputGroup className="min-w-0 flex-1">
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <Autocomplete.Input
+                  ref={input}
+                  render={<InputGroupInput />}
+                  aria-label="カードの名前"
+                  placeholder="カードの名前"
+                  maxLength={PHRASE_LENGTH}
+                  onKeyDown={(event) => {
+                    setSmoothScroll(!event.repeat);
+                    if (event.key !== "Enter") return;
+                    setEnterHeld(true);
+                    // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
+                    if (event.repeat) event.preventBaseUIHandler();
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === "Enter") setEnterHeld(false);
+                  }}
+                  // 押したまま検索欄の外へ移ると keyup が届かない
+                  onBlur={() => setEnterHeld(false)}
+                />
+                <InputGroupAddon align="inline-end">
+                  <Autocomplete.Clear
+                    aria-label="名前を消す"
+                    render={<InputGroupButton size="icon-xs" />}
+                  >
+                    <XIcon />
+                  </Autocomplete.Clear>
+                </InputGroupAddon>
+              </InputGroup>
+              <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
+            </div>
+            {filterOpen ? null : (
+              <SearchFilterChips className="flex flex-wrap gap-1" onClick={keepFocusInPanel}>
+                {(chip) => (
+                  <Badge
+                    key={chip.field}
+                    variant="secondary"
+                    className="h-6 max-w-full gap-0.5 pr-0.5"
+                  >
+                    <span className="truncate">
+                      {chip.label}: {chip.text}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`${chip.label}の条件を外す`}
+                      className="size-5 rounded-full"
+                      onClick={chip.remove}
+                    >
+                      <XIcon className="size-3" />
+                    </Button>
+                  </Badge>
+                )}
+              </SearchFilterChips>
+            )}
           </div>
+          {filterOpen && (
+            // 条件の欄はここだけをスクロールし、下の結果に少なくとも半分の高さを残す
+            <div
+              className="flex max-h-1/2 shrink-0 flex-col border-b border-sidebar-border"
+              // 見出し・余白・スクロールバーはフォーカスを取らないので、押した後もフォーカスが欄の外にあれば検索欄に移す。
+              // ブラウザがフォーカスを移すのは pointerdown の後なので待つ。スクロールバーは親へ伝えないので捕捉で受ける
+              onPointerDownCapture={(event) => {
+                const area = event.currentTarget;
+                setTimeout(() => {
+                  if (!area.contains(document.activeElement)) keepFocusInPanel();
+                });
+              }}
+            >
+              {/*
+                スクロールしても押せるよう、スクロールする範囲の外に置く。
+                条件の有無で出し入れすると下の欄がずれるので、条件がなくても押せない形で出しておく
+              */}
+              <SearchFilterClear
+                render={<Button variant="ghost" size="xs" className="mx-3 mt-2 self-end" />}
+                onClick={keepFocusInPanel}
+              >
+                すべて解除
+              </SearchFilterClear>
+              <ScrollArea className="min-h-0">
+                <div className="p-3 pt-2">
+                  <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
+                    <Suspense
+                      fallback={<p className="text-sm text-muted-foreground">読み込み中…</p>}
+                    >
+                      <AddCardFilterFields />
+                    </Suspense>
+                  </ErrorBoundary>
+                </div>
+              </ScrollArea>
+            </div>
+          )}
           {/*
             矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
             スクロールする要素の scroll-behavior: smooth でなめらかになる。
@@ -119,13 +211,17 @@ export function AddCardPanel() {
           >
             <ScrollArea className="h-full">
               <div ref={results} className="flex flex-col gap-3 p-3 text-sm text-muted-foreground">
-                <Suspense fallback={<p>読み込み中…</p>}>
-                  <CardSearchEmpty>
-                    <p>見つからない。</p>
-                  </CardSearchEmpty>
-                  <Tiles columns={columns} />
-                  <CardSearchMore className="py-2 text-center">読み込み中…</CardSearchMore>
-                </Suspense>
+                {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
+                <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
+                  <Suspense fallback={<p>読み込み中…</p>}>
+                    <CardSearchTotal className="text-xs" />
+                    <CardSearchEmpty>
+                      <p>見つからない。</p>
+                    </CardSearchEmpty>
+                    <Tiles columns={columns} />
+                    <CardSearchMore className="py-2 text-center">読み込み中…</CardSearchMore>
+                  </Suspense>
+                </ErrorBoundary>
               </div>
             </ScrollArea>
           </div>
@@ -135,9 +231,50 @@ export function AddCardPanel() {
   );
 }
 
-/** Autocomplete の検索欄の値を、CardSearch の検索欄の値とつなぐ。結果は開いたまま、その場に並べる。 */
+function FilterOptionsError({ resetErrorBoundary }: FallbackProps) {
+  return <LoadError onRetry={resetErrorBoundary}>条件の選択肢を読めなかった。</LoadError>;
+}
+
+function CardSearchError({ resetErrorBoundary }: FallbackProps) {
+  return <LoadError onRetry={resetErrorBoundary}>カードを読めなかった。</LoadError>;
+}
+
+function LoadError({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+      <p>{children}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        読み直す
+      </Button>
+    </div>
+  );
+}
+
+/** 名前のほかの条件の欄を開閉する。付けている条件の数を添える。 */
+function FilterButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <Button
+      variant={open ? "secondary" : "outline"}
+      aria-expanded={open}
+      aria-label="条件で絞り込む"
+      className="relative"
+      onClick={onClick}
+    >
+      <SlidersHorizontalIcon />
+      絞り込み
+      {/* 数が出るとボタンの幅が変わって検索欄がずれるので、流れに入れずに右上の角へ重ねる */}
+      <SearchFilterCount
+        render={
+          <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[0.625rem] tabular-nums ring-2 ring-background" />
+        }
+      />
+    </Button>
+  );
+}
+
+/** Autocomplete の検索欄の値を、CardSearch の名前の条件とつなぐ。結果は開いたまま、その場に並べる。 */
 function SearchAutocomplete({ children }: { children: ReactNode }) {
-  const { input, setInput } = useCardSearchInput();
+  const { filter, change } = useCardSearchFilter();
   return (
     <Autocomplete.Root
       inline
@@ -147,10 +284,10 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
       mode="none"
       // 最後の行で ↓ を押しても先頭へ戻さない。戻ると、読み足した続きの行へ進めない
       loopFocus={false}
-      value={input}
-      onValueChange={(value, details) => {
+      value={filter.name ?? ""}
+      onValueChange={(name, details) => {
         // カードを選ぶと、Autocomplete は検索欄をそのカードの名前に書き換えようとする。探した言葉を残すため取り合わない
-        if (details.reason !== "item-press") setInput(value);
+        if (details.reason !== "item-press") change({ name });
       }}
     >
       {children}

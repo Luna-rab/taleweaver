@@ -1,0 +1,280 @@
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { SearchIcon } from "lucide-react";
+import { Fragment, type ReactNode, useId } from "react";
+
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxClear,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from "@/components/ui/combobox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FILTER_LABELS } from "@/features/catalog/appearance/card-filter-names";
+import {
+  type MatchField,
+  SearchFilterChoice,
+  type SearchFilterChoiceProps,
+  SearchFilterMatch,
+} from "@/features/catalog/components/search-filter/choice";
+import { SearchFilterIllustrator } from "@/features/catalog/components/search-filter/illustrator";
+import {
+  SearchFilterCostX,
+  SearchFilterRange,
+  type SearchFilterRangeField,
+} from "@/features/catalog/components/search-filter/range";
+import { SearchFilterText } from "@/features/catalog/components/search-filter/text";
+
+/**
+ * 「カードを追加」の、名前のほかの条件の欄。カードの効果に関わる欄（効果文・特徴・数・コストの種類と速さ）を先に、
+ * 刷られた版（エディション）にだけ関わる欄（セット・レアリティ・イラストレーター）を最後にまとめ、細い線で分ける。
+ * サブタイプ・セット・レアリティ・イラストレーターの選択肢を読む間は止まる。
+ */
+export function AddCardFilterFields() {
+  return (
+    <div className="flex flex-col divide-y divide-border text-sm *:py-4 *:first:pt-0 *:last:pb-0">
+      <Field label={FILTER_LABELS.text}>
+        {(id) => <SearchFilterText id={id} placeholder="例: can't attack" render={<Input />} />}
+      </Field>
+      <Section>
+        {(["element", "class", "type", "subtype"] as const).map((field) => (
+          <SearchFilterChoice key={field} field={field}>
+            {(choice) => <ChoiceField {...choice} aside={<MatchToggle field={field} />} />}
+          </SearchFilterChoice>
+        ))}
+      </Section>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <RangeField field="cost" />
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <SearchFilterCostX>{(check) => <Checkbox {...check} />}</SearchFilterCostX>
+          コストが X
+        </label>
+        {(["level", "life", "power", "durability"] as const).map((field) => (
+          <RangeField key={field} field={field} />
+        ))}
+      </div>
+      <Section>
+        {(["costType", "speed"] as const).map((field) => (
+          <SearchFilterChoice key={field} field={field}>
+            {(choice) => <PickField {...choice} />}
+          </SearchFilterChoice>
+        ))}
+      </Section>
+      <Section>
+        <SearchFilterChoice field="set">
+          {(choice) => <ChoiceField {...choice} />}
+        </SearchFilterChoice>
+        <SearchFilterChoice field="rarity">
+          {(choice) => <PickField {...choice} />}
+        </SearchFilterChoice>
+        <IllustratorField />
+      </Section>
+    </div>
+  );
+}
+
+function Section({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-3">{children}</div>;
+}
+
+function IllustratorField() {
+  return (
+    <Field label={FILTER_LABELS.illustrator}>
+      {(id) => (
+        <SearchFilterIllustrator>
+          {(suggest) => (
+            <Autocomplete.Root {...suggest}>
+              <Autocomplete.Input id={id} render={<Input />} />
+              <Autocomplete.Portal>
+                <Autocomplete.Positioner sideOffset={6} className="isolate z-50">
+                  <Autocomplete.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
+                    <Autocomplete.List className="max-h-72 overflow-y-auto overscroll-contain p-1 data-empty:p-0">
+                      {(name: string) => (
+                        <Autocomplete.Item
+                          key={name}
+                          value={name}
+                          className="flex cursor-default rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                        >
+                          {name}
+                        </Autocomplete.Item>
+                      )}
+                    </Autocomplete.List>
+                  </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+              </Autocomplete.Portal>
+            </Autocomplete.Root>
+          )}
+        </SearchFilterIllustrator>
+      )}
+    </Field>
+  );
+}
+
+/** 見出しと、その欄の入力。children には、見出しと結び付ける id を渡す。 */
+function Field({
+  label,
+  aside,
+  children,
+}: {
+  label: string;
+  /** 見出しの右に置くもの（AND と OR の切り替えなど）。 */
+  aside?: ReactNode;
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+          {label}
+        </Label>
+        {aside}
+      </div>
+      {children(id)}
+    </div>
+  );
+}
+
+/** 選んだ値をすべて持つ（AND）か、どれかを持つ（OR）かの切り替え。見出しより目立たない形にする。 */
+function MatchToggle({ field }: { field: MatchField }) {
+  return (
+    <SearchFilterMatch field={field}>
+      {(root) => (
+        <ToggleGroup className="gap-0 rounded-md bg-muted p-0.5" {...root}>
+          {(
+            [
+              ["all", "AND"],
+              ["any", "OR"],
+            ] as const
+          ).map(([value, label]) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              // 薄い溝の中で、選んでいる方だけを白く浮かせる
+              className="h-5 min-w-9 rounded-[5px] px-1.5 text-[0.6875rem] text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+            >
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+    </SearchFilterMatch>
+  );
+}
+
+/**
+ * 打って絞った候補から選ぶ欄。選んだ値は欄の中にチップで並べ、右端の × で全部外す。
+ * AND と OR を切り替えられる欄は、チップのあいだに今の当て方を書き、切り替えた結果を値の並びで読めるようにする。
+ */
+function ChoiceField({
+  label,
+  valueToLabel,
+  all,
+  aside,
+  ...root
+}: SearchFilterChoiceProps & { aside?: ReactNode }) {
+  const anchor = useComboboxAnchor();
+  return (
+    <Field label={label} aside={aside}>
+      {(id) => (
+        <Combobox multiple autoHighlight {...root}>
+          <ComboboxChips ref={anchor}>
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <ComboboxValue>
+              {(values: string[]) => (
+                <>
+                  {values.map((v, i) => (
+                    <Fragment key={v}>
+                      {all !== undefined && i > 0 && (
+                        <span className="text-[0.625rem] font-medium text-muted-foreground">
+                          {all ? "AND" : "OR"}
+                        </span>
+                      )}
+                      <ComboboxChip>{valueToLabel(v)}</ComboboxChip>
+                    </Fragment>
+                  ))}
+                  <ComboboxChipsInput id={id} aria-label={label} />
+                </>
+              )}
+            </ComboboxValue>
+            <ComboboxClear
+              aria-label={`${label}を外す`}
+              className="ml-auto text-muted-foreground"
+            />
+          </ComboboxChips>
+          <ComboboxContent anchor={anchor}>
+            <ComboboxEmpty>見つからない。</ComboboxEmpty>
+            <ComboboxList>
+              {(v: string) => (
+                <ComboboxItem key={v} value={v}>
+                  {root.itemToStringLabel(v)}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
+      )}
+    </Field>
+  );
+}
+
+/** 選択肢が少ない欄（コストの種類・速さ・レアリティ）を、全部並べて押して選ぶ。選んだ項目は濃い枠と薄い地で示す。 */
+function PickField({
+  label,
+  items,
+  value,
+  onValueChange,
+  itemToStringLabel,
+}: SearchFilterChoiceProps) {
+  return (
+    <Field label={label}>
+      {() => (
+        <ToggleGroup
+          multiple
+          variant="outline"
+          size="sm"
+          spacing={1}
+          aria-label={label}
+          className="flex-wrap"
+          value={value}
+          onValueChange={onValueChange}
+        >
+          {items.map((item) => (
+            <ToggleGroupItem
+              key={item}
+              value={item}
+              className="min-w-10 text-muted-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+            >
+              {itemToStringLabel(item)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+    </Field>
+  );
+}
+
+/** 下限と上限を打つ欄。縦を詰めるため、見出しは左に置き、2 列に並べても欄の縦がそろう幅にする。 */
+function RangeField({ field }: { field: SearchFilterRangeField }) {
+  const id = useId();
+  const input = <Input className="h-7 min-w-0 px-1 text-center text-sm tabular-nums" />;
+  return (
+    <div className="grid grid-cols-[2.75rem_1fr_auto_1fr] items-center gap-1">
+      <Label htmlFor={id} className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+        {FILTER_LABELS[field]}
+      </Label>
+      <SearchFilterRange field={field} side="min" id={id} placeholder="下限" render={input} />
+      <span className="text-xs text-muted-foreground">〜</span>
+      <SearchFilterRange field={field} side="max" placeholder="上限" render={input} />
+    </div>
+  );
+}

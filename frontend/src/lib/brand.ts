@@ -9,6 +9,9 @@ export type { Brand };
 /** Branded Type からベース型を取り出す。 */
 type BaseOf<B> = B extends Brand<infer Base, string> ? Base : never;
 
+/** Branded Type ならベース型を、そうでなければその型を返す。 */
+export type Unbranded<T> = T extends Brand<infer Base, string> ? Base : T;
+
 /**
  * Branded Type のファクトリ関数を作る。backend の createBrand と同じ使い方をする。
  *

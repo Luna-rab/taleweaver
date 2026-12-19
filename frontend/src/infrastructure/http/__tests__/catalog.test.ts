@@ -15,10 +15,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("name を渡すと、問い合わせに載せる", async () => {
+test("ページと条件を問い合わせに載せる", async () => {
   const sent = stubBackend();
 
-  await fetchCards({ limit: 24, offset: 48, name: "nameless champ" });
+  await fetchCards({ limit: 24, offset: 48, filter: { name: "nameless champ" } });
 
   expect(Object.fromEntries(sent())).toEqual({
     limit: "24",
@@ -27,10 +27,24 @@ test("name を渡すと、問い合わせに載せる", async () => {
   });
 });
 
-test("name を渡さなければ、問い合わせに載せない", async () => {
+test("filter を渡すと、繰り返すキーも含めて問い合わせに載せる", async () => {
+  const sent = stubBackend();
+
+  await fetchCards({
+    limit: 24,
+    offset: 0,
+    filter: { type: ["ALLY", "GREATER BOON"], element: "FIRE,WATER", cost: "..3" },
+  });
+
+  expect(sent().getAll("type")).toEqual(["ALLY", "GREATER BOON"]);
+  expect(sent().get("element")).toBe("FIRE,WATER");
+  expect(sent().get("cost")).toBe("..3");
+});
+
+test("filter を渡さなければ、ページだけを問い合わせる", async () => {
   const sent = stubBackend();
 
   await fetchCards({ limit: 24, offset: 0 });
 
-  expect(sent().has("name")).toBe(false);
+  expect(Object.fromEntries(sent())).toEqual({ limit: "24", offset: "0" });
 });
