@@ -12,6 +12,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 /** タブのアイコンを縦に並べた帯の幅（px）。パネルを閉じても、この幅だけ残す。帯の w-12 とそろえる。 */
 const RAIL_WIDTH = 48;
 const DEFAULT_WIDTH = 400;
+/** 開いているときの、帯を除いた中身の最小の幅（px）。 */
+const MIN_CONTENT_WIDTH = 280;
 
 export type SidePanelTab = {
   readonly value: string;
@@ -74,7 +76,7 @@ export function SidePanelLayout({
         panelRef={panel}
         elementRef={sideElement}
         defaultSize={isMobile ? RAIL_WIDTH : DEFAULT_WIDTH}
-        minSize={RAIL_WIDTH + 280}
+        minSize={RAIL_WIDTH + MIN_CONTENT_WIDTH}
         maxSize={RAIL_WIDTH + 640}
         collapsible
         collapsedSize={RAIL_WIDTH}
@@ -144,7 +146,10 @@ export function SidePanelLayout({
               // 閉じて帯の幅だけになったときは、見えない中身に Tab キーでフォーカスが移らないようにする
               keepMounted
               inert={!open}
-              className="flex min-w-0 flex-col"
+              // 閉じても中身はこの幅より縮めず、はみ出した分を Tabs で切り取る。幅が 0 まで縮むと、
+              // 右に寄せたボタンやスクロールバーが左へはみ出して帯に重なる
+              style={{ minWidth: MIN_CONTENT_WIDTH }}
+              className="flex flex-col"
             >
               <SidePanelElementContext value={sideElement}>{content}</SidePanelElementContext>
             </TabsContent>
