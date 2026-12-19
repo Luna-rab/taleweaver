@@ -16,10 +16,10 @@ import {
 } from "@/infrastructure/http/catalog";
 
 /**
- * カードが変わるのは取得元との同期のときだけなので、読んでから 5 分は読み直さない。
+ * カードとその選択肢（セット・subtype など）が変わるのは取得元との同期のときだけなので、読んでから 5 分は読み直さない。
  * 既定の 0 のままだと、一覧で入れたキャッシュがすぐ古いとみなされ、表示するたびに 1 枚ずつ読み直す。
  */
-const CARD_STALE_TIME = 5 * 60 * 1000;
+export const CARD_STALE_TIME = 5 * 60 * 1000;
 
 /** useCard のキャッシュのキー。useCards が読んだカードを入れるときにも使う。 */
 const CARD_KEY_PREFIX = ["catalog", "card"];
@@ -78,6 +78,19 @@ export function useRetryCards(): () => void {
   return () =>
     client.removeQueries({
       queryKey: CARD_KEY_PREFIX,
+      predicate: (query) => query.state.status === "error",
+    });
+}
+
+/**
+ * カードの検索か、条件の選択肢を読めずにエラーを投げた後、試し直す前に呼ぶ関数を返す。
+ * 呼ばずに描き直すと、覚えた失敗をまた投げる。
+ */
+export function useRetryCatalog(): () => void {
+  const client = useQueryClient();
+  return () =>
+    client.removeQueries({
+      queryKey: ["catalog"],
       predicate: (query) => query.state.status === "error",
     });
 }
