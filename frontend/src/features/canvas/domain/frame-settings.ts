@@ -34,7 +34,7 @@ export type FrameSettings = {
 };
 
 /**
- * 新しく作る枠の設定。名前以外は、その設定を持つ前に書いた枠を読むときにも、この値とみなす。
+ * 新しく作る枠の設定。
  * 横の枚数は、中のカードが増えたら枠を下に伸ばす数。
  */
 export const DEFAULT_FRAME_SETTINGS: FrameSettings = {

@@ -36,12 +36,11 @@ const objectFields = z.discriminatedUnion("kind", [
     position,
     z: stackOrder,
     name: z.string(),
-    // 色を持つ前に書いた枠と、新しい版のクライアントが足した知らない色は、決まった色で描く。
+    // 新しい版のクライアントが足した知らない色は、決まった色で描く。
     // 知らない色で枠ごと読み飛ばすと、中のカードが枠から出てしまうため
     color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_SETTINGS.color),
-    // 横の枚数と並び順を持つ前に書いた枠も、新しい枠と同じく並べる
-    columns: z.number().int().min(1).nullable().catch(DEFAULT_FRAME_SETTINGS.columns),
-    sort: z.enum(FRAME_SORTS).catch(DEFAULT_FRAME_SETTINGS.sort),
+    columns: z.number().int().min(1).nullable(),
+    sort: z.enum(FRAME_SORTS),
   }),
   z.object({
     kind: z.literal("stroke"),

@@ -7,6 +7,7 @@ import {
   readRawCanvas,
   updateCanvas,
 } from "@/features/canvas/adapters/canvas-document";
+import { frame } from "@/features/canvas/domain/__tests__/fixtures";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas, RawCanvasObject, RawCard } from "@/features/canvas/domain/raw/raw-canvas";
@@ -132,15 +133,12 @@ test("形の合わないオブジェクトと、知らない kind のオブジ�
   expect(readRawCanvas(doc).objects.map((o) => o.id)).toEqual(["a"]);
 });
 
-test("色を持たない枠と、知らない色の枠は、灰色の枠とみなす", () => {
+test("知らない色の枠は、灰色の枠とみなす", () => {
   const doc = new Y.Doc();
-  const frame = { kind: "frame", position: { x: 0, y: 0 }, z: 0, name: "枠" };
-  doc.getMap("objects").set("old", new Y.Map(Object.entries(frame)));
-  doc.getMap("objects").set("future", new Y.Map(Object.entries({ ...frame, color: "gold" })));
+  const future = { ...frame("f"), color: "gold" };
+  doc.getMap("objects").set("f", new Y.Map(Object.entries(future)));
 
-  expect(readRawCanvas(doc).objects.map((o) => (o.kind === "frame" ? o.color : undefined))).toEqual(
-    ["gray", "gray"],
-  );
+  expect(readRawCanvas(doc).objects).toEqual([{ ...future, color: "gray" }]);
 });
 
 test("他人が先に消したオブジェクトを書き換えても、何も書かない", () => {
