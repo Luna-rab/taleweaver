@@ -60,6 +60,9 @@ const FLOW = {
   // 閉じないと、ノードの後ろに置く ViewportPortal の中身（描いている途中の線・置いている途中のテキスト）が、
   // zIndex が 1 以上のノードの下に隠れる
   isolatedNodes: String.raw`[&_.react-flow\_\_nodes]:isolate`,
+  // 囲んで選んだ後に React Flow が選んだもの全体にかぶせる四角は、マウスを素通りさせる。
+  // 受けると、下にあるカードの枚数のボタンを押せない。まとめて動かすのは、選んだもののどれかをドラッグして行う
+  selectedArea: String.raw`[&_.react-flow\_\_nodesselection-rect]:pointer-events-none`,
   // React Flow が地に当てるつかむ手のカーソルを、持っている道具のカーソルで上書きする
   crosshairCursor: String.raw`[&_.react-flow\_\_pane]:cursor-crosshair!`,
   textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
@@ -200,6 +203,7 @@ function Flow({
         className={cn(
           "relative size-full",
           FLOW.isolatedNodes,
+          FLOW.selectedArea,
           (tool === "pen" || tool === "eraser") && FLOW.crosshairCursor,
           tool === "text" && FLOW.textCursor,
         )}
@@ -221,8 +225,6 @@ function Flow({
               nodeTypes={nodeTypes}
               onNodesChange={onNodesChange}
               onSelectionChange={({ nodes: chosen }) => setSelection(chosen.map((n) => n.data.id))}
-              // 選んだものを囲む枠をドラッグしたときも、React Flow は onNodeDragStop を呼ぶ。
-              // onSelectionDragStop にも渡すと、1 回のドラッグを 2 回書いてしまう
               onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
               onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
               onNodeDoubleClick={(_, node) => {
@@ -241,9 +243,6 @@ function Flow({
                 pointedAt.current = { kind: "object" };
                 // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
                 if (!node.selected) select([node.data.id]);
-              }}
-              onSelectionContextMenu={() => {
-                pointedAt.current = { kind: "object" };
               }}
               onPaneContextMenu={(event) => {
                 pointedAt.current = { kind: "pane", at: flowPoint(event) };

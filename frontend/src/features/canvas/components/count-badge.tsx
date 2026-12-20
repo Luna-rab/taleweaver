@@ -71,7 +71,8 @@ function CountButton({
       disabled={disabled}
       className={cn(
         // nodrag: ボタンを押したまま動かしても、カードを動かさない
-        "nodrag h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:ring-0 active:bg-white/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
+        // nokey: Shift を押しながら押しても、囲んで選ぶ操作を始めない
+        "nodrag nokey h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:ring-0 active:bg-white/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
         !open && "invisible w-0",
       )}
       // 押してもフォーカスを取らない。残ると、後で Space か Enter を押したときに、もう一度押したことになる
