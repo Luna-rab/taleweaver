@@ -2,7 +2,6 @@ import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
-import { cardTilts } from "@/features/canvas/appearance/card-stack";
 import type { Card } from "@/features/canvas/domain/canvas/canvas";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 import { CardImage } from "@/features/catalog/components/card-image";
@@ -12,6 +11,17 @@ import { CardImage } from "@/features/catalog/components/card-image";
  * 縁の黒いカード同士を重ねても境目が見えるよう、外側に細く明るい線を引く。
  */
 const FACE = "size-full rounded-[7px] bg-card ring-1 ring-white/60";
+
+/**
+ * 後ろに重ねるカードの傾きと中心のずれ。手前に近い順。無造作に重ねたように見せるため、向きと幅をそろえない。
+ * 時計回りは右下の角が下がって枚数の札にかかり、反時計回りは右上の角が上がって、枠の中で上の段にある札にかかるので、
+ * どちらもかからない角度にする。
+ */
+const BEHIND = [
+  "rotate-3 translate-x-1 -translate-y-0.5",
+  "-rotate-2 -translate-x-1 translate-y-0.5",
+  "-rotate-6 translate-x-0.5",
+];
 
 /** 大きさは domain/layout.ts の CARD_WIDTH・CARD_HEIGHT（150×210）とそろえる。 */
 export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<Card>>) {
@@ -24,15 +34,13 @@ export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<
       )}
     >
       {/* 後ろに重ねるカード。手前と合わせて 4 枚まで描き、それより多い分は札の数だけで示す。奥のものから描く */}
-      {cardTilts(data.id)
-        .slice(0, data.count - 1)
+      {BEHIND.slice(0, data.count - 1)
         .toReversed()
-        .map(({ rotate, x }) => (
+        .map((tilt) => (
           <div
-            key={rotate}
+            key={tilt}
             aria-hidden
-            className={cn(FACE, "absolute inset-0 shadow-[0_1px_2px_rgb(15_23_42/0.18)]")}
-            style={{ rotate: `${rotate}deg`, translate: `${x}px` }}
+            className={cn(FACE, "absolute inset-0 shadow-[0_1px_2px_rgb(15_23_42/0.18)]", tilt)}
           >
             <CardImage cardId={data.cardId} className="size-full rounded-[7px]" />
           </div>
