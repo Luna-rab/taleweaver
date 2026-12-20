@@ -13,11 +13,8 @@ export const CARD_SIZE: Size = { width: CARD_WIDTH, height: CARD_HEIGHT };
 
 /** 枠の上の、つかんで動かすところの高さ。名前と枚数の札は上の線に載せ、半分がこの中にかかる。 */
 export const FRAME_HEADER = 32;
-/**
- * 枠の縁と中のカードの間、中のカード同士の間。上の段のカードの下に出る枚数の札（20px）と、下の段のカードの後ろで
- * 傾けたカードの角（上に 8px）が重ならない広さにする。
- */
-export const FRAME_GAP = 28;
+/** 枠の縁と中のカードの間、中のカード同士の間。 */
+export const FRAME_GAP = 24;
 
 /**
  * 枠の中のカードを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。

@@ -24,9 +24,9 @@ export function CountToolbars({
       key={card.id}
       nodeId={card.id}
       isVisible
-      // 上の端の外に置き、カードの名前を隠さない
+      // 上の端の外に置き、カードの名前を隠さない。上に 10px はみ出す枚数の札にもかからない高さにする
       position={Position.Top}
-      offset={8}
+      offset={12}
       // NodeToolbar は style の z-index にノードの描く順＋1 を書く。ノードをまとめた層（z-index 2）と比べられ、
       // 下のほうに描くものでは隠れるので、決まった値で上書きする
       className="z-3! flex items-center gap-px"

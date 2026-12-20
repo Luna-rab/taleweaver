@@ -14,8 +14,6 @@ const FACE = "size-full rounded-[7px] bg-card ring-1 ring-white/60";
 
 /**
  * 後ろに重ねるカードの傾きと中心のずれ。手前に近い順。無造作に重ねたように見せるため、向きと幅をそろえない。
- * 時計回りは右下の角が下がって枚数の札にかかり、反時計回りは右上の角が上がって、枠の中で上の段にある札にかかるので、
- * どちらもかからない角度にする。
  */
 const BEHIND = [
   "rotate-3 translate-x-1 -translate-y-0.5",
@@ -58,10 +56,10 @@ export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<
         <CardImage cardId={data.cardId} className="size-full rounded-[7px]" />
       </div>
       {/*
-        枚数の札。カードは隅まで印刷があるので、重ねずに下へ置き、右端をカードの右端にそろえる。選択の線にかからないよう
-        4px 空け、枠の中で下の段のカードとの間（FRAME_GAP）に収まるよう、高さを 16px にする
+        枚数の札。通知のバッジのように右上の角からはみ出させ、高さの真ん中をカードの上端にそろえる。
+        右上に印刷された属性のアイコンを隠しきらないため。縁の黒いカードの上でも形が分かるよう、明るい線で囲む
       */}
-      <Badge className="absolute top-full right-0 mt-1 h-4 font-semibold tabular-nums">
+      <Badge className="absolute -top-2.5 -right-2.5 h-5 bg-black/70 px-1.75 text-sm font-semibold text-white tabular-nums ring-1 ring-white/60 backdrop-blur-[3px]">
         ×{data.count}
       </Badge>
     </div>
