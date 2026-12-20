@@ -11,16 +11,13 @@ import {
 } from "@/features/canvas/adapters/canvas-document";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
-  type CanvasItem,
   type CanvasObject,
   type Frame,
   interpretCanvas,
-  type Pile,
   type Text,
 } from "@/features/canvas/domain/canvas/canvas";
 import { type Command, decide } from "@/features/canvas/domain/commands/command";
 import { dropPreview } from "@/features/canvas/domain/commands/move";
-import { gatherable } from "@/features/canvas/domain/commands/pile";
 import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
 import type { Move, Position } from "@/features/canvas/domain/position";
@@ -105,8 +102,6 @@ export function useCanvas(canvasId: CanvasId) {
     canvas,
     draggedByOthers,
     locked,
-    /** 選んだもののうち、1 つの束にまとめられるもの。全部が同じカードでなければ空。 */
-    gatherable: (objects: readonly CanvasObject[]) => gatherable(canvas, ids(objects)),
     /** ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。 */
     dropPreview: (moves: readonly Move[], point: Position) =>
       dropPreview(raw, catalog, moves, point, locked),
@@ -126,11 +121,8 @@ export function useCanvas(canvasId: CanvasId) {
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
       drop: (moves: readonly Move[], point: Position) =>
         dispatch({ kind: "drop", moves, point, locked }),
-      gather: (items: readonly CanvasItem[]) => dispatch({ kind: "gather", ids: ids(items) }),
-      /** カードか束に、いちばん上のカードと同じカードを 1 枚足す。 */
-      increase: (item: CanvasItem) => dispatch({ kind: "increase", id: item.id }),
-      /** 束からいちばん上のカードを 1 枚除く。 */
-      decrease: (pile: Pile) => dispatch({ kind: "decrease", id: pile.id }),
+      /** カードではなく id で受ける。カードは書くたびに作り直され、渡すと全部のカードの札が描き直されるため。 */
+      changeCount: (id: CanvasObjectId, by: 1 | -1) => dispatch({ kind: "change-count", id, by }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
       /** 消しゴムでなぞった線を消す。ほかの人が触っている線は、なぞるときに外す（DrawingInput）。 */
       erase: (strokeIds: readonly CanvasObjectId[]) => dispatch({ kind: "remove", ids: strokeIds }),

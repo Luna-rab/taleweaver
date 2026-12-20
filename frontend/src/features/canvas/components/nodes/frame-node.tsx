@@ -7,7 +7,7 @@ import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 
 /**
- * 枠。中のカードと束は枠の子のノードとして上に描くので、枠そのものは中のものの後ろの台になる。
+ * 枠。中のカードは枠の子のノードとして上に描くので、枠そのものはその後ろの台になる。
  * 名前と ▼ のメニューは、文字の大きさを拡大と縮小で変えないよう、ノードの外の札に描く（FrameLabels）。
  * 選んだり動かしたりできるのは、上の線とその下（高さ FRAME_HEADER の帯）だけ。
  * 中の空いたところへのマウスの操作は、ノードごと素通りさせ（use-object-flow-nodes）、囲んで選んだり

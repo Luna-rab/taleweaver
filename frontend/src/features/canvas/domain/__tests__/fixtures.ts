@@ -8,17 +8,14 @@ import type {
   RawCanvas,
   RawCard,
   RawFrame,
-  RawPile,
   RawStroke,
   RawText,
 } from "@/features/canvas/domain/raw/raw-canvas";
 import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
 
-// domain のテストで使う、生の値の組み立て方。
+// domain と adapters のテストで使う、生の値の組み立て方。
 
 export const id = CanvasObjectId;
-
-const idOrNull = (name: string | null) => (name === null ? null : id(name));
 
 export const card = (
   name: string,
@@ -26,42 +23,17 @@ export const card = (
     x = 0,
     y = 0,
     z = 0,
-    pile = null,
+    count = 1,
     frame = null,
-    // 同じカードを何枚も置くときは、同じ cardId を渡す。渡さなければカードごとに違うカードになる
-    cardId = name,
-  }: {
-    x?: number;
-    y?: number;
-    z?: number;
-    pile?: string | null;
-    frame?: string | null;
-    cardId?: string;
-  } = {},
+  }: { x?: number; y?: number; z?: number; count?: number; frame?: string | null } = {},
 ): RawCard => ({
   id: id(name),
   kind: "card",
-  cardId: CardId(`card-${cardId}`),
+  cardId: CardId(`card-${name}`),
   position: { x, y },
   z,
-  pile: idOrNull(pile),
-  frame: idOrNull(frame),
-});
-
-export const pile = (
-  name: string,
-  {
-    x = 0,
-    y = 0,
-    z = 0,
-    frame = null,
-  }: { x?: number; y?: number; z?: number; frame?: string | null } = {},
-): RawPile => ({
-  id: id(name),
-  kind: "pile",
-  position: { x, y },
-  z,
-  frame: idOrNull(frame),
+  count,
+  frame: frame === null ? null : id(frame),
 });
 
 export const frame = (
@@ -122,13 +94,12 @@ export const emptyCatalog: CardCatalog = new Map();
 export const catalogOf = (names: Record<string, string>): CardCatalog =>
   new Map(Object.entries(names).map(([cardId, name]) => [CardId(cardId), { name }]));
 
-/** 変更を書いた後に描くもの。束は中のカードの id を下から並べる。 */
+/** 変更を書いた後に描くカード。下から上へ描く順。 */
 export function drawn(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
-  const canvas = interpretCanvas(applyChange(before, change), catalog);
-  return canvas.items.map((i) => (i.kind === "pile" ? i.cards.map((c) => c.id) : i.id));
+  return interpretCanvas(applyChange(before, change), catalog).cards.map((c) => c.id);
 }
 
-/** 変更を書いた後の、枠ごとの中のもの。並ぶ順。 */
+/** 変更を書いた後の、枠ごとの中のカード。並ぶ順。 */
 export function framed(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {
   const canvas = interpretCanvas(applyChange(before, change), catalog);
   return Object.fromEntries(canvas.frames.map((f) => [f.id, f.members]));

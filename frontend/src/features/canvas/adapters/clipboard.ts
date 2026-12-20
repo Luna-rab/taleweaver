@@ -14,7 +14,7 @@ const clipboard = z.object({ format: z.literal(FORMAT), objects: z.array(z.unkno
 
 /**
  * コピーしたオブジェクトを、クリップボードに書く文字列にする。
- * id も書くのは、束とその中のカードの関係を残すため。貼り付けるときに新しい id に振り直す。
+ * id も書くのは、枠とその中のカードの関係を残すため。貼り付けるときに新しい id に振り直す。
  */
 export function toClipboardText(objects: readonly RawCanvasObject[]): string {
   return JSON.stringify({ format: FORMAT, objects });

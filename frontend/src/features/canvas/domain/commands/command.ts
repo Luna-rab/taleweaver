@@ -2,6 +2,7 @@ import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import { addCard, addFrame, paste } from "@/features/canvas/domain/commands/add";
+import { changeCount } from "@/features/canvas/domain/commands/count";
 import { addStroke, addText, editText } from "@/features/canvas/domain/commands/drawing";
 import {
   recolorFrame,
@@ -10,7 +11,6 @@ import {
   sortFrame,
 } from "@/features/canvas/domain/commands/frame";
 import { drop, move } from "@/features/canvas/domain/commands/move";
-import { decrease, gather, increase } from "@/features/canvas/domain/commands/pile";
 import { remove } from "@/features/canvas/domain/commands/remove";
 import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
@@ -21,7 +21,8 @@ import type { InputPoint } from "@/features/canvas/domain/stroke";
 import type { TextSettings } from "@/features/canvas/domain/text-settings";
 
 // 何を書くか決める関数は、Yjs から読んだそのままの RawCanvas を受け取る。
-// 重なり順は、描かない空の束も含めたすべての z と比べて決め、後片付け（tidy）は変更を当てた後の生の値を読み替え直すため。
+// 重なり順は、読み替えた値が持たない z で決め、枠の中の位置の書き直し（settle）は変更を当てた後の生の値を
+// 読み替え直すため。
 // 判断には、受け取った値を interpretCanvas で読み替えた Canvas を使う。
 
 /**
@@ -55,9 +56,7 @@ export type Command =
       /** ほかの人がドラッグしていて、落とす先から外すもの。 */
       readonly locked: ReadonlySet<CanvasObjectId>;
     }
-  | { readonly kind: "gather"; readonly ids: readonly CanvasObjectId[] }
-  | { readonly kind: "increase"; readonly id: CanvasObjectId }
-  | { readonly kind: "decrease"; readonly id: CanvasObjectId }
+  | { readonly kind: "change-count"; readonly id: CanvasObjectId; readonly by: 1 | -1 }
   | { readonly kind: "remove"; readonly ids: readonly CanvasObjectId[] }
   | {
       readonly kind: "add-stroke";
@@ -77,7 +76,7 @@ export type Command =
       readonly settings: Partial<TextSettings>;
     };
 
-/** 今の値と操作から、書く変更を決める。catalog は、枠の中のものを並べた位置を決めるのに使う。 */
+/** 今の値と操作から、書く変更を決める。catalog は、枠の中のカードを並べた位置を決めるのに使う。 */
 export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): CanvasChange {
   switch (command.kind) {
     case "add-card":
@@ -98,12 +97,8 @@ export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): 
       return move(raw, catalog, command.moves);
     case "drop":
       return drop(raw, catalog, command.moves, command.point, command.locked);
-    case "gather":
-      return gather(raw, catalog, command.ids);
-    case "increase":
-      return increase(raw, catalog, command.id);
-    case "decrease":
-      return decrease(raw, catalog, command.id);
+    case "change-count":
+      return changeCount(raw, command.id, command.by);
     case "remove":
       return remove(raw, catalog, command.ids);
     case "add-stroke":

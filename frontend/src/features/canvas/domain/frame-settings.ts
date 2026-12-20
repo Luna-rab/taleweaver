@@ -13,8 +13,8 @@ export const FRAME_COLORS = [
 export type FrameColor = (typeof FRAME_COLORS)[number];
 
 /**
- * 枠の中の並び順。custom は中のものの z の順（手で並べた順）、name はカードの名前の順。
- * 名前順の間の z は、名前が同じものどうしの並びにだけ使う。枠にものを入れたときと custom に戻すときに、
+ * 枠の中の並び順。custom は中のカードの z の順（手で並べた順）、name はカードの名前の順。
+ * 名前順の間の z は、名前が同じカードどうしの並びにだけ使う。枠にカードを入れたときと custom に戻すときに、
  * 見えている並びで書き直すため、名前順にする前の並びは残らない（frontend/docs/board.md）。
  */
 export const FRAME_SORTS = ["custom", "name"] as const;
@@ -34,8 +34,8 @@ export type FrameSettings = {
 };
 
 /**
- * 新しく作る枠の設定。名前以外は、その設定を持つ前に書いた枠を読むときにも、この値とみなす。
- * 横の枚数は、中のものが増えたら枠を下に伸ばす数。
+ * 新しく作る枠の設定。
+ * 横の枚数は、中のカードが増えたら枠を下に伸ばす数。
  */
 export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
   name: "フレーム",

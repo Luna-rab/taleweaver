@@ -1,22 +1,11 @@
 import { expect, test } from "vitest";
 
-import { CardId } from "@/domain/value-objects/card-id";
 import { fromClipboardText, toClipboardText } from "@/features/canvas/adapters/clipboard";
-import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { RawCard, RawFrame, RawPile } from "@/features/canvas/domain/raw/raw-canvas";
-
-const card = (id: string, x = 0, y = 0, pile: string | null = null): RawCard => ({
-  id: CanvasObjectId(id),
-  kind: "card",
-  cardId: CardId("card-1"),
-  position: { x, y },
-  z: 0,
-  pile: pile === null ? null : CanvasObjectId(pile),
-  frame: null,
-});
+import { card, id } from "@/features/canvas/domain/__tests__/fixtures";
+import type { RawFrame } from "@/features/canvas/domain/raw/raw-canvas";
 
 const frame: RawFrame = {
-  id: CanvasObjectId("f"),
+  id: id("f"),
   kind: "frame",
   position: { x: 0, y: 0 },
   z: 0,
@@ -26,16 +15,12 @@ const frame: RawFrame = {
   sort: "name",
 };
 
-const pile: RawPile = {
-  id: CanvasObjectId("p"),
-  kind: "pile",
-  position: { x: 0, y: 0 },
-  z: 0,
-  frame: frame.id,
-};
-
-test("コピーしたオブジェクトを、束や枠との関係ごと読み戻せる", () => {
-  const objects = [frame, pile, card("a", 1, 2, "p"), card("b", 3, 4)];
+test("コピーしたオブジェクトを、枚数と枠との関係ごと読み戻せる", () => {
+  const objects = [
+    frame,
+    card("a", { x: 1, y: 2, count: 3, frame: "f" }),
+    card("b", { x: 3, y: 4 }),
+  ];
 
   expect(fromClipboardText(toClipboardText(objects))).toEqual(objects);
 });
@@ -50,12 +35,13 @@ test("形の合わないオブジェクトと知らない kind のオブジェ�
   const text = JSON.stringify({
     format: "taleweaver/canvas-objects",
     objects: [
-      { id: "x", kind: "card", cardId: "card-1", position: { x: "0", y: 0 } },
-      { id: "y", kind: "frame", position: { x: 0, y: 0 } },
-      { kind: "card", cardId: "card-1", position: { x: 0, y: 0 } },
-      { id: "a", kind: "card", cardId: "card-1", position: { x: 5, y: 6 } },
+      { ...card("x"), position: { x: "0", y: 0 } },
+      card("zero", { count: 0 }),
+      { id: "y", kind: "unknown", position: { x: 0, y: 0 } },
+      { ...card("no-id"), id: undefined },
+      card("a", { x: 5, y: 6 }),
     ],
   });
 
-  expect(fromClipboardText(text)).toEqual([card("a", 5, 6)]);
+  expect(fromClipboardText(text)).toEqual([card("a", { x: 5, y: 6 })]);
 });
