@@ -15,7 +15,7 @@ import { useFlowPoint } from "@/features/canvas/use-flow-point";
 /** 消しゴムの半径（画面の上の px）。拡大しても縮小しても、画面の上で同じ大きさで消す。 */
 const ERASER_RADIUS = 8;
 
-/** 押したところが操作の部品なら、描き始めない。キャンバスの上のボタン（枚数・枠の名前）を押せるようにするため。 */
+/** 押したところが操作の部品なら、描き始めない。キャンバスの上のボタン（枠の名前など）を押せるようにするため。 */
 const CONTROLS = "button, input, textarea, [role=menu], .react-flow__controls, .react-flow__panel";
 
 /**

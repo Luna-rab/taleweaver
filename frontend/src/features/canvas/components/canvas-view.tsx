@@ -15,7 +15,6 @@ import "@xyflow/react/dist/style.css";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
-import { OpenCountBadges } from "@/features/canvas/components/count-badge";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
@@ -122,26 +121,25 @@ function Flow({
   const publishEditing = useEffectEvent(setEditing);
   useEffect(() => publishEditing(touchingText), [touchingText]);
 
-  const { nodes, onNodesChange, onDrag, onDragStop, select, selected, dragging } =
-    useObjectFlowNodes({
-      canvas,
-      preview,
-      others,
-      draggedByOthers,
-      locked,
-      interactive: tool === "select",
-      fading: erasing,
-      onMove: edit.move,
-      onDragOver: (moves, pointer) => {
-        onDragOver(moves, pointer);
-        setDragging(moves);
-      },
-      onDrop: (moves, pointer) => {
-        onDrop(moves, pointer);
-        // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
-        setDragging([]);
-      },
-    });
+  const { nodes, onNodesChange, onDrag, onDragStop, select, selected } = useObjectFlowNodes({
+    canvas,
+    preview,
+    others,
+    draggedByOthers,
+    locked,
+    interactive: tool === "select",
+    fading: erasing,
+    onMove: edit.move,
+    onDragOver: (moves, pointer) => {
+      onDragOver(moves, pointer);
+      setDragging(moves);
+    },
+    onDrop: (moves, pointer) => {
+      onDrop(moves, pointer);
+      // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
+      setDragging([]);
+    },
+  });
   const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
@@ -286,12 +284,6 @@ function Flow({
                 renaming={renaming}
                 onRenaming={setRenaming}
                 onSelect={(frame, shift) => selectFrame(frame.id, shift)}
-              />
-              <OpenCountBadges
-                // ドラッグしている間は置かない。閉じる動きが、カードの元の位置に残って見えるため
-                cards={dragging ? [] : canvas.cards}
-                selected={new Set(selected.map((o) => o.id))}
-                onChangeCount={edit.changeCount}
               />
               {(tool === "pen" || tool === "eraser") && (
                 <DrawingInput

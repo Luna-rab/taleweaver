@@ -12,7 +12,6 @@ import {
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type CanvasObject,
-  type Card,
   type Frame,
   interpretCanvas,
   type Text,
@@ -122,7 +121,8 @@ export function useCanvas(canvasId: CanvasId) {
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
       drop: (moves: readonly Move[], point: Position) =>
         dispatch({ kind: "drop", moves, point, locked }),
-      changeCount: (card: Card, by: 1 | -1) => dispatch({ kind: "change-count", id: card.id, by }),
+      /** カードではなく id で受ける。カードは書くたびに作り直され、渡すと全部のカードの札が描き直されるため。 */
+      changeCount: (id: CanvasObjectId, by: 1 | -1) => dispatch({ kind: "change-count", id, by }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
       /** 消しゴムでなぞった線を消す。ほかの人が触っている線は、なぞるときに外す（DrawingInput）。 */
       erase: (strokeIds: readonly CanvasObjectId[]) => dispatch({ kind: "remove", ids: strokeIds }),

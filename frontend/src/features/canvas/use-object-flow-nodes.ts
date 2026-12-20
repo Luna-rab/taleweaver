@@ -242,6 +242,5 @@ export function useObjectFlowNodes({
     onDragStop,
     select,
     selected,
-    dragging: dragging.size > 0,
   };
 }

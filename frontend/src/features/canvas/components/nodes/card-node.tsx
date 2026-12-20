@@ -55,7 +55,7 @@ export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<
       >
         <CardImage cardId={data.cardId} className="size-full rounded-[7px]" />
       </div>
-      <CountBadge count={data.count} />
+      <CountBadge id={data.id} count={data.count} open={selected} />
     </div>
   );
 }
