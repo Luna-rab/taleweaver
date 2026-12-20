@@ -1,7 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
-import { Badge } from "@/components/ui/badge";
+import { CountBadge } from "@/features/canvas/components/count-badge";
 import type { Card } from "@/features/canvas/domain/canvas/canvas";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 import { CardImage } from "@/features/catalog/components/card-image";
@@ -55,13 +55,7 @@ export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<
       >
         <CardImage cardId={data.cardId} className="size-full rounded-[7px]" />
       </div>
-      {/*
-        枚数の札。通知のバッジのように右上の角からはみ出させ、高さの真ん中をカードの上端にそろえる。
-        右上に印刷された属性のアイコンを隠しきらないため。縁の黒いカードの上でも形が分かるよう、明るい線で囲む
-      */}
-      <Badge className="absolute -top-2.5 -right-2.5 h-5 bg-black/70 px-1.75 text-sm font-semibold text-white tabular-nums ring-1 ring-white/60 backdrop-blur-[3px]">
-        ×{data.count}
-      </Badge>
+      <CountBadge count={data.count} />
     </div>
   );
 }

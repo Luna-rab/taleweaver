@@ -15,7 +15,7 @@ import "@xyflow/react/dist/style.css";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
-import { CountToolbars } from "@/features/canvas/components/count-toolbars";
+import { OpenCountBadges } from "@/features/canvas/components/count-badge";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
@@ -50,6 +50,26 @@ const nodeTypes = {
   stroke: StrokeNode,
   text: TextNode,
 } satisfies Record<CanvasObject["kind"], unknown>;
+
+/**
+ * React Flow が描く要素に当てるクラス。String.raw にするのは、Tailwind が _ を空白に読み替えないよう \_ と書くため。
+ * コンポーネントの中には書かない。React Compiler は \_ を含む String.raw のあるコンポーネントを変換せず、
+ * ほかの人のカーソルが動くたびに、キャンバス全体が描き直されるため。
+ */
+const FLOW = {
+  // ノードを並べる層で重なりを閉じ、ノードの zIndex（描く順の番号）をノードの間でだけ比べる。
+  // 閉じないと、ノードの後ろに置く ViewportPortal の中身（描いている途中の線・置いている途中のテキスト）が、
+  // zIndex が 1 以上のノードの下に隠れる
+  isolatedNodes: String.raw`[&_.react-flow\_\_nodes]:isolate`,
+  // React Flow が地に当てるつかむ手のカーソルを、持っている道具のカーソルで上書きする
+  crosshairCursor: String.raw`[&_.react-flow\_\_pane]:cursor-crosshair!`,
+  textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
+  // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
+  // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
+  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。右下の帰属表示は卓の上で目立たせない
+  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-neutral-400`,
+  controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
+};
 
 /** 置いている途中の、まだ書いていないテキスト。中身を打って欄を離れたときに書く。 */
 type NewText = { readonly id: CanvasObjectId; readonly at: Position };
@@ -181,14 +201,9 @@ function Flow({
         ref={pane}
         className={cn(
           "relative size-full",
-          // ノードを並べる層で重なりを閉じ、ノードの zIndex（描く順の番号）をノードの間でだけ比べる。
-          // 閉じないと、ノードの後ろに置く ViewportPortal の中身（描いている途中の線・置いている途中のテキスト）が、
-          // zIndex が 1 以上のノードの下に隠れる
-          String.raw`[&_.react-flow\_\_nodes]:isolate`,
-          // React Flow が地に当てるつかむ手のカーソルを、持っている道具のカーソルで上書きする
-          (tool === "pen" || tool === "eraser") &&
-            String.raw`[&_.react-flow\_\_pane]:cursor-crosshair!`,
-          tool === "text" && String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
+          FLOW.isolatedNodes,
+          (tool === "pen" || tool === "eraser") && FLOW.crosshairCursor,
+          tool === "text" && FLOW.textCursor,
         )}
         onPointerMove={(event) => setCursor(flowPoint(event))}
         onPointerLeave={() => setCursor(null)}
@@ -251,11 +266,7 @@ function Flow({
               // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
               // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
               elevateNodesOnSelect={false}
-              // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
-              // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-              // 囲んで選ぶ枠は、選んだものの線と同じ青にする。右下の帰属表示は卓の上で目立たせない
-              // （String.raw にするのは、Tailwind が _ を空白に読み替えないよう \_ と書くため）
-              className={String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-neutral-400`}
+              className={FLOW.selectionAndAttribution}
               fitView
             >
               <Background />
@@ -264,7 +275,7 @@ function Flow({
                 className={cn(
                   SCREEN_CONTROL,
                   "m-4! overflow-hidden rounded-full",
-                  String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
+                  FLOW.controlButtons,
                   "[&_svg]:max-h-3.5! [&_svg]:max-w-3.5!",
                 )}
               />
@@ -276,8 +287,10 @@ function Flow({
                 onRenaming={setRenaming}
                 onSelect={(frame, shift) => selectFrame(frame.id, shift)}
               />
-              <CountToolbars
-                cards={dragging ? [] : selected.filter((o) => o.kind === "card")}
+              <OpenCountBadges
+                // ドラッグしている間は置かない。閉じる動きが、カードの元の位置に残って見えるため
+                cards={dragging ? [] : canvas.cards}
+                selected={new Set(selected.map((o) => o.id))}
                 onChangeCount={edit.changeCount}
               />
               {(tool === "pen" || tool === "eraser") && (
