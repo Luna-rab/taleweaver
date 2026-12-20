@@ -21,7 +21,7 @@ test("線とテキストは、カードの重なり順に関わらず、どの�
   const before = raw(stroke("s", { z: 1 }), card("a", { z: 5 }));
   const canvas = interpretCanvas(before, emptyCatalog);
 
-  expect(canvas.items.map((i) => i.id)).toEqual([id("a")]);
+  expect(canvas.cards.map((c) => c.id)).toEqual([id("a")]);
   expect(canvas.drawings.map((d) => d.id)).toEqual([id("s")]);
 });
 

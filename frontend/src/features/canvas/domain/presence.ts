@@ -61,7 +61,7 @@ export function draggedBy(
 /**
  * ほかの人がドラッグしていて、自分からは触れないもの。選ぶ・動かす・押す・落とす先にする、のどれからも外す。
  * Yjs の上ではドラッグを始める前の位置にあり、見えている位置と違うので、触れると食い違うため。
- * 束や枠がドラッグされていたら、一緒に動いている中のものもロックする。
+ * 枠がドラッグされていたら、一緒に動いている中のカードもロックする。
  * ほかの人が編集しているテキストもロックする。編集中の下書きはその人の手元にだけあり、確定するまで届かないので、
  * 触ると確定したときに食い違うため。
  */
@@ -70,15 +70,9 @@ export function lockedBy(
   canvas: Canvas,
   editing: readonly (CanvasObjectId | null)[],
 ): ReadonlySet<CanvasObjectId> {
-  const moving = new Set([
+  return new Set([
     ...editing.flatMap((id) => (id === null ? [] : [id])),
     ...dragged.keys(),
     ...canvas.frames.flatMap((f) => (dragged.has(f.id) ? f.members : [])),
-  ]);
-  return new Set([
-    ...moving,
-    ...canvas.items.flatMap((i) =>
-      i.kind === "pile" && moving.has(i.id) ? i.cards.map((c) => c.id) : [],
-    ),
   ]);
 }

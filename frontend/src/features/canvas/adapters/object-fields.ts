@@ -13,10 +13,8 @@ import type { RawCanvasObject, RawObjectFields } from "@/features/canvas/domain/
 /** キャンバスの上の位置。Yjs のドキュメント・クリップボード・awareness で共通に使う。 */
 export const position = z.object({ x: z.number(), y: z.number() });
 export const objectId = z.string().transform(CanvasObjectId);
-// 重なり順を持つ前に書いたオブジェクトは、いちばん下にあるとみなす
-const stackOrder = z.number().default(0);
-// 枠を持つ前に書いたカードと束は、枠に入っていないとみなす
-const inFrame = objectId.nullable().default(null);
+/** 重なり順。 */
+const stackOrder = z.number();
 // 新しい版のクライアントが足した知らない色の線とテキストは、決まった色で描く。線ごと読み飛ばして消えないようにするため
 const ink = z.enum(INK_COLORS).catch(DEFAULT_INK);
 
@@ -30,18 +28,16 @@ const objectFields = z.discriminatedUnion("kind", [
     position,
     z: stackOrder,
     cardId: z.string().transform(CardId),
-    // 束を持つ前に書いたカードは、束に入っていないとみなす
-    pile: objectId.nullable().default(null),
-    frame: inFrame,
+    count: z.number().int().min(1),
+    frame: objectId.nullable(),
   }),
-  z.object({ kind: z.literal("pile"), position, z: stackOrder, frame: inFrame }),
   z.object({
     kind: z.literal("frame"),
     position,
     z: stackOrder,
     name: z.string(),
     // 色を持つ前に書いた枠と、新しい版のクライアントが足した知らない色は、決まった色で描く。
-    // 知らない色で枠ごと読み飛ばすと、中のものが枠から出てしまうため
+    // 知らない色で枠ごと読み飛ばすと、中のカードが枠から出てしまうため
     color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_SETTINGS.color),
     // 横の枚数と並び順を持つ前に書いた枠も、新しい枠と同じく並べる
     columns: z.number().int().min(1).nullable().catch(DEFAULT_FRAME_SETTINGS.columns),

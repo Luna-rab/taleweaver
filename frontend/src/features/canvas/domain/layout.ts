@@ -1,71 +1,48 @@
 import type { Position } from "@/features/canvas/domain/position";
 
-// カードの大きさと、束の中のカード・枠の中のものの並べ方。描く形に読み替えるときと、書く値を決めるときの両方が使う。
+// カードの大きさと、枠の中のカードの並べ方。描く形に読み替えるときと、書く値を決めるときの両方が使う。
 
 /** カードの画像は 500×700 で届き、キャンバスでは 0.3 倍で描く。 */
 export const CARD_WIDTH = 150;
 export const CARD_HEIGHT = 210;
 
-/** 束の中で、上のカードを下にずらす幅。下のカードの上端にある名前の帯が見える高さにする。 */
-export const PILE_STEP = 22;
-
-/** count 枚のカードが入った束の大きさ。1 枚ならカードの大きさ。 */
-export const pileSize = (count: number) => ({
-  width: CARD_WIDTH,
-  height: CARD_HEIGHT + (count - 1) * PILE_STEP,
-});
-
 /** 描く大きさ。 */
 export type Size = { readonly width: number; readonly height: number };
 
+export const CARD_SIZE: Size = { width: CARD_WIDTH, height: CARD_HEIGHT };
+
 /** 枠の上の、つかんで動かすところの高さ。名前と枚数の札は上の線に載せ、半分がこの中にかかる。 */
 export const FRAME_HEADER = 32;
-/** 枠の縁と中のものの間、中のもの同士の間。 */
-export const FRAME_GAP = 24;
+/**
+ * 枠の縁と中のカードの間、中のカード同士の間。上の段のカードの下に出る枚数の札（20px）と、下の段のカードの後ろで
+ * 傾けたカードの角（上に 8px）が重ならない広さにする。
+ */
+export const FRAME_GAP = 28;
 
 /**
- * 枠の中のものを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。
- * 左から columns 個ずつ並べ、行の高さはその行でいちばん高いもの（束）に合わせる。columns が null なら 1 行に並べる。
+ * 枠の中のカードを、枠が at にあるときに並べる位置と、枠の大きさ。members は並ぶ順。
+ * 左から columns 個ずつ並べる。columns が null なら 1 行に並べる。
  * 空の枠は、カード 1 枚分の場所を空けて描く。
  */
 export function frameLayout<M>(
-  members: readonly { readonly member: M; readonly size: Size }[],
+  members: readonly M[],
   at: Position,
   columns: number | null,
 ): { readonly cells: { readonly member: M; readonly position: Position }[]; readonly size: Size } {
   const limit = Math.max(1, columns ?? members.length);
-  const rows = Array.from({ length: Math.ceil(members.length / limit) }, (_, r) =>
-    members.slice(r * limit, (r + 1) * limit),
-  );
-  const heights = rows.map((row) => Math.max(...row.map((m) => m.size.height)));
-  const top = (r: number) =>
-    at.y +
-    FRAME_HEADER +
-    FRAME_GAP +
-    heights.slice(0, r).reduce((sum, h) => sum + h + FRAME_GAP, 0);
-  const widest = Math.max(1, Math.min(members.length, limit));
-  const contentHeight =
-    rows.length === 0
-      ? CARD_HEIGHT
-      : heights.reduce((sum, h) => sum + h, 0) + (rows.length - 1) * FRAME_GAP;
+  const rowCount = Math.max(1, Math.ceil(members.length / limit));
+  const columnCount = Math.max(1, Math.min(members.length, limit));
   return {
-    cells: rows.flatMap((row, r) =>
-      row.map(({ member }, c) => ({
-        member,
-        position: { x: at.x + FRAME_GAP + c * (CARD_WIDTH + FRAME_GAP), y: top(r) },
-      })),
-    ),
+    cells: members.map((member, i) => ({
+      member,
+      position: {
+        x: at.x + FRAME_GAP + (i % limit) * (CARD_WIDTH + FRAME_GAP),
+        y: at.y + FRAME_HEADER + FRAME_GAP + Math.floor(i / limit) * (CARD_HEIGHT + FRAME_GAP),
+      },
+    })),
     size: {
-      width: widest * CARD_WIDTH + (widest + 1) * FRAME_GAP,
-      height: FRAME_HEADER + contentHeight + 2 * FRAME_GAP,
+      width: FRAME_GAP + columnCount * (CARD_WIDTH + FRAME_GAP),
+      height: FRAME_HEADER + FRAME_GAP + rowCount * (CARD_HEIGHT + FRAME_GAP),
     },
   };
-}
-
-/** 束の中のカードを、束が at にあるときに描く位置。cards は下から上の順。 */
-export function memberPositions<C>(
-  cards: readonly C[],
-  at: Position,
-): { readonly card: C; readonly position: Position }[] {
-  return cards.map((card, i) => ({ card, position: { x: at.x, y: at.y + i * PILE_STEP } }));
 }

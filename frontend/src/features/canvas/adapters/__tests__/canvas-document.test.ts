@@ -9,12 +9,7 @@ import {
 } from "@/features/canvas/adapters/canvas-document";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { type CanvasChange, noChange, type ObjectPatch } from "@/features/canvas/domain/raw/change";
-import type {
-  RawCanvas,
-  RawCanvasObject,
-  RawCard,
-  RawPile,
-} from "@/features/canvas/domain/raw/raw-canvas";
+import type { RawCanvas, RawCanvasObject, RawCard } from "@/features/canvas/domain/raw/raw-canvas";
 
 const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   id: CanvasObjectId(id),
@@ -22,15 +17,7 @@ const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   cardId: CardId("card-1"),
   position: { x, y },
   z,
-  pile: null,
-  frame: null,
-});
-
-const pile = (id: string): RawPile => ({
-  id: CanvasObjectId(id),
-  kind: "pile",
-  position: { x: 0, y: 0 },
-  z: 0,
+  count: 1,
   frame: null,
 });
 
@@ -97,13 +84,13 @@ test("同じ変更で足したものは、その変更の中で書き換えら�
   expect(readRawCanvas(doc).objects).toEqual([card("a", 7, 8)]);
 });
 
-test("束と、束に入ったカードを読み書きできる", () => {
+test("カードの枚数を書き換えられる", () => {
   const doc = new Y.Doc();
 
-  add(doc, [pile("p"), card("a")]);
-  update(doc, [{ id: CanvasObjectId("a"), kind: "card", pile: CanvasObjectId("p") }]);
+  add(doc, [card("a")]);
+  update(doc, [{ id: CanvasObjectId("a"), kind: "card", count: 3 }]);
 
-  expect(readRawCanvas(doc).objects).toEqual([pile("p"), { ...card("a"), pile: "p" }]);
+  expect(readRawCanvas(doc).objects).toEqual([{ ...card("a"), count: 3 }]);
 });
 
 test("足す・書き換える・消すをまとめた変更は、1 つの変更として他人に届く", () => {
@@ -134,24 +121,15 @@ test("書く変更は、書く直前に読んだ値から決める。他人の�
 test("形の合わないオブジェクトと、知らない kind のオブジェクトは、ないとみなす", () => {
   const doc = new Y.Doc();
   const objects = doc.getMap("objects");
-  objects.set("broken", new Y.Map(Object.entries({ kind: "card", position: { x: "0", y: 0 } })));
+  objects.set(
+    "broken",
+    new Y.Map(Object.entries({ ...card("broken"), position: { x: "0", y: 0 } })),
+  );
   objects.set("future", new Y.Map(Object.entries({ kind: "frame", position: { x: 0, y: 0 } })));
-  objects.set("plain", { kind: "card", cardId: "card-1", position: { x: 0, y: 0 } });
+  objects.set("plain", card("plain"));
   add(doc, [card("a")]);
 
   expect(readRawCanvas(doc).objects.map((o) => o.id)).toEqual(["a"]);
-});
-
-test("重なり順と束を持つ前に書いたカードは、いちばん下にあり、束に入っていないとみなす", () => {
-  const doc = new Y.Doc();
-  doc
-    .getMap("objects")
-    .set(
-      "old",
-      new Y.Map(Object.entries({ kind: "card", cardId: "card-1", position: { x: 0, y: 0 } })),
-    );
-
-  expect(readRawCanvas(doc).objects).toEqual([card("old")]);
 });
 
 test("色を持たない枠と、知らない色の枠は、灰色の枠とみなす", () => {
@@ -246,18 +224,15 @@ describe("元に戻す・やり直す", () => {
     expect(readRawCanvas(doc).objects).toEqual([card("a")]);
   });
 
-  test("束を作った変更は、1 回で束を作る前に戻る", () => {
+  test("足す・書き換える・消すをまとめた変更は、1 回で元に戻る", () => {
     const doc = new Y.Doc();
     add(doc, [card("a", 0, 0, 1), card("b", 10, 0, 2)]);
     const history = createHistory(doc);
 
     writeChange(doc, {
-      add: [pile("p")],
-      update: [
-        { id: CanvasObjectId("a"), kind: "card", pile: CanvasObjectId("p") },
-        { ...move("b", 0, 22, 3), pile: CanvasObjectId("p") },
-      ],
-      remove: [],
+      add: [card("c")],
+      update: [{ id: CanvasObjectId("a"), kind: "card", count: 2 }],
+      remove: [CanvasObjectId("b")],
     });
     history.undo();
 

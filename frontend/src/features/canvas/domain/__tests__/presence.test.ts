@@ -4,7 +4,6 @@ import {
   card,
   frame,
   id,
-  pile,
   raw,
   emptyCatalog,
   text,
@@ -35,31 +34,13 @@ test("2 人が同じものをドラッグしていたら、後に並ぶ人の位
   );
 });
 
-test("ほかの人がドラッグしているものと、ドラッグしている束の中のカードをロックする", () => {
+test("ほかの人がドラッグしているものと、ドラッグしている枠の中のカードをロックする", () => {
   const canvas = interpretCanvas(
-    raw(card("a"), card("b"), pile("p"), card("c", { pile: "p" }), card("d", { z: 1, pile: "p" })),
+    raw(card("a"), frame("f"), card("b", { frame: "f" }), card("outside")),
     emptyCatalog,
   );
 
-  expect(lockedBy(draggedBy([dragging(["a", 0]), dragging(["p", 0])]), canvas, [])).toEqual(
-    new Set([id("a"), id("p"), id("c"), id("d")]),
-  );
-});
-
-test("ほかの人がドラッグしている枠の中のものと、その中の束のカードをロックする", () => {
-  const canvas = interpretCanvas(
-    raw(
-      frame("f"),
-      card("a", { frame: "f" }),
-      pile("p", { frame: "f" }),
-      card("c", { pile: "p" }),
-      card("d", { z: 1, pile: "p" }),
-      card("outside"),
-    ),
-    emptyCatalog,
-  );
-
-  expect(lockedBy(draggedBy([dragging(["f", 0])]), canvas, [])).toEqual(
-    new Set([id("f"), id("a"), id("p"), id("c"), id("d")]),
+  expect(lockedBy(draggedBy([dragging(["a", 0]), dragging(["f", 0])]), canvas, [])).toEqual(
+    new Set([id("a"), id("f"), id("b")]),
   );
 });

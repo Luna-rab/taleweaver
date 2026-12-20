@@ -5,57 +5,50 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { WHITE_GLASS } from "@/features/canvas/appearance/white-glass";
-import type { CanvasItem, Pile } from "@/features/canvas/domain/canvas/canvas";
+import type { Card } from "@/features/canvas/domain/canvas/canvas";
 
 /**
- * 選んでいるカードと束に出す、枚数を増やす・減らすボタン。ReactFlow の子に置く。
- * 枚数は束の重なりで見えるので出さない。
+ * 選んでいるカードに出す、枚数を増やす・減らすボタン。ReactFlow の子に置く。
+ * 枚数はカードの札（nodes/card-node.tsx）に出ているので、ここには出さない。
  */
 export function CountToolbars({
-  items,
-  onIncrease,
-  onDecrease,
+  cards,
+  onChangeCount,
 }: {
-  /** ボタンを出すもの。束に入っていないカードと束。 */
-  items: readonly CanvasItem[];
-  onIncrease: (item: CanvasItem) => void;
-  onDecrease: (pile: Pile) => void;
+  /** ボタンを出すカード。 */
+  cards: readonly Card[];
+  onChangeCount: (card: Card, by: 1 | -1) => void;
 }) {
-  return items.map((item) => {
-    // 1 枚のカードと、同時に編集した結果の 1 枚だけの束は、最後の 1 枚を減らさない
-    const decreasable = item.kind === "pile" && item.cards.length > 1 ? item : null;
-    return (
-      <NodeToolbar
-        key={item.id}
-        nodeId={item.id}
-        isVisible
-        // 上の端の外に置き、カードの名前を隠さない。束は下へ広げて描くので、上の端は枚数を変えても、
-        // カードが束になっても動かず、続けて押せる
-        position={Position.Top}
-        offset={8}
-        // NodeToolbar は style の z-index にノードの描く順＋1 を書く。ノードをまとめた層（z-index 2）と比べられ、
-        // 下のほうに描くものでは隠れるので、決まった値で上書きする
-        className="z-3! flex items-center gap-px"
+  return cards.map((card) => (
+    <NodeToolbar
+      key={card.id}
+      nodeId={card.id}
+      isVisible
+      // 上の端の外に置き、カードの名前を隠さない
+      position={Position.Top}
+      offset={8}
+      // NodeToolbar は style の z-index にノードの描く順＋1 を書く。ノードをまとめた層（z-index 2）と比べられ、
+      // 下のほうに描くものでは隠れるので、決まった値で上書きする
+      className="z-3! flex items-center gap-px"
+    >
+      {/* 減らせないときも隠さずに無効にする。隠すと＋だけになり、何ができるのか分かりにくい */}
+      <CountButton
+        label="1 枚減らす"
+        className="rounded-l-full pl-1"
+        disabled={card.count === 1}
+        onClick={() => onChangeCount(card, -1)}
       >
-        {/* 減らせないときも隠さずに無効にする。隠すと＋だけになり、何ができるのか分かりにくい */}
-        <CountButton
-          label="1 枚減らす"
-          className="rounded-l-full pl-1"
-          disabled={decreasable === null}
-          onClick={() => decreasable !== null && onDecrease(decreasable)}
-        >
-          <MinusIcon />
-        </CountButton>
-        <CountButton
-          label="1 枚増やす"
-          className="rounded-r-full pr-1"
-          onClick={() => onIncrease(item)}
-        >
-          <PlusIcon />
-        </CountButton>
-      </NodeToolbar>
-    );
-  });
+        <MinusIcon />
+      </CountButton>
+      <CountButton
+        label="1 枚増やす"
+        className="rounded-r-full pr-1"
+        onClick={() => onChangeCount(card, 1)}
+      >
+        <PlusIcon />
+      </CountButton>
+    </NodeToolbar>
+  ));
 }
 
 function CountButton({

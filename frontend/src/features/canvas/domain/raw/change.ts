@@ -7,7 +7,7 @@ type Fixed = "id" | "kind" | "cardId" | "points";
 
 /**
  * 1 つのオブジェクトに書く変更。書き換える欄だけを持ち、書かない欄は、他人が同時に変えても残る。
- * 種類ごとに書ける欄が決まるので、線に pile を書くといった、種類の持たない欄を渡すと型のエラーになる。
+ * 種類ごとに書ける欄が決まるので、線に count を書くといった、種類の持たない欄を渡すと型のエラーになる。
  * kind は書くときに、Yjs に持っている種類と同じかを確かめるのに使い、書き換えはしない。
  */
 type PatchOf<O> = O extends RawCanvasObject
@@ -52,8 +52,6 @@ function patchObject(o: RawCanvasObject, p: ObjectPatch): RawCanvasObject {
   switch (o.kind) {
     case "card":
       return p.kind === "card" ? merge(o, p) : o;
-    case "pile":
-      return p.kind === "pile" ? merge(o, p) : o;
     case "frame":
       return p.kind === "frame" ? merge(o, p) : o;
     case "stroke":

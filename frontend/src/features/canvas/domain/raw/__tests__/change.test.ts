@@ -21,7 +21,7 @@ test("種類の違うオブジェクトには書かない", () => {
     ...noChange,
     update: [
       { id: id("a"), kind: "frame", name: "カードに名前はない" },
-      { id: id("s"), kind: "card", pile: id("a") },
+      { id: id("s"), kind: "card", count: 2 },
     ],
   });
 

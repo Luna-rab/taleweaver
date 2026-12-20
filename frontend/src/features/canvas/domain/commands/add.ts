@@ -1,10 +1,10 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import { stackOrder } from "@/features/canvas/domain/canvas/queries";
+import { allObjects } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import { alignTopLeft, avoidOverlap } from "@/features/canvas/domain/commands/placement";
-import { tidy } from "@/features/canvas/domain/commands/shared";
+import { settle } from "@/features/canvas/domain/commands/settle";
 import { DEFAULT_FRAME_SETTINGS } from "@/features/canvas/domain/frame-settings";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
@@ -30,7 +30,7 @@ export function addCard(
       position: { x: center.x - CARD_WIDTH / 2, y: center.y - CARD_HEIGHT / 2 },
       // 重なり順は place がいちばん上に決め直す
       z: 0,
-      pile: null,
+      count: 1,
       frame: null,
     },
   ]);
@@ -67,7 +67,6 @@ function place(
   catalog: CardCatalog,
   objects: readonly RawCanvasObject[],
 ): CanvasChange {
-  const canvas = interpretCanvas(raw, catalog);
-  const placed = avoidOverlap(objects, [...canvas.frames, ...stackOrder(canvas)]);
-  return tidy(raw, catalog, { ...noChange, add: raise(placed, raw.objects) });
+  const placed = avoidOverlap(objects, allObjects(interpretCanvas(raw, catalog)));
+  return settle(raw, catalog, { ...noChange, add: raise(placed, raw.objects) });
 }

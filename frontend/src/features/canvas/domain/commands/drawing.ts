@@ -9,7 +9,7 @@ import { raise } from "@/features/canvas/domain/raw/stack-order";
 import { type InputPoint, strokeFrom } from "@/features/canvas/domain/stroke";
 import type { TextSettings } from "@/features/canvas/domain/text-settings";
 
-// ペンの線とテキストを置き、テキストを書き換える操作。どちらも枠や束に入らないので、後片付け（tidy）は要らない。
+// ペンの線とテキストを置き、テキストを書き換える操作。どちらも枠に入らないので、枠の中の位置の書き直し（settle）は要らない。
 
 /** 描いた線を 1 本置く。いちばん上に重ねる。点がなければ何もしない。 */
 export function addStroke(

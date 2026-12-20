@@ -24,14 +24,13 @@ import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
-import { PileNode } from "@/features/canvas/components/nodes/pile-node";
 import { StrokeNode } from "@/features/canvas/components/nodes/stroke-node";
 import { TextNode } from "@/features/canvas/components/nodes/text-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
 import { TextEditor } from "@/features/canvas/components/text-editor";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
-import { cardAt, topLevelObjects } from "@/features/canvas/domain/canvas/queries";
+import { allObjects } from "@/features/canvas/domain/canvas/queries";
 import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
@@ -42,13 +41,11 @@ import { useDrawingTool } from "@/features/canvas/use-drawing-tool";
 import { useDrop } from "@/features/canvas/use-drop";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
-import { useOpenPile } from "@/features/canvas/use-open-pile";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
 
 /** 描くものの kind ごとに描くコンポーネント。 */
 const nodeTypes = {
   card: CardNode,
-  pile: PileNode,
   frame: FrameNode,
   stroke: StrokeNode,
   text: TextNode,
@@ -76,7 +73,6 @@ function Flow({
   canvas,
   draggedByOthers,
   locked,
-  gatherable,
   dropPreview,
   edit,
   // presence をまるごと関数に閉じ込めない。ほかの人が動くたびに presence は作り直されるので、
@@ -89,7 +85,6 @@ function Flow({
   const pane = useRef<HTMLDivElement>(null);
   const shortcuts = useCanvasShortcuts(pane);
 
-  const { openPile, open: openPileOf, close: closePile } = useOpenPile(canvas, shortcuts);
   const { preview, onDragOver, onDrop } = useDrop({ dropPreview, edit });
   const drawing = useDrawingTool(shortcuts);
   const { tool, setTool } = drawing;
@@ -111,7 +106,6 @@ function Flow({
     useObjectFlowNodes({
       canvas,
       preview,
-      openPile,
       others,
       draggedByOthers,
       locked,
@@ -131,7 +125,7 @@ function Flow({
   const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
-  useHotkeys("mod+a", () => select(topLevelObjects(canvas).map((o) => o.id)), shortcuts);
+  useHotkeys("mod+a", () => select(allObjects(canvas).map((o) => o.id)), shortcuts);
   const selectedTexts = selected.filter((o) => o.kind === "text");
 
   /** テキストを持っているとき、押したところに新しいテキストを置き、すぐ打てるようにする。 */
@@ -218,23 +212,15 @@ function Flow({
               // onSelectionDragStop にも渡すと、1 回のドラッグを 2 回書いてしまう
               onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
               onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
-              onNodeDoubleClick={(event, node) => {
+              onNodeDoubleClick={(_, node) => {
                 // 枠の上の線の帯をダブルクリックしたら、名前を変える
                 if (node.type === "frame") setRenaming(node.data.id);
                 if (node.type === "text") setEditingText(node.data.id);
-                if (node.type !== "pile") return;
-                // 束を開き、ダブルクリックした位置のカードを選ぶ
-                openPileOf(node.data.id);
-                const card = cardAt(node.data, flowPoint(event));
-                if (card !== undefined) select([card.id]);
               }}
               onNodeClick={(event, node) => {
-                // 開いている束の外を押したら閉じる
-                if (node.parentId !== openPile) closePile();
                 if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
               }}
               onPaneClick={(event) => {
-                closePile();
                 if (tool === "text" && newText === null) placeText(event);
               }}
               // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
@@ -251,7 +237,7 @@ function Flow({
               }}
               // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
               deleteKeyCode={null}
-              // ダブルクリックは束を開くのに使う
+              // ダブルクリックは、枠の名前とテキストの中身を変えるのに使う
               zoomOnDoubleClick={false}
               // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
               // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）。
@@ -288,25 +274,11 @@ function Flow({
                 locked={locked}
                 renaming={renaming}
                 onRenaming={setRenaming}
-                onSelect={(frame, shift) => {
-                  closePile();
-                  selectFrame(frame.id, shift);
-                }}
+                onSelect={(frame, shift) => selectFrame(frame.id, shift)}
               />
               <CountToolbars
-                items={
-                  dragging ? [] : canvas.items.filter((i) => selected.some((o) => o.id === i.id))
-                }
-                onIncrease={edit.increase}
-                onDecrease={(pile) => {
-                  // 2 枚の束は 1 枚のカードに戻り、束は消える。選択の中の束を残るカードに入れ替え、ボタンを出したままにする
-                  if (pile.cards.length === 2)
-                    select([
-                      ...selected.map((o) => o.id).filter((id) => id !== pile.id),
-                      pile.cards[0].id,
-                    ]);
-                  edit.decrease(pile);
-                }}
+                cards={dragging ? [] : selected.filter((o) => o.kind === "card")}
+                onChangeCount={edit.changeCount}
               />
               {(tool === "pen" || tool === "eraser") && (
                 <DrawingInput
@@ -362,13 +334,7 @@ function Flow({
         switch (menuTarget.kind) {
           case "object":
             return (
-              <ObjectMenu
-                items={selected}
-                gatherable={gatherable(selected)}
-                onCopy={copy}
-                onGather={edit.gather}
-                onRemove={edit.remove}
-              />
+              <ObjectMenu onCopy={() => copy(selected)} onRemove={() => edit.remove(selected)} />
             );
           case "pane":
             // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる

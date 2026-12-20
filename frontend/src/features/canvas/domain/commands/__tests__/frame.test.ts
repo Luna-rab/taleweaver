@@ -5,8 +5,6 @@ import {
   frame,
   framed,
   id,
-  newIds,
-  pile,
   raw,
   catalogOf,
   emptyCatalog,
@@ -14,7 +12,6 @@ import {
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { renameFrame, setFrameColumns, sortFrame } from "@/features/canvas/domain/commands/frame";
 import { drop, dropPreview } from "@/features/canvas/domain/commands/move";
-import { increase } from "@/features/canvas/domain/commands/pile";
 import { CARD_HEIGHT, CARD_WIDTH, FRAME_GAP, FRAME_HEADER } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 import { applyChange, type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
@@ -65,7 +62,7 @@ const sortOf = (before: RawCanvas, change: CanvasChange) =>
   interpretCanvas(applyChange(before, change), catalog).frames[0].sort;
 
 describe("名前順の枠に離す", () => {
-  test("外から入れたものは、離した位置によらず名前の位置に入り、名前順のまま", () => {
+  test("外から入れたカードは、離した位置によらず名前の位置に入り、名前順のまま", () => {
     const before = nameBoard();
 
     const change = dropAt(before, "x", cell(2, 20), catalog);
@@ -74,7 +71,7 @@ describe("名前順の枠に離す", () => {
     expect(sortOf(before, change)).toBe("name");
   });
 
-  test("中のものを手で並べ替えると、並べ替えた後の並びのまま手で並べた順になる", () => {
+  test("中のカードを手で並べ替えると、並べ替えた後の並びのまま手で並べた順になる", () => {
     const before = nameBoard();
 
     const change = dropAt(before, "a", cell(0, -20), catalog);
@@ -84,7 +81,7 @@ describe("名前順の枠に離す", () => {
     expect(sortOf(before, change)).toBe("custom");
   });
 
-  test("中のものと外のものを一緒に入れても、中のものの並びが変わらなければ名前順のまま", () => {
+  test("中のカードと外のカードを一緒に入れても、中のカードの並びが変わらなければ名前順のまま", () => {
     const before = nameBoard();
 
     // 中の a を元の場所に、外の x をその右に一緒に離す
@@ -103,7 +100,7 @@ describe("名前順の枠に離す", () => {
     expect(framed(before, change, catalog)).toEqual({ f: ["b", "x", "c", "a"] });
   });
 
-  test("中のものを元の場所に離しても、名前順のまま", () => {
+  test("中のカードを元の場所に離しても、名前順のまま", () => {
     const before = nameBoard();
 
     expect(sortOf(before, dropAt(before, "a", cell(2), catalog))).toBe("name");
@@ -171,23 +168,6 @@ describe("離したものを枠に入れる", () => {
     expect(f.size.width).toBe(4 * CARD_WIDTH + 5 * FRAME_GAP);
   });
 
-  test("枠をカードの上に落としても、枠を動かす", () => {
-    const before = raw(frame("f", { x: 2000 }), card("x"));
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("f"), to: { x: 0, y: 0 } }],
-      { x: 50, y: 20 },
-      nothingLocked,
-    );
-
-    expect(applyChange(before, change).objects.find((o) => o.id === "f")?.position).toEqual({
-      x: 0,
-      y: 0,
-    });
-  });
-
   test("枠の外に落とすと、枠から出して落とした位置に置く", () => {
     const before = board();
 
@@ -204,36 +184,6 @@ describe("離したものを枠に入れる", () => {
       position: { x: 3000, y: 0 },
       frame: null,
     });
-  });
-
-  test("枠の中のカードの枚数を増やすと、そのカードのいたマスに束を作る", () => {
-    const before = board();
-
-    // 足したカードが p1、作った束が p2
-    const change = increase(before, emptyCatalog, id("b"), newIds());
-
-    expect(framed(before, change)).toEqual({ f: ["a", "p2", "c"] });
-  });
-
-  test("束の中のカードを出して 1 枚になった束は、枠の中の束のいたマスで、ただのカードに戻る", () => {
-    const before = raw(
-      frame("f"),
-      card("a", { z: 1, frame: "f" }),
-      pile("p", { z: 2, frame: "f" }),
-      card("p-bottom", { pile: "p" }),
-      card("p-top", { z: 1, pile: "p" }),
-      card("c", { z: 3, frame: "f" }),
-    );
-
-    const change = drop(
-      before,
-      emptyCatalog,
-      [{ id: id("p-top"), to: { x: 3000, y: 0 } }],
-      { x: 3050, y: 50 },
-      nothingLocked,
-    );
-
-    expect(framed(before, change)).toEqual({ f: ["a", "p-bottom", "c"] });
   });
 
   test("枠は枠に入れず、落とした位置に動かす", () => {
@@ -283,7 +233,7 @@ describe("枠の設定を変える", () => {
     expect(framed(before, change)).toEqual({ f: [id("b"), id("a")] });
   });
 
-  test("横の枚数を変えると、中のものの position も並べ直した位置に書き直す", () => {
+  test("横の枚数を変えると、中のカードの position も並べ直した位置に書き直す", () => {
     const before = raw(frame("f"), card("a", { frame: "f" }), card("b", { z: 1, frame: "f" }));
 
     const after = applyChange(before, setFrameColumns(before, emptyCatalog, id("f"), 1));
