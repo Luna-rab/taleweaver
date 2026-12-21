@@ -1,6 +1,6 @@
 {
   "common": {
-    "loading": "Loading…",
+    "loading": "Loading",
     "retry": "Try again",
     "rename": "Rename",
     "delete": "Delete",
@@ -55,7 +55,6 @@
     "deleteWarning": "The cards on it will be deleted too. This can’t be undone."
   },
   "canvas": {
-    "connecting": "Connecting…",
     "loadError": "Couldn’t load the cards on this canvas.",
     "controls": "View controls",
     "zoomIn": "Zoom in",

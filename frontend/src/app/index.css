@@ -5,6 +5,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  /* 読み込み中の「…」の点を、左から順に濃くする */
+  --animate-loading-dot: loading-dot 1.2s ease-in-out infinite;
+  @keyframes loading-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.2;
+    }
+    30% {
+      opacity: 1;
+    }
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", sans-serif;

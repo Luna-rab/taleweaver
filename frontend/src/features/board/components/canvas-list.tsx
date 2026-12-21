@@ -6,11 +6,12 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { LoadingRegion } from "@/components/loading";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import {
   ContextMenu,
@@ -39,9 +40,11 @@ import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import { canvasPath } from "@/features/board/canvas-path";
 import {
@@ -57,9 +60,22 @@ import { cn } from "@/lib/utils";
 
 type Canvas = Board["canvases"][number];
 
+const HEADER = "flex-row items-center gap-1 pt-3";
+
 /**
- * ボードの名前と、キャンバスの一覧を、画面の左に開閉できるサイドバーとして描く。SidebarProvider の中に置く。
+ * 画面の左に開閉できるサイドバー。中に CanvasList か CanvasListSkeleton を置く。SidebarProvider の中に置く。
  * shadcn の Sidebar は画面の上端から下端まで固定で置くので、ヘッダーの高さ（Layout の --header-height）だけ下げる。
+ */
+export function CanvasListSidebar({ children }: { children: ReactNode }) {
+  return (
+    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
+      {children}
+    </Sidebar>
+  );
+}
+
+/**
+ * ボードの名前と、キャンバスの一覧。CanvasListSidebar の中に置く。
  * 押すとそのキャンバスを開き、ドラッグで並べ替え、右クリックか「…」でメニューを開く。
  * 足す・写すと、できたキャンバスを開く。開いているキャンバスを削除すると、その後ろ（なければ前）のキャンバスを開く。
  */
@@ -96,8 +112,8 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
   };
 
   return (
-    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
-      <SidebarHeader className="flex-row items-center gap-1 pt-3">
+    <>
+      <SidebarHeader className={HEADER}>
         {/* 左端を、下のキャンバスの見出しと名前にそろえる */}
         <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-neutral-900">
           {board.name}
@@ -176,7 +192,7 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
           if (confirming !== null) removeCanvas(confirming);
         }}
       />
-    </Sidebar>
+    </>
   );
 }
 
@@ -338,10 +354,37 @@ function CanvasMenuItems({
   );
 }
 
+/** ボードを読み終えるまで、CanvasList と同じ形で、名前とキャンバスの一覧の代わりに出す。CanvasListSidebar の中に置く。 */
+export function CanvasListSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <LoadingRegion className="contents">
+      <SidebarHeader className={HEADER}>
+        <Skeleton className="mx-2 h-5 w-32" />
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("canvasList.title")}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {Array.from({ length: 3 }, (_, i) => (
+                <SidebarMenuItem key={i}>
+                  <SidebarMenuSkeleton />
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+    </LoadingRegion>
+  );
+}
+
 /**
  * サイドバーを閉じている間、キャンバスの左上に出す、サイドバーを開くボタン。キャンバスの上に重ねて置く。
  * 開閉のボタンはサイドバーの中にあり、閉じると見えなくなるため。
  */
+
 export function CanvasListOpener() {
   const { t } = useTranslation();
   const { state, isMobile, toggleSidebar } = useSidebar();

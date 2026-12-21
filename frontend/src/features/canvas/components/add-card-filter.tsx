@@ -3,6 +3,7 @@ import { SearchIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LoadingRegion } from "@/components/loading";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Combobox,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   type MatchField,
@@ -83,6 +85,20 @@ export function AddCardFilterFields() {
         <IllustratorField />
       </Section>
     </div>
+  );
+}
+
+/** 選択肢を読み終えるまで、AddCardFilterFields と同じ並びで、見出しと欄の代わりに出す。 */
+export function AddCardFilterFieldsSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-4">
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className="flex flex-col gap-1.5">
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ))}
+    </LoadingRegion>
   );
 }
 
