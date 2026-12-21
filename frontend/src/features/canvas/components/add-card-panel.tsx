@@ -16,7 +16,9 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useSidePanelElement } from "@/components/use-side-panel-element";
 import { AddCardFilterFields } from "@/features/canvas/components/add-card-filter";
+import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
+import { useCarryCard } from "@/features/canvas/use-carry-card";
 import { CardImage } from "@/features/catalog/components/card-image";
 import { CardSearch } from "@/features/catalog/components/card-search";
 import { CardSearchEmpty, CardSearchItem } from "@/features/catalog/components/card-search-list";
@@ -35,6 +37,12 @@ import {
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
 import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
+
+type CarryProps = {
+  /** カードをドラッグしているか。 */
+  carrying: boolean;
+  onCarryStart: ReturnType<typeof useCarryCard>["start"];
+};
 
 /**
  * タイル 1 枚の幅とタイルの間（px）。Tile の w-45 と、行の gap-3 にそろえる。
@@ -67,6 +75,8 @@ function useColumns(element: RefObject<HTMLElement | null>) {
 /**
  * 右のパネルの「カードを追加」の中身。上に検索欄、下に結果を並べ、結果だけをスクロールする。
  * 矢印キーでカードを選び、Enter かクリックで、開いているキャンバスの見えている範囲の中央に置く。
+ * キャンバスへドラッグすれば、離した位置に置く。ドラッグしている間は、キャンバスの上と同じ大きさのカードを
+ * カーソルに付けて描く。
  * キャンバスを開いていない（読み込み中・読めなかった）ときは、選んでも何もしない。検索欄と結果は消さない。
  * キャンバスを替えるたびに一瞬置けなくなるので、消すと打った言葉が消え、注意書きを出すとちらつくため。
  * 読めなかったことは、キャンバスの側がエラーの表示で知らせる。
@@ -74,6 +84,7 @@ function useColumns(element: RefObject<HTMLElement | null>) {
 export function AddCardPanel() {
   const { t } = useTranslation();
   const placeCard = usePlaceCard();
+  const carry = useCarryCard();
   // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
   // 結果をポインターで押すと false
   const [smoothScroll, setSmoothScroll] = useState(false);
@@ -222,7 +233,11 @@ export function AddCardPanel() {
                     <CardSearchEmpty>
                       <p>{t("cardSearch.notFound")}</p>
                     </CardSearchEmpty>
-                    <Tiles columns={columns} />
+                    <Tiles
+                      columns={columns}
+                      carrying={carry.carrying !== null}
+                      onCarryStart={carry.start}
+                    />
                     <CardSearchMore className="py-2 text-center">
                       {t("common.loading")}
                     </CardSearchMore>
@@ -233,6 +248,7 @@ export function AddCardPanel() {
           </div>
         </div>
       </SearchAutocomplete>
+      {carry.carrying !== null && <CarriedCardCursor carrying={carry.carrying} />}
     </CardSearch>
   );
 }
@@ -308,7 +324,7 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
 /**
  * 結果を columns 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
  */
-function Tiles({ columns }: { columns: number }) {
+function Tiles({ columns, ...carry }: { columns: number } & CarryProps) {
   const { loading } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, row) =>
@@ -323,7 +339,7 @@ function Tiles({ columns }: { columns: number }) {
       {rows.map((row) => (
         <Autocomplete.Row key={row[0]!.id} className="flex gap-3">
           {row.map((card) => (
-            <Tile key={card.id} card={card} />
+            <Tile key={card.id} card={card} {...carry} />
           ))}
         </Autocomplete.Row>
       ))}
@@ -334,10 +350,16 @@ function Tiles({ columns }: { columns: number }) {
 /**
  * カード 1 枚のタイル。部品に分け、続きを読み足したときに、読み終えたタイルを React Compiler が描き直さないようにする。
  * 載せたまま少し待つと、大きな画像を右のパネルの左（キャンバスの上）に出す。小さいと文が読めないため。
+ * カードをドラッグしている間は出さない。キャンバスに置く位置を隠すため。
  */
-function Tile({ card }: { card: CardSearchResult["items"][number] }) {
+function Tile({
+  card,
+  carrying,
+  onCarryStart,
+}: { card: CardSearchResult["items"][number] } & CarryProps) {
   const trigger = useRef<HTMLDivElement>(null);
   const panel = useSidePanelElement();
+  const [preview, setPreview] = useState(false);
   // 大きな画像は、横はパネル（タブの帯を含む枠）の左端に、縦はこのタイルにそろえる。
   // タイルの横に出すと、同じパネルのほかの列とタブの帯を覆うため
   const anchor = {
@@ -353,10 +375,11 @@ function Tile({ card }: { card: CardSearchResult["items"][number] }) {
       // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
       // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
       className="group/tile flex w-45 shrink-0 scroll-mt-3 scroll-mb-16 cursor-pointer rounded-lg p-1 outline-none"
+      onPointerDown={(event) => onCarryStart(card.id, event)}
     >
       {/* マウスのボタンか Enter を押している間は中身を縮め、離すと戻す */}
       <div className="flex w-full flex-col items-center gap-1 transition-transform duration-100 ease-out group-active/tile:scale-95 in-data-enter-held:group-data-highlighted/tile:scale-95 motion-reduce:transition-none">
-        <HoverCard>
+        <HoverCard open={preview && !carrying} onOpenChange={setPreview}>
           <HoverCardTrigger
             delay={300}
             // 隣のタイルへ移ったとき、前の画像を残さずすぐ替える

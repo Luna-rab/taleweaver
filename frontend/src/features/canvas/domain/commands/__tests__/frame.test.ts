@@ -5,6 +5,7 @@ import {
   frame,
   framed,
   id,
+  moving,
   raw,
   catalogOf,
   emptyCatalog,
@@ -37,7 +38,13 @@ const cell = (column: number, dx = 0) => ({
 
 /** name のカードを、左上が at に来るようにつかんで離す。 */
 const dropAt = (before: RawCanvas, name: string, at: Position, catalog = emptyCatalog) =>
-  drop(before, catalog, [{ id: id(name), to: at }], { x: at.x + 20, y: at.y + 20 }, nothingLocked);
+  drop(
+    before,
+    catalog,
+    moving({ id: id(name), to: at }),
+    { x: at.x + 20, y: at.y + 20 },
+    nothingLocked,
+  );
 
 /** 隣のカードの中心まで、端が届くのに動かす距離。 */
 const toNeighbourCenter = FRAME_GAP + CARD_WIDTH / 2;
@@ -88,10 +95,7 @@ describe("名前順の枠に離す", () => {
     const change = drop(
       before,
       catalog,
-      [
-        { id: id("a"), to: cell(2) },
-        { id: id("x"), to: cell(3) },
-      ],
+      moving({ id: id("a"), to: cell(2) }, { id: id("x"), to: cell(3) }),
       { x: cell(2).x + 20, y: cell(2).y + 20 },
       nothingLocked,
     );
@@ -158,7 +162,7 @@ describe("離したものを枠に入れる", () => {
     const preview = dropPreview(
       before,
       emptyCatalog,
-      [{ id: id("x"), to: at }],
+      moving({ id: id("x"), to: at }),
       { x: at.x + 20, y: at.y + 20 },
       nothingLocked,
     );
@@ -174,7 +178,7 @@ describe("離したものを枠に入れる", () => {
     const change = drop(
       before,
       emptyCatalog,
-      [{ id: id("b"), to: { x: 3000, y: 0 } }],
+      moving({ id: id("b"), to: { x: 3000, y: 0 } }),
       { x: 3050, y: 50 },
       nothingLocked,
     );
@@ -192,7 +196,7 @@ describe("離したものを枠に入れる", () => {
     const change = drop(
       before,
       emptyCatalog,
-      [{ id: id("g"), to: cell(0, 10) }],
+      moving({ id: id("g"), to: cell(0, 10) }),
       cell(0, 10),
       nothingLocked,
     );
@@ -208,7 +212,7 @@ describe("離したものを枠に入れる", () => {
     const change = drop(
       before,
       emptyCatalog,
-      [{ id: id("x"), to: cell(1, 10) }],
+      moving({ id: id("x"), to: cell(1, 10) }),
       cell(1, 10),
       new Set([id("f")]),
     );

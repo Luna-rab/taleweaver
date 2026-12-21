@@ -4,6 +4,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
+  useReactFlow,
   ViewportPortal,
 } from "@xyflow/react";
 import { cn } from "cn";
@@ -16,6 +17,7 @@ import "@xyflow/react/dist/style.css";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
+import type { CardId } from "@/domain/value-objects/card-id";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
@@ -31,6 +33,7 @@ import { TextEditor } from "@/features/canvas/components/text-editor";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CanvasObject } from "@/features/canvas/domain/canvas/canvas";
 import { allObjects } from "@/features/canvas/domain/canvas/queries";
+import type { Dragged } from "@/features/canvas/domain/commands/move";
 import type { Position } from "@/features/canvas/domain/position";
 import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
@@ -81,6 +84,15 @@ type NewText = { readonly id: CanvasObjectId; readonly at: Position };
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
 /** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
+/**
+ * 右のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
+ */
+const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
+  kind: "card",
+  id,
+  cardId,
+});
+
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
   const { t } = useTranslation();
   const opened = useCanvas(canvasId);
@@ -107,10 +119,11 @@ function Flow({
 }: OpenedCanvas) {
   const { t } = useTranslation();
   const flowPoint = useFlowPoint();
+  const { getZoom } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
   const shortcuts = useCanvasShortcuts(pane);
 
-  const { preview, onDragOver, onDrop } = useDrop({ dropPreview, edit });
+  const { preview, onDragOver, onDragCancel, onDrop } = useDrop({ dropPreview, edit });
   const drawing = useDrawingTool(shortcuts);
   const { tool, setTool } = drawing;
   const [erasing, setErasing] = useState<ReadonlySet<CanvasObjectId>>(new Set());
@@ -137,11 +150,11 @@ function Flow({
     fading: erasing,
     onMove: edit.move,
     onDragOver: (moves, pointer) => {
-      onDragOver(moves, pointer);
+      onDragOver({ kind: "objects", moves }, pointer);
       setDragging(moves);
     },
     onDrop: (moves, pointer) => {
-      onDrop(moves, pointer);
+      onDrop({ kind: "objects", moves }, pointer);
       // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
       setDragging([]);
     },
@@ -179,13 +192,33 @@ function Flow({
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
 
-  // 右のパネルの「カードを追加」から、見えている範囲の中央にカードの中心が来るように置く
-  useProvideCardPlacement((cardId) => {
-    const rect = pane.current!.getBoundingClientRect();
-    edit.addCard(
-      cardId,
-      flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
-    );
+  /** 右のパネルから持ってきたカードを、pointer の位置で離せるか。キャンバスの外とパネルの上では離せない。 */
+  const overPane = (pointer: Pointer) => {
+    // カーソルに付けたカード（CarriedCardCursor）はマウスを素通りさせるので、その下にあるものが返る
+    const under = document.elementFromPoint(pointer.clientX, pointer.clientY);
+    return under !== null && pane.current!.contains(under);
+  };
+  // 右のパネルの「カードを追加」からカードを置く
+  useProvideCardPlacement({
+    // 見えている範囲の中央にカードの中心が来るように置く
+    place: (cardId) => {
+      const rect = pane.current!.getBoundingClientRect();
+      edit.addCard(
+        cardId,
+        flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
+      );
+    },
+    zoom: getZoom,
+    dragOver: (cardId, pointer) =>
+      overPane(pointer) ? onDragOver(carried(cardId), pointer) : onDragCancel(),
+    drop: (cardId, pointer) => {
+      if (!overPane(pointer)) return onDragCancel();
+      const id = newCanvasObjectId();
+      onDrop(carried(cardId, id), pointer);
+      // 貼り付けたときと同じく、置いたカードを選ぶ。続けて動かしたり、枚数を変えたりするため
+      select([id]);
+    },
+    cancel: onDragCancel,
   });
 
   return (

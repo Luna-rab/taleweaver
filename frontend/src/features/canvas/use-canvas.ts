@@ -11,13 +11,15 @@ import {
 } from "@/features/canvas/adapters/canvas-document";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
+  type Canvas,
   type CanvasObject,
   type Frame,
   interpretCanvas,
   type Text,
 } from "@/features/canvas/domain/canvas/canvas";
-import { type Command, decide } from "@/features/canvas/domain/commands/command";
-import { dropPreview } from "@/features/canvas/domain/commands/move";
+import { frameAt } from "@/features/canvas/domain/canvas/queries";
+import { cardsAddedBy, type Command, decide } from "@/features/canvas/domain/commands/command";
+import { type Dragged, dropPreview } from "@/features/canvas/domain/commands/move";
 import type { FrameColor, FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
 import type { Move, Position } from "@/features/canvas/domain/position";
@@ -29,6 +31,12 @@ import { cachedCardCatalog, cardIdsOf, useCardCatalog } from "@/features/canvas/
 import { usePresence } from "@/features/canvas/use-presence";
 import { loadCards } from "@/features/catalog/use-card";
 import { type Awareness, openDocument } from "@/infrastructure/collab/collab";
+
+/** command を raw に当てるときに要るカード。置いてあるカードと、command が足すカード。 */
+const cardsNeeded = (raw: RawCanvas, command: Command) => [
+  ...cardIdsOf(raw),
+  ...cardsAddedBy(command),
+];
 
 /**
  * キャンバスの中身を collab から読み、書いた変更を他人に送る。サーバーと最初に同期し終えるまでは null を返す。
@@ -62,7 +70,8 @@ export function useCanvas(canvasId: CanvasId) {
       // 読み込み中の表示に替えると、ボード全体が消え、見ている場所と選んだものも失うため。
       // 読み終えたカードだけのときは transition にしない。自分の操作は、離したときなどに同時に変える
       // 画面の状態（ドラッグ中の表示など）と同じ描画で出さないと、一瞬、操作の前の位置に戻って見える
-      if (cachedCardCatalog(client, raw) === null) startTransition(() => setOpened(next));
+      if (cachedCardCatalog(client, cardIdsOf(raw)) === null)
+        startTransition(() => setOpened(next));
       else setOpened(next);
     });
     return () => {
@@ -77,12 +86,14 @@ export function useCanvas(canvasId: CanvasId) {
   const dispatch = (command: Command): void => {
     // 枠の中の並びはカードの名前で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
     // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。決めるのを待たずに名前がないと
-    // みなすと、名前順の枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう
+    // みなすと、名前順の枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう。
+    // 右のパネルから足すカードも読んでおく（cardsAddedBy）
     const latest = readRawCanvas(doc);
-    const latestCatalog = cachedCardCatalog(client, latest);
+    const cardIds = cardsNeeded(latest, command);
+    const latestCatalog = cachedCardCatalog(client, cardIds);
     if (latestCatalog === null) {
       // 読めなかったときは書かない。読めなかったことは、同じカードを読む描画の側がエラーの画面に出す
-      loadCards(client, cardIdsOf(latest)).then(
+      loadCards(client, cardIds).then(
         () => dispatch(command),
         () => {},
       );
@@ -102,9 +113,16 @@ export function useCanvas(canvasId: CanvasId) {
     canvas,
     draggedByOthers,
     locked,
-    /** ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。 */
-    dropPreview: (moves: readonly Move[], point: Position) =>
-      dropPreview(raw, catalog, moves, point, locked),
+    /**
+     * ドラッグしているものを今 point で離したときのキャンバス。書かずに、見せるのだけに使う。
+     * 持ってきたカードが枠の上にないときは null。置いてもほかのものの描き方は変わらず、動くたびに描き直さずに済むため。
+     */
+    dropPreview: (dragged: Dragged, point: Position): Canvas | null => {
+      if (dragged.kind === "card" && frameAt(canvas, point, locked) === undefined) return null;
+      // 持ってきたカードは、右のパネルが検索の結果を読んだときにキャッシュに入っている
+      const needed = cardsNeeded(raw, { kind: "drop", dragged, point, locked });
+      return dropPreview(raw, cachedCardCatalog(client, needed) ?? catalog, dragged, point, locked);
+    },
     edit: {
       addCard: (cardId: CardId, center: Position) => dispatch({ kind: "add-card", cardId, center }),
       addFrame: (at: Position, name: string) => dispatch({ kind: "add-frame", at, name }),
@@ -119,8 +137,8 @@ export function useCanvas(canvasId: CanvasId) {
       paste: (objects: readonly RawCanvasObject[], at: Position | null) =>
         dispatch({ kind: "paste", objects, at }),
       move: (moves: readonly Move[]) => dispatch({ kind: "move", moves }),
-      drop: (moves: readonly Move[], point: Position) =>
-        dispatch({ kind: "drop", moves, point, locked }),
+      drop: (dragged: Dragged, point: Position) =>
+        dispatch({ kind: "drop", dragged, point, locked }),
       /** カードではなく id で受ける。カードは書くたびに作り直され、渡すと全部のカードの札が描き直されるため。 */
       changeCount: (id: CanvasObjectId, by: 1 | -1) => dispatch({ kind: "change-count", id, by }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
