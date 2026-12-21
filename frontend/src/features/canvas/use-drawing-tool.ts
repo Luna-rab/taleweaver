@@ -20,12 +20,14 @@ export const TOOL_KEYS = {
 export const PEN_WIDTHS = [2, 4, 8, 16] as const;
 
 /**
- * 持っている道具と、ペンとテキストに使う色・太さ・文字の大きさ。自分の画面だけの状態で、ほかの人には配らない。
+ * 持っている道具と、ペンの色・太さ、テキストの色・文字の大きさ。自分の画面だけの状態で、ほかの人には配らない。
  * キーで持ち替える。
  */
 export function useDrawingTool(shortcuts: CanvasShortcuts) {
   const [tool, setTool] = useState<Tool>("select");
-  const [ink, setInk] = useState<InkColor>(DEFAULT_INK);
+  // ペンとテキストで色を分ける。共有すると、ペンを持ち替えただけで次に打つテキストの色まで変わるため
+  const [penInk, setPenInk] = useState<InkColor>(DEFAULT_INK);
+  const [textInk, setTextInk] = useState<InkColor>(DEFAULT_INK);
   const [penWidth, setPenWidth] = useState<number>(4);
   const [fontSize, setFontSize] = useState<number>(DEFAULT_TEXT_STYLE.fontSize);
 
@@ -36,7 +38,18 @@ export function useDrawingTool(shortcuts: CanvasShortcuts) {
   // 描いている途中や置く場所を選んでいる途中でやめるときは、選ぶ道具に戻す
   useHotkeys("escape", () => setTool("select"), shortcuts);
 
-  return { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize };
+  return {
+    tool,
+    setTool,
+    penInk,
+    setPenInk,
+    textInk,
+    setTextInk,
+    penWidth,
+    setPenWidth,
+    fontSize,
+    setFontSize,
+  };
 }
 
 export type DrawingTool = ReturnType<typeof useDrawingTool>;

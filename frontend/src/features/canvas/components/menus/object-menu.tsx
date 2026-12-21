@@ -8,13 +8,12 @@ import {
   ContextMenuSeparator,
   ContextMenuShortcut,
 } from "@/components/ui/context-menu";
-import { WHITE_GLASS_MENU } from "@/features/canvas/appearance/white-glass";
 
 /** キャンバスで選んでいるものを右クリックしたときのメニューの中身。ContextMenu の中に置く。 */
 export function ObjectMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => void }) {
   const { t } = useTranslation();
   return (
-    <ContextMenuContent className={WHITE_GLASS_MENU}>
+    <ContextMenuContent>
       <ContextMenuItem onClick={onCopy}>
         <CopyIcon />
         {t("canvas.copy")}
