@@ -1,10 +1,12 @@
 import { cn } from "cn";
+import { SquareDashedIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { LoadingRegion } from "@/components/loading";
+import { StatusMessage } from "@/components/status-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +30,12 @@ export function BoardList() {
     <div className="flex flex-col gap-4">
       <CreateBoardForm />
       {page.total === 0 ? (
-        <p className="text-muted-foreground">{t("board.empty")}</p>
+        <StatusMessage
+          icon={SquareDashedIcon}
+          title={t("board.empty.title")}
+          description={t("board.empty.description")}
+          variant="outline"
+        />
       ) : (
         <ul className="divide-y rounded-lg border">
           {page.items.map((board) => (

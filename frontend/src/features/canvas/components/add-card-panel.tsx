@@ -1,10 +1,11 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { SearchIcon, SearchXIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
 import { Loading, LoadingRegion } from "@/components/loading";
+import { LoadError, StatusMessage } from "@/components/status-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -232,7 +233,12 @@ export function AddCardPanel() {
                   <Suspense fallback={<TilesSkeleton columns={columns} />}>
                     <CardSearchTotal className="text-xs" />
                     <CardSearchEmpty>
-                      <p>{t("cardSearch.notFound")}</p>
+                      <StatusMessage
+                        icon={SearchXIcon}
+                        title={t("cardSearch.noResults.title")}
+                        description={t("cardSearch.noResults.description")}
+                        variant="panel"
+                      />
                     </CardSearchEmpty>
                     <Tiles
                       columns={columns}
@@ -257,23 +263,24 @@ export function AddCardPanel() {
 
 function FilterOptionsError({ resetErrorBoundary }: FallbackProps) {
   const { t } = useTranslation();
-  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.optionsLoadError")}</LoadError>;
+  return (
+    <LoadError
+      title={t("cardSearch.optionsLoadError")}
+      variant="panel"
+      onRetry={resetErrorBoundary}
+    />
+  );
 }
 
 function CardSearchError({ resetErrorBoundary }: FallbackProps) {
   const { t } = useTranslation();
-  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.loadError")}</LoadError>;
-}
-
-function LoadError({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
-  const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-      <p>{children}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t("common.retry")}
-      </Button>
-    </div>
+    <LoadError
+      title={t("cardSearch.loadError")}
+      description={t("common.waitAndRetry")}
+      variant="panel"
+      onRetry={resetErrorBoundary}
+    />
   );
 }
 

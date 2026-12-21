@@ -1,7 +1,9 @@
 {
   "common": {
     "loading": "読み込み中",
-    "retry": "読み直す",
+    "retry": "もう一度読み込む",
+    "reload": "読み込み直す",
+    "waitAndRetry": "少し待ってから、もう一度お試しください",
     "rename": "名前を変更",
     "delete": "削除",
     "cancel": "キャンセル",
@@ -14,6 +16,16 @@
   "nav": {
     "boards": "ボード"
   },
+  "page": {
+    "notFound": {
+      "title": "ページが見つかりません",
+      "description": "URL が間違っているかもしれません"
+    },
+    "loadError": {
+      "title": "読み込めませんでした",
+      "description": "サーバーにつながらないようなので、少し待ってからもう一度お試しください"
+    }
+  },
   "home": {
     "start": "はじめる"
   },
@@ -25,7 +37,10 @@
     "close": "パネルを閉じる"
   },
   "board": {
-    "empty": "ボードはまだない。",
+    "empty": {
+      "title": "まだボードがありません",
+      "description": "最初のボードを作りましょう"
+    },
     "page": "{{from}}〜{{to}} / {{total}}",
     "newName": "新しいボードの名前",
     "create": "作る",
@@ -34,13 +49,16 @@
     "stopRenaming": "やめる",
     "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
     "deleteWarning": "すべてのキャンバスも消え、戻せません。",
-    "notFound": "ボードがない。削除されたか、URL が違う。",
+    "notFound": {
+      "title": "ボードが見つかりません",
+      "description": "削除されたか、URL が間違っているかもしれません"
+    },
     "backToList": "ボードの一覧へ",
     "writeError": {
-      "invalidName": "名前は 1〜100 文字で入力してください。",
-      "conflicted": "ほかの変更とぶつかったので保存しませんでした。もう一度試してください。",
-      "notFound": "ボードが見つかりません。削除された可能性があります。",
-      "failed": "保存できませんでした。もう一度試してください。"
+      "invalidName": "名前は 1〜100 文字で入力してください",
+      "conflicted": "ほかの変更とぶつかったので、もう一度お試しください",
+      "notFound": "ボードが削除されたかもしれません",
+      "failed": "保存できなかったので、もう一度お試しください"
     }
   },
   "canvasList": {
@@ -54,7 +72,8 @@
     "deleteWarning": "置いたカードも消え、戻せません。"
   },
   "canvas": {
-    "loadError": "キャンバスに置いたカードを読めなかった。",
+    "loadError": "カードを読み込めません",
+    "unreachable": "キャンバスにつながりません",
     "controls": "表示の操作",
     "zoomIn": "拡大",
     "zoomOut": "縮小",
@@ -111,9 +130,13 @@
     "filter": "絞り込み",
     "filterLabel": "条件で絞り込む",
     "clearAll": "すべて解除",
-    "notFound": "見つからない。",
-    "loadError": "カードを読めなかった。",
-    "optionsLoadError": "条件の選択肢を読めなかった。",
+    "notFound": "見つかりません",
+    "noResults": {
+      "title": "カードが見つかりません",
+      "description": "言葉や条件を変えて探してみてください"
+    },
+    "loadError": "カードを読み込めませんでした",
+    "optionsLoadError": "絞り込みの条件を読み込めませんでした",
     "missingCard": "カードがない"
   },
   "cardFilter": {

@@ -19,7 +19,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
-import { CanvasLoading } from "@/features/canvas/components/canvas-loading";
+import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
@@ -97,7 +97,7 @@ const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
 
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
   const opened = useCanvas(canvasId);
-  if (opened === null) return <CanvasLoading />;
+  if (opened === null) return <CanvasConnecting />;
   return (
     // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く
     <ReactFlowProvider>
