@@ -1,4 +1,5 @@
 import { Trash2Icon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   AlertDialog,
@@ -31,6 +32,7 @@ export function ConfirmDeleteDialog({
   description: string;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent size="sm">
@@ -39,11 +41,13 @@ export function ConfirmDeleteDialog({
             <Trash2Icon />
           </AlertDialogMedia>
           {/* 名前が長いと「か？」だけが次の行に落ちるので、行の長さをそろえる */}
-          <AlertDialogTitle className="text-balance">「{name}」を削除しますか？</AlertDialogTitle>
+          <AlertDialogTitle className="text-balance">
+            {t("confirmDelete.title", { name })}
+          </AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
@@ -51,7 +55,7 @@ export function ConfirmDeleteDialog({
               onOpenChange(false);
             }}
           >
-            削除
+            {t("common.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

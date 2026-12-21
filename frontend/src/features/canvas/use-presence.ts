@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { loadGuest } from "@/features/canvas/adapters/guest";
 import { readOthers, writeOwn } from "@/features/canvas/adapters/presence";
@@ -18,7 +19,8 @@ type OwnState = Omit<Presence, "guest">;
  * ほかの人の状態は、カーソル（cursors）とそれ以外（others）に分けて返す。
  */
 export function usePresence(awareness: Awareness | null) {
-  const [guest] = useState(loadGuest);
+  const { t } = useTranslation();
+  const [guest] = useState(() => loadGuest((number) => t("canvas.guest", { number })));
   const [others, setOthers] = useState<readonly PeerActivity[]>([]);
   const [cursors, setCursors] = useState<readonly PeerCursor[]>([]);
   const own = useRef<OwnState>({ cursor: null, selection: [], dragging: [], editing: null });

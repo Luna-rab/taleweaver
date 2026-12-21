@@ -1,0 +1,154 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "rename": "Rename",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "prev": "Previous",
+    "next": "Next",
+    "cards_one": "{{count, number}} card",
+    "cards_other": "{{count, number}} cards",
+    "range": "{{from}}–{{to}}"
+  },
+  "language": "Language",
+  "nav": {
+    "boards": "Boards"
+  },
+  "home": {
+    "start": "Get started"
+  },
+  "confirmDelete": {
+    "title": "Delete “{{name}}”?"
+  },
+  "sidePanel": {
+    "open": "Open panel",
+    "close": "Close panel"
+  },
+  "board": {
+    "empty": "No boards yet.",
+    "page": "{{from}}–{{to}} of {{total}}",
+    "newName": "New board name",
+    "create": "Create",
+    "name": "Board name",
+    "save": "Save",
+    "stopRenaming": "Cancel",
+    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
+    "deleteWarning": "All of its canvases will be deleted too. This can’t be undone.",
+    "notFound": "Board not found. It may have been deleted, or the URL is wrong.",
+    "backToList": "Back to boards",
+    "writeError": {
+      "invalidName": "Enter a name of 1 to 100 characters.",
+      "conflicted": "Not saved because something else changed at the same time. Try again.",
+      "notFound": "Board not found. It may have been deleted.",
+      "failed": "Couldn’t save. Try again."
+    }
+  },
+  "canvasList": {
+    "title": "Canvases",
+    "open": "Open canvas list",
+    "close": "Close canvas list",
+    "add": "Add canvas",
+    "name": "Canvas name",
+    "menu": "Menu for “{{name}}”",
+    "duplicate": "Duplicate",
+    "deleteWarning": "The cards on it will be deleted too. This can’t be undone."
+  },
+  "canvas": {
+    "connecting": "Connecting…",
+    "loadError": "Couldn’t load the cards on this canvas.",
+    "controls": "View controls",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitView": "Fit to screen",
+    "toggleInteractivity": "Toggle interactivity",
+    "guest": "Guest {{number}}",
+    "copy": "Copy",
+    "paste": "Paste",
+    "addFrame": "Add frame",
+    "removeCard": "Remove one",
+    "addCard": "Add one"
+  },
+  "frame": {
+    "defaultName": "Frame",
+    "name": "Frame name",
+    "menu": "Frame menu",
+    "color": "Color",
+    "sort": "Sort by",
+    "sortBy": {
+      "custom": "Custom order",
+      "name": "Name"
+    },
+    "columns": "Columns",
+    "delete": "Delete frame"
+  },
+  "drawing": {
+    "tool": {
+      "select": "Select",
+      "pen": "Pen",
+      "eraser": "Eraser",
+      "text": "Text"
+    },
+    "penWidth": "Width {{width}}",
+    "fontSize": "Size",
+    "fontSizeLabel": "Text size"
+  },
+  "color": {
+    "gray": "Gray",
+    "red": "Red",
+    "orange": "Orange",
+    "amber": "Yellow",
+    "green": "Green",
+    "teal": "Teal",
+    "sky": "Light blue",
+    "blue": "Blue",
+    "violet": "Purple",
+    "pink": "Pink",
+    "black": "Black"
+  },
+  "cardSearch": {
+    "addCard": "Add cards",
+    "name": "Card name",
+    "clearName": "Clear name",
+    "filter": "Filters",
+    "filterLabel": "Filters for cards",
+    "clearAll": "Clear all",
+    "notFound": "No results.",
+    "loadError": "Couldn’t load cards.",
+    "optionsLoadError": "Couldn’t load the filter options.",
+    "missingCard": "Card not found"
+  },
+  "cardFilter": {
+    "field": {
+      "name": "Name",
+      "text": "Effect text",
+      "element": "Element",
+      "class": "Class",
+      "type": "Type",
+      "subtype": "Subtype",
+      "costType": "Cost type",
+      "cost": "Cost",
+      "level": "Level",
+      "life": "Life",
+      "power": "Power",
+      "durability": "Durability",
+      "speed": "Speed",
+      "set": "Set",
+      "rarity": "Rarity",
+      "illustrator": "Illustrator"
+    },
+    "textExample": "e.g. can't attack",
+    "costX": "Cost is X",
+    "noCost": "None",
+    "min": "Min",
+    "max": "Max",
+    "rangeSeparator": "–",
+    "atLeast": "{{min}} or more",
+    "atMost": "{{max}} or less",
+    "minOf": "{{field}}: minimum",
+    "maxOf": "{{field}}: maximum",
+    "matchOf": "{{field}}: match all or any",
+    "remove": "Remove filter: {{field}}",
+    "clear": "Clear: {{field}}"
+  }
+}

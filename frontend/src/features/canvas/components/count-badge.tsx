@@ -2,6 +2,7 @@ import { useViewportStore } from "@xyflow/react";
 import { cn } from "cn";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function CountBadge({
   count: number;
   open: boolean;
 }) {
+  const { t } = useTranslation();
   const { changeCount } = useCanvasEdit();
   // 縮小しても、画面で高さ 24px より小さくしない
   const scale = useViewportStore(({ transform: [, , zoom] }) => Math.max(1, 1 / zoom));
@@ -35,7 +37,7 @@ export function CountBadge({
     >
       {/* 減らせないときも隠さずに無効にする。隠すと＋だけになり、何ができるのか分かりにくい */}
       <CountButton
-        label="1 枚減らす"
+        label={t("canvas.removeCard")}
         open={open}
         disabled={count === 1}
         onClick={() => changeCount(id, -1)}
@@ -43,7 +45,7 @@ export function CountBadge({
         <MinusIcon />
       </CountButton>
       <span className="px-1.75">×{count}</span>
-      <CountButton label="1 枚増やす" open={open} onClick={() => changeCount(id, 1)}>
+      <CountButton label={t("canvas.addCard")} open={open} onClick={() => changeCount(id, 1)}>
         <PlusIcon />
       </CountButton>
     </Badge>

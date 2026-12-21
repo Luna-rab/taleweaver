@@ -41,7 +41,7 @@ export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode
     <div
       className={cn(
         textBlock(data.width),
-        inkColors[data.ink].ink,
+        inkColors[data.ink],
         selected && "rounded-sm outline-2 outline-offset-4 outline-selection",
       )}
       style={textSize(fontSize, data.width)}

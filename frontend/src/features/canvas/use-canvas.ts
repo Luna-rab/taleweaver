@@ -107,7 +107,7 @@ export function useCanvas(canvasId: CanvasId) {
       dropPreview(raw, catalog, moves, point, locked),
     edit: {
       addCard: (cardId: CardId, center: Position) => dispatch({ kind: "add-card", cardId, center }),
-      addFrame: (at: Position) => dispatch({ kind: "add-frame", at }),
+      addFrame: (at: Position, name: string) => dispatch({ kind: "add-frame", at, name }),
       renameFrame: (frame: Frame, name: string) =>
         dispatch({ kind: "rename-frame", id: frame.id, name }),
       recolorFrame: (frame: Frame, color: FrameColor) =>

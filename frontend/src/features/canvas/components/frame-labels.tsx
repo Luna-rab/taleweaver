@@ -9,6 +9,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
   DropdownMenu,
@@ -94,6 +95,7 @@ function FrameLabel({
   onRenaming: (on: boolean) => void;
   onSelect: (shift: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const { renameFrame, recolorFrame, setFrameColumns, sortFrame, remove } = useCanvasEdit();
   return (
     <div
@@ -108,7 +110,7 @@ function FrameLabel({
     >
       {renaming ? (
         <input
-          aria-label="フレームの名前"
+          aria-label={t("frame.name")}
           className="min-w-0 rounded-md bg-white/80 px-1.5 py-0.5 text-base font-semibold outline-none"
           defaultValue={frame.name}
           ref={(input) => input?.select()}
@@ -125,11 +127,13 @@ function FrameLabel({
       ) : (
         <span className="min-w-0 truncate text-base font-semibold">{frame.name}</span>
       )}
-      <span className="shrink-0 text-xs text-neutral-600 tabular-nums">{frame.cardCount} 枚</span>
+      <span className="shrink-0 text-xs text-neutral-600 tabular-nums">
+        {t("common.cards", { count: frame.cardCount })}
+      </span>
       {operable && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="フレームのメニュー"
+            aria-label={t("frame.menu")}
             className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-600 hover:bg-black/8 hover:text-neutral-900"
             // 札を押したことにして枠を選ばない。メニューを開くだけにする
             onClick={(event) => event.stopPropagation()}
@@ -145,11 +149,12 @@ function FrameLabel({
           >
             <DropdownMenuItem onClick={() => onRenaming(true)}>
               <PencilIcon />
-              名前を変更
+              {t("common.rename")}
             </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <PaletteIcon />色
+                <PaletteIcon />
+                {t("frame.color")}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className={WHITE_GLASS_MENU}>
                 <DropdownMenuRadioGroup
@@ -158,10 +163,8 @@ function FrameLabel({
                 >
                   {FRAME_COLORS.map((color) => (
                     <DropdownMenuRadioItem key={color} value={color} closeOnClick>
-                      <span
-                        className={cn("size-3 rounded-full bg-current", frameColors[color].frame)}
-                      />
-                      {frameColors[color].label}
+                      <span className={cn("size-3 rounded-full bg-current", frameColors[color])} />
+                      {t(`color.${color}`)}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -170,7 +173,7 @@ function FrameLabel({
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <ArrowDownAZIcon />
-                並び順
+                {t("frame.sort")}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className={WHITE_GLASS_MENU}>
                 <DropdownMenuRadioGroup
@@ -179,7 +182,7 @@ function FrameLabel({
                 >
                   {FRAME_SORTS.map((sort) => (
                     <DropdownMenuRadioItem key={sort} value={sort} closeOnClick>
-                      {sortLabels[sort]}
+                      {t(`frame.sortBy.${sort}`)}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -193,7 +196,7 @@ function FrameLabel({
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => remove([frame])}>
               <Trash2Icon />
-              フレームを削除
+              {t("frame.delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -201,8 +204,6 @@ function FrameLabel({
     </div>
   );
 }
-
-const sortLabels = { custom: "カスタム順", name: "名前順" } satisfies Record<FrameSort, string>;
 
 /** つまみが 1 つのスライダーの値。Base UI は、つまみの数によらず配列か数で渡してくる。 */
 const thumb = (value: number | readonly number[]) => (typeof value === "number" ? value : value[0]);
@@ -221,6 +222,7 @@ function ColumnsSlider({
   columns: number | null;
   onCommit: (columns: number | null) => void;
 }) {
+  const { t } = useTranslation();
   // ドラッグしている間だけ、つまみの位置を持つ。それ以外は枠の値を出し、ほかの人が変えた数もすぐ出す
   const [dragging, setDragging] = useState<number | null>(null);
   const shown = dragging ?? (columns === null ? UNLIMITED : Math.min(columns, UNLIMITED - 1));
@@ -240,7 +242,7 @@ function ColumnsSlider({
       <div className="flex items-center justify-between text-sm">
         <SliderLabel className="flex items-center gap-1.5">
           <Columns3Icon className="size-4 text-neutral-600" />
-          列数
+          {t("frame.columns")}
         </SliderLabel>
         <span className="tabular-nums">{shown === UNLIMITED ? "∞" : shown}</span>
       </div>

@@ -1,8 +1,8 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
-import { FILTER_LABELS } from "@/features/catalog/appearance/card-filter-names";
 import { useCardSearchFilter } from "@/features/catalog/use-card-search";
 import { RANGE_DIGITS, type Range } from "@/infrastructure/http/card-filter";
 
@@ -26,6 +26,7 @@ export function SearchFilterRange({
   field: SearchFilterRangeField;
   side: keyof Range;
 }) {
+  const { t } = useTranslation();
   const { filter, change } = useCardSearchFilter();
   const range = filter[field] ?? EMPTY_RANGE;
   return useRender({
@@ -34,7 +35,9 @@ export function SearchFilterRange({
     defaultTagName: "input",
     props: mergeProps<"input">(
       {
-        "aria-label": `${FILTER_LABELS[field]}の${side === "min" ? "下限" : "上限"}`,
+        "aria-label": t(side === "min" ? "cardFilter.minOf" : "cardFilter.maxOf", {
+          field: t(`cardFilter.field.${field}`),
+        }),
         inputMode: "numeric",
         value: range[side],
         disabled: field === "cost" && (filter.costX ?? false),

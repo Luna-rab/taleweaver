@@ -7,6 +7,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -63,6 +64,7 @@ type Canvas = Board["canvases"][number];
  * 足す・写すと、できたキャンバスを開く。開いているキャンバスを削除すると、その後ろ（なければ前）のキャンバスを開く。
  */
 export function CanvasList({ board, current }: { board: Board; current: CanvasId }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const add = useAddCanvas();
   const rename = useRenameCanvas();
@@ -100,16 +102,13 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
         <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-neutral-900">
           {board.name}
         </h1>
-        <SidebarTrigger
-          aria-label="キャンバスの一覧を閉じる"
-          className="shrink-0 text-neutral-500"
-        />
+        <SidebarTrigger aria-label={t("canvasList.close")} className="shrink-0 text-neutral-500" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>キャンバス</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("canvasList.title")}</SidebarGroupLabel>
           <SidebarGroupAction
-            aria-label="キャンバスを追加"
+            aria-label={t("canvasList.add")}
             disabled={add.pending}
             onClick={() => add.run(board.id, openAdded)}
           >
@@ -159,7 +158,9 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
                 />
               ))}
             </SidebarMenu>
-            {error && <p className="px-2 pt-2 text-xs text-destructive">{error}</p>}
+            {error && (
+              <p className="px-2 pt-2 text-xs text-destructive">{t(`board.writeError.${error}`)}</p>
+            )}
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
@@ -170,7 +171,7 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
           if (!on) setConfirming(null);
         }}
         name={confirming?.name ?? ""}
-        description="置いたカードも消え、戻せません。"
+        description={t("canvasList.deleteWarning")}
         onConfirm={() => {
           if (confirming !== null) removeCanvas(confirming);
         }}
@@ -213,6 +214,7 @@ function CanvasRow({
   onDragOverHalf: (lower: boolean) => void;
   onDragEnd: () => void;
 }) {
+  const { t } = useTranslation();
   const actions = { removable, onRename: () => onRenaming(true), onDuplicate, onRemove };
   return (
     <>
@@ -245,7 +247,7 @@ function CanvasRow({
         >
           {renaming ? (
             <SidebarInput
-              aria-label="キャンバスの名前"
+              aria-label={t("canvasList.name")}
               className="h-8"
               defaultValue={canvas.name}
               ref={(input) => input?.select()}
@@ -272,7 +274,10 @@ function CanvasRow({
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <SidebarMenuAction showOnHover aria-label={`「${canvas.name}」のメニュー`} />
+                  <SidebarMenuAction
+                    showOnHover
+                    aria-label={t("canvasList.menu", { name: canvas.name })}
+                  />
                 }
               >
                 <EllipsisIcon />
@@ -313,20 +318,21 @@ function CanvasMenuItems({
   /** 削除を選んだとき。確かめるのは呼ぶ側。 */
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <Item onClick={onRename}>
         <PencilIcon />
-        名前を変更
+        {t("common.rename")}
       </Item>
       <Item onClick={onDuplicate}>
         <CopyIcon />
-        複製
+        {t("canvasList.duplicate")}
       </Item>
       <Separator />
       <Item variant="destructive" disabled={!removable} onClick={onRemove}>
         <Trash2Icon />
-        削除
+        {t("common.delete")}
       </Item>
     </>
   );
@@ -337,12 +343,13 @@ function CanvasMenuItems({
  * 開閉のボタンはサイドバーの中にあり、閉じると見えなくなるため。
  */
 export function CanvasListOpener() {
+  const { t } = useTranslation();
   const { state, isMobile, toggleSidebar } = useSidebar();
   if (!isMobile && state === "expanded") return null;
   return (
     <button
       type="button"
-      aria-label="キャンバスの一覧を開く"
+      aria-label={t("canvasList.open")}
       className={cn(
         SCREEN_CONTROL,
         "absolute top-4 left-4 z-10 grid size-9 place-items-center rounded-full ring-offset-background transition-transform outline-none hover:scale-105 hover:text-neutral-950 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none",
