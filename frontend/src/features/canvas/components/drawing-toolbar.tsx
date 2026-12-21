@@ -2,6 +2,7 @@ import { Panel } from "@xyflow/react";
 import { cn } from "cn";
 import { EraserIcon, MousePointer2Icon, PenLineIcon, TypeIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { Shortcut } from "@/components/shortcut";
@@ -19,11 +20,11 @@ import {
 } from "@/features/canvas/use-drawing-tool";
 
 const tools = [
-  { tool: "select", label: "選ぶ", icon: <MousePointer2Icon /> },
-  { tool: "pen", label: "ペン", icon: <PenLineIcon /> },
-  { tool: "eraser", label: "消しゴム", icon: <EraserIcon /> },
-  { tool: "text", label: "テキスト", icon: <TypeIcon /> },
-] as const satisfies readonly { tool: Tool; label: string; icon: ReactNode }[];
+  { name: "select", icon: <MousePointer2Icon /> },
+  { name: "pen", icon: <PenLineIcon /> },
+  { name: "eraser", icon: <EraserIcon /> },
+  { name: "text", icon: <TypeIcon /> },
+] as const satisfies readonly { name: Tool; icon: ReactNode }[];
 
 /**
  * キャンバスの下の中央に出す、道具を持ち替える帯。ペンを持っている間は色と太さを、テキストを持っているか
@@ -43,6 +44,7 @@ export function DrawingToolbar({
   /** 文字の大きさを打っている途中の値。打ち終えたか、数として読めなければ null。 */
   onFontSizePreview: (size: number | null) => void;
 }) {
+  const { t } = useTranslation();
   const { tool, setTool, ink, setInk, penWidth, setPenWidth, fontSize, setFontSize } = drawing;
   const styling = tool === "text" || selectedText !== null;
   return (
@@ -63,7 +65,7 @@ export function DrawingToolbar({
             PEN_WIDTHS.map((width) => (
               <ToolButton
                 key={width}
-                label={`太さ ${width}`}
+                label={t("drawing.penWidth", { width })}
                 pressed={penWidth === width}
                 onClick={() => setPenWidth(width)}
               >
@@ -91,15 +93,15 @@ export function DrawingToolbar({
         </div>
       )}
       <div className={cn(SCREEN_CONTROL, "flex items-center gap-1 rounded-full p-1")}>
-        {tools.map((t) => (
+        {tools.map(({ name, icon }) => (
           <ToolButton
-            key={t.tool}
-            label={t.label}
-            keys={TOOL_KEYS[t.tool]}
-            pressed={tool === t.tool}
-            onClick={() => setTool(t.tool)}
+            key={name}
+            label={t(`drawing.tool.${name}`)}
+            keys={TOOL_KEYS[name]}
+            pressed={tool === name}
+            onClick={() => setTool(name)}
           >
-            {t.icon}
+            {icon}
           </ToolButton>
         ))}
       </div>
@@ -162,10 +164,11 @@ function ToolButton({
 }
 
 function InkPicker({ value, onChange }: { value: InkColor; onChange: (color: InkColor) => void }) {
+  const { t } = useTranslation();
   return INK_COLORS.map((color) => (
     <ToolButton
       key={color}
-      label={inkColors[color].label}
+      label={t(`color.${color}`)}
       pressed={false}
       keepFocus
       onClick={() => onChange(color)}
@@ -174,7 +177,7 @@ function InkPicker({ value, onChange }: { value: InkColor; onChange: (color: Ink
         aria-hidden
         className={cn(
           "size-5 rounded-full bg-current",
-          inkColors[color].ink,
+          inkColors[color],
           value === color && "ring-2 ring-neutral-900 ring-offset-2",
         )}
       />
@@ -202,6 +205,7 @@ function FontSizeInput({
   onPreview: (size: number | null) => void;
   onCommit: (size: number) => void;
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(String(value));
   // 打ち終える前に欄が消えたら（ほかの人が大きさを変えて作り直したときなど）、書く前の大きさで見せるのをやめる。
   // 消える欄では onBlur が呼ばれないことがある
@@ -215,12 +219,12 @@ function FontSizeInput({
   };
   return (
     <label className="flex items-center gap-1 pr-3 pl-1 text-xs whitespace-nowrap text-neutral-500">
-      文字
+      {t("drawing.fontSize")}
       <input
         type="number"
         min={1}
         inputMode="numeric"
-        aria-label="文字の大きさ"
+        aria-label={t("drawing.fontSizeLabel")}
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);

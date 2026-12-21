@@ -18,7 +18,7 @@ export function FrameNode({ data, selected, draggable }: NodeProps<ObjectFlowNod
     <div
       className={cn(
         "relative size-full rounded-3xl",
-        frameColors[data.color].frame,
+        frameColors[data.color],
         selected && "outline-2 outline-offset-4 outline-selection",
       )}
     >

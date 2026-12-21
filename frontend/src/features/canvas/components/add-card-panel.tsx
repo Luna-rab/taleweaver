@@ -2,6 +2,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
+import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ function useColumns(element: RefObject<HTMLElement | null>) {
  * 読めなかったことは、キャンバスの側がエラーの表示で知らせる。
  */
 export function AddCardPanel() {
+  const { t } = useTranslation();
   const placeCard = usePlaceCard();
   // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
   // 結果をポインターで押すと false
@@ -98,8 +100,8 @@ export function AddCardPanel() {
                 <Autocomplete.Input
                   ref={input}
                   render={<InputGroupInput />}
-                  aria-label="カードの名前"
-                  placeholder="カードの名前"
+                  aria-label={t("cardSearch.name")}
+                  placeholder={t("cardSearch.name")}
                   maxLength={PHRASE_LENGTH}
                   onKeyDown={(event) => {
                     setSmoothScroll(!event.repeat);
@@ -116,7 +118,7 @@ export function AddCardPanel() {
                 />
                 <InputGroupAddon align="inline-end">
                   <Autocomplete.Clear
-                    aria-label="名前を消す"
+                    aria-label={t("cardSearch.clearName")}
                     render={<InputGroupButton size="icon-xs" />}
                   >
                     <XIcon />
@@ -139,7 +141,7 @@ export function AddCardPanel() {
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`${chip.label}の条件を外す`}
+                      aria-label={t("cardFilter.remove", { field: chip.label })}
                       className="size-5 rounded-full"
                       onClick={chip.remove}
                     >
@@ -171,13 +173,15 @@ export function AddCardPanel() {
                 render={<Button variant="ghost" size="xs" className="mx-3 mt-2 self-end" />}
                 onClick={keepFocusInPanel}
               >
-                すべて解除
+                {t("cardSearch.clearAll")}
               </SearchFilterClear>
               <ScrollArea className="min-h-0">
                 <div className="p-3 pt-2">
                   <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
                     <Suspense
-                      fallback={<p className="text-sm text-muted-foreground">読み込み中…</p>}
+                      fallback={
+                        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+                      }
                     >
                       <AddCardFilterFields />
                     </Suspense>
@@ -213,13 +217,15 @@ export function AddCardPanel() {
               <div ref={results} className="flex flex-col gap-3 p-3 text-sm text-muted-foreground">
                 {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
                 <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
-                  <Suspense fallback={<p>読み込み中…</p>}>
+                  <Suspense fallback={<p>{t("common.loading")}</p>}>
                     <CardSearchTotal className="text-xs" />
                     <CardSearchEmpty>
-                      <p>見つからない。</p>
+                      <p>{t("cardSearch.notFound")}</p>
                     </CardSearchEmpty>
                     <Tiles columns={columns} />
-                    <CardSearchMore className="py-2 text-center">読み込み中…</CardSearchMore>
+                    <CardSearchMore className="py-2 text-center">
+                      {t("common.loading")}
+                    </CardSearchMore>
                   </Suspense>
                 </ErrorBoundary>
               </div>
@@ -232,19 +238,22 @@ export function AddCardPanel() {
 }
 
 function FilterOptionsError({ resetErrorBoundary }: FallbackProps) {
-  return <LoadError onRetry={resetErrorBoundary}>条件の選択肢を読めなかった。</LoadError>;
+  const { t } = useTranslation();
+  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.optionsLoadError")}</LoadError>;
 }
 
 function CardSearchError({ resetErrorBoundary }: FallbackProps) {
-  return <LoadError onRetry={resetErrorBoundary}>カードを読めなかった。</LoadError>;
+  const { t } = useTranslation();
+  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.loadError")}</LoadError>;
 }
 
 function LoadError({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
       <p>{children}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
-        読み直す
+        {t("common.retry")}
       </Button>
     </div>
   );
@@ -252,16 +261,17 @@ function LoadError({ onRetry, children }: { onRetry: () => void; children: React
 
 /** 名前のほかの条件の欄を開閉する。付けている条件の数を添える。 */
 function FilterButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
   return (
     <Button
       variant={open ? "secondary" : "outline"}
       aria-expanded={open}
-      aria-label="条件で絞り込む"
+      aria-label={t("cardSearch.filterLabel")}
       className="relative"
       onClick={onClick}
     >
       <SlidersHorizontalIcon />
-      絞り込み
+      {t("cardSearch.filter")}
       {/* 数が出るとボタンの幅が変わって検索欄がずれるので、流れに入れずに右上の角へ重ねる */}
       <SearchFilterCount
         render={

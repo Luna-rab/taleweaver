@@ -1,0 +1,153 @@
+{
+  "common": {
+    "loading": "読み込み中…",
+    "retry": "読み直す",
+    "rename": "名前を変更",
+    "delete": "削除",
+    "cancel": "キャンセル",
+    "prev": "前へ",
+    "next": "次へ",
+    "cards_other": "{{count, number}} 枚",
+    "range": "{{from}}〜{{to}}"
+  },
+  "language": "言語",
+  "nav": {
+    "boards": "ボード"
+  },
+  "home": {
+    "start": "はじめる"
+  },
+  "confirmDelete": {
+    "title": "「{{name}}」を削除しますか？"
+  },
+  "sidePanel": {
+    "open": "パネルを開く",
+    "close": "パネルを閉じる"
+  },
+  "board": {
+    "empty": "ボードはまだない。",
+    "page": "{{from}}〜{{to}} / {{total}}",
+    "newName": "新しいボードの名前",
+    "create": "作る",
+    "name": "ボードの名前",
+    "save": "保存",
+    "stopRenaming": "やめる",
+    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
+    "deleteWarning": "すべてのキャンバスも消え、戻せません。",
+    "notFound": "ボードがない。削除されたか、URL が違う。",
+    "backToList": "ボードの一覧へ",
+    "writeError": {
+      "invalidName": "名前は 1〜100 文字で入力してください。",
+      "conflicted": "ほかの変更とぶつかったので保存しませんでした。もう一度試してください。",
+      "notFound": "ボードが見つかりません。削除された可能性があります。",
+      "failed": "保存できませんでした。もう一度試してください。"
+    }
+  },
+  "canvasList": {
+    "title": "キャンバス",
+    "open": "キャンバスの一覧を開く",
+    "close": "キャンバスの一覧を閉じる",
+    "add": "キャンバスを追加",
+    "name": "キャンバスの名前",
+    "menu": "「{{name}}」のメニュー",
+    "duplicate": "複製",
+    "deleteWarning": "置いたカードも消え、戻せません。"
+  },
+  "canvas": {
+    "connecting": "つないでいます…",
+    "loadError": "キャンバスに置いたカードを読めなかった。",
+    "controls": "表示の操作",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "fitView": "全体を表示",
+    "toggleInteractivity": "操作できるかを切り替える",
+    "guest": "ゲスト {{number}}",
+    "copy": "コピー",
+    "paste": "貼り付け",
+    "addFrame": "フレームを作成",
+    "removeCard": "1 枚減らす",
+    "addCard": "1 枚増やす"
+  },
+  "frame": {
+    "defaultName": "フレーム",
+    "name": "フレームの名前",
+    "menu": "フレームのメニュー",
+    "color": "色",
+    "sort": "並び順",
+    "sortBy": {
+      "custom": "カスタム順",
+      "name": "名前順"
+    },
+    "columns": "列数",
+    "delete": "フレームを削除"
+  },
+  "drawing": {
+    "tool": {
+      "select": "選ぶ",
+      "pen": "ペン",
+      "eraser": "消しゴム",
+      "text": "テキスト"
+    },
+    "penWidth": "太さ {{width}}",
+    "fontSize": "文字",
+    "fontSizeLabel": "文字の大きさ"
+  },
+  "color": {
+    "gray": "灰",
+    "red": "赤",
+    "orange": "オレンジ",
+    "amber": "黄",
+    "green": "緑",
+    "teal": "青緑",
+    "sky": "水色",
+    "blue": "青",
+    "violet": "紫",
+    "pink": "ピンク",
+    "black": "黒"
+  },
+  "cardSearch": {
+    "addCard": "カードを追加",
+    "name": "カードの名前",
+    "clearName": "名前を消す",
+    "filter": "絞り込み",
+    "filterLabel": "条件で絞り込む",
+    "clearAll": "すべて解除",
+    "notFound": "見つからない。",
+    "loadError": "カードを読めなかった。",
+    "optionsLoadError": "条件の選択肢を読めなかった。",
+    "missingCard": "カードがない"
+  },
+  "cardFilter": {
+    "field": {
+      "name": "名前",
+      "text": "効果文",
+      "element": "属性",
+      "class": "クラス",
+      "type": "タイプ",
+      "subtype": "サブタイプ",
+      "costType": "コストの種類",
+      "cost": "コスト",
+      "level": "レベル",
+      "life": "ライフ",
+      "power": "パワー",
+      "durability": "耐久",
+      "speed": "速さ",
+      "set": "セット",
+      "rarity": "レアリティ",
+      "illustrator": "イラストレーター"
+    },
+    "textExample": "例: can't attack",
+    "costX": "コストが X",
+    "noCost": "なし",
+    "min": "下限",
+    "max": "上限",
+    "rangeSeparator": "〜",
+    "atLeast": "{{min}}〜",
+    "atMost": "〜{{max}}",
+    "minOf": "{{field}}の下限",
+    "maxOf": "{{field}}の上限",
+    "matchOf": "{{field}}の当て方",
+    "remove": "{{field}}の条件を外す",
+    "clear": "{{field}}を外す"
+  }
+}

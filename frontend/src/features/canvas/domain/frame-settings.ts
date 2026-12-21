@@ -34,11 +34,10 @@ export type FrameSettings = {
 };
 
 /**
- * 新しく作る枠の設定。
+ * 新しく作る枠の、名前のほかの設定。名前は作った人の画面の言語で付けるので、作るときに受け取る。
  * 横の枚数は、中のカードが増えたら枠を下に伸ばす数。
  */
-export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
-  name: "フレーム",
+export const DEFAULT_FRAME_SETTINGS: Omit<FrameSettings, "name"> = {
   color: "gray",
   columns: 6,
   sort: "custom",

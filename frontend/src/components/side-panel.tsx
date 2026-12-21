@@ -1,5 +1,6 @@
 import { type LucideIcon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function SidePanelLayout({
   main: ReactNode;
   tabs: readonly [SidePanelTab, ...SidePanelTab[]];
 }) {
+  const { t } = useTranslation();
   const panel = usePanelRef();
   const group = useRef<HTMLDivElement>(null);
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: "side-panel" });
@@ -47,7 +49,7 @@ export function SidePanelLayout({
   const [tab, setTab] = useState(tabs[0].value);
   const [open, setOpen] = useState(false);
   const sideElement = useRef<HTMLDivElement>(null);
-  const toggleLabel = open ? "パネルを閉じる" : "パネルを開く";
+  const toggleLabel = open ? t("sidePanel.close") : t("sidePanel.open");
   const ToggleIcon = open ? PanelRightCloseIcon : PanelRightOpenIcon;
 
   return (

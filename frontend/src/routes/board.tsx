@@ -1,6 +1,7 @@
 import { PlayingCardsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
+import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router";
 
 import { SidePanelLayout } from "@/components/side-panel";
@@ -17,34 +18,37 @@ import { CardPlacementProvider } from "@/features/canvas/components/card-placeme
 import { useRetryCards } from "@/features/catalog/use-card";
 
 export function BoardPage() {
+  const { t } = useTranslation();
   const { id = "" } = useParams();
   const boardId = parseBoardId(id);
   if (boardId === null) return <NoBoard />;
 
   return (
-    <Suspense fallback={<p className="p-6 text-muted-foreground">読み込み中…</p>}>
+    <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
       <OpenedBoard key={boardId} id={boardId} />
     </Suspense>
   );
 }
 
 function NoBoard() {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2 p-6">
-      <p>ボードがない。削除されたか、URL が違う。</p>
+      <p>{t("board.notFound")}</p>
       <Link to="/boards" className="text-sm underline">
-        ボードの一覧へ
+        {t("board.backToList")}
       </Link>
     </div>
   );
 }
 
 function CanvasError({ resetErrorBoundary }: FallbackProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col items-start gap-2 p-6">
-      <p>キャンバスに置いたカードを読めなかった。</p>
+      <p>{t("canvas.loadError")}</p>
       <Button variant="outline" onClick={resetErrorBoundary}>
-        読み直す
+        {t("common.retry")}
       </Button>
     </div>
   );
@@ -55,6 +59,7 @@ function CanvasError({ resetErrorBoundary }: FallbackProps) {
  * URL のキャンバスがボードにないとき（URL にない・ほかの人が削除した）は、最初のキャンバスを開き直す。
  */
 function OpenedBoard({ id }: { id: BoardId }) {
+  const { t } = useTranslation();
   const board = useBoard(id);
   const { canvasId = "" } = useParams();
   const retryCards = useRetryCards();
@@ -89,7 +94,7 @@ function OpenedBoard({ id }: { id: BoardId }) {
             tabs={[
               {
                 value: "add-card",
-                label: "カードを追加",
+                label: t("cardSearch.addCard"),
                 icon: PlayingCardsIcon,
                 content: <AddCardPanel />,
               },

@@ -9,6 +9,7 @@ import {
 import { cn } from "cn";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
+import { useTranslation } from "react-i18next";
 
 import "@xyflow/react/dist/style.css";
 
@@ -81,8 +82,9 @@ type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonl
 
 /** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
+  const { t } = useTranslation();
   const opened = useCanvas(canvasId);
-  if (opened === null) return <p className="p-6 text-muted-foreground">つないでいます…</p>;
+  if (opened === null) return <p className="p-6 text-muted-foreground">{t("canvas.connecting")}</p>;
   return (
     // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く
     <ReactFlowProvider>
@@ -103,6 +105,7 @@ function Flow({
   undo,
   redo,
 }: OpenedCanvas) {
+  const { t } = useTranslation();
   const flowPoint = useFlowPoint();
   const pane = useRef<HTMLDivElement>(null);
   const shortcuts = useCanvasShortcuts(pane);
@@ -264,6 +267,13 @@ function Flow({
               // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
               elevateNodesOnSelect={false}
               className={FLOW.selectionAndAttribution}
+              ariaLabelConfig={{
+                "controls.ariaLabel": t("canvas.controls"),
+                "controls.zoomIn.ariaLabel": t("canvas.zoomIn"),
+                "controls.zoomOut.ariaLabel": t("canvas.zoomOut"),
+                "controls.fitView.ariaLabel": t("canvas.fitView"),
+                "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
+              }}
               fitView
             >
               <Background />
@@ -346,7 +356,7 @@ function Flow({
               <PaneMenu
                 onPaste={() => void paste(menuTarget.at)}
                 // 枠の左上を、右クリックした位置に合わせる
-                onAddFrame={() => edit.addFrame(menuTarget.at)}
+                onAddFrame={() => edit.addFrame(menuTarget.at, t("frame.defaultName"))}
               />
             );
         }

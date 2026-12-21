@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
@@ -16,6 +17,7 @@ const LIMIT = 50;
 
 /** ボードの一覧と、作る・名前を変える・消す操作。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
 export function BoardList() {
+  const { t } = useTranslation();
   const [offset, setOffset] = useState(0);
   const page = useBoards({ limit: LIMIT, offset });
 
@@ -23,7 +25,7 @@ export function BoardList() {
     <div className="flex flex-col gap-4">
       <CreateBoardForm />
       {page.total === 0 ? (
-        <p className="text-muted-foreground">ボードはまだない。</p>
+        <p className="text-muted-foreground">{t("board.empty")}</p>
       ) : (
         <ul className="divide-y rounded-lg border">
           {page.items.map((board) => (
@@ -38,17 +40,21 @@ export function BoardList() {
             disabled={offset === 0}
             onClick={() => setOffset(offset - LIMIT)}
           >
-            前へ
+            {t("common.prev")}
           </Button>
           <span>
-            {offset + 1}〜{offset + page.items.length} / {page.total}
+            {t("board.page", {
+              from: offset + 1,
+              to: offset + page.items.length,
+              total: page.total,
+            })}
           </span>
           <Button
             variant="outline"
             disabled={offset + LIMIT >= page.total}
             onClick={() => setOffset(offset + LIMIT)}
           >
-            次へ
+            {t("common.next")}
           </Button>
         </div>
       )}
@@ -58,6 +64,7 @@ export function BoardList() {
 
 /** 作ったら、そのボードを開く。 */
 function CreateBoardForm() {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const create = useCreateBoard();
   const navigate = useNavigate();
@@ -76,21 +83,22 @@ function CreateBoardForm() {
     >
       <div className="flex gap-2">
         <Input
-          aria-label="新しいボードの名前"
-          placeholder="新しいボードの名前"
+          aria-label={t("board.newName")}
+          placeholder={t("board.newName")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <Button type="submit" disabled={create.pending}>
-          作る
+          {t("board.create")}
         </Button>
       </div>
-      {create.error && <p className="text-sm text-destructive">{create.error}</p>}
+      <WriteErrorText error={create.error} />
     </form>
   );
 }
 
 function BoardRow({ board }: { board: Board }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteBoard();
@@ -105,10 +113,10 @@ function BoardRow({ board }: { board: Board }) {
             {board.name}
           </Link>
           <span className="text-sm text-muted-foreground">
-            {new Date(board.createdAt).toLocaleString()}
+            {t("board.createdAt", { date: new Date(board.createdAt) })}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-            名前を変更
+            {t("common.rename")}
           </Button>
           <Button
             variant="destructive"
@@ -116,7 +124,7 @@ function BoardRow({ board }: { board: Board }) {
             disabled={remove.pending}
             onClick={() => setConfirming(true)}
           >
-            削除
+            {t("common.delete")}
           </Button>
         </div>
       )}
@@ -125,15 +133,16 @@ function BoardRow({ board }: { board: Board }) {
         open={confirming}
         onOpenChange={setConfirming}
         name={board.name}
-        description="すべてのキャンバスも消え、戻せません。"
+        description={t("board.deleteWarning")}
         onConfirm={() => remove.run(board.id)}
       />
-      {remove.error && <p className="text-sm text-destructive">{remove.error}</p>}
+      <WriteErrorText error={remove.error} />
     </li>
   );
 }
 
 function RenameForm({ board, onDone }: { board: Board; onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState<string>(board.name);
   const rename = useRenameBoard();
 
@@ -154,19 +163,25 @@ function RenameForm({ board, onDone }: { board: Board; onDone: () => void }) {
     >
       <div className="flex gap-2">
         <Input
-          aria-label="ボードの名前"
+          aria-label={t("board.name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoFocus
         />
         <Button type="submit" size="sm" disabled={rename.pending}>
-          保存
+          {t("board.save")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>
-          やめる
+          {t("board.stopRenaming")}
         </Button>
       </div>
-      {rename.error && <p className="text-sm text-destructive">{rename.error}</p>}
+      <WriteErrorText error={rename.error} />
     </form>
   );
+}
+
+function WriteErrorText({ error }: { error: ReturnType<typeof useCreateBoard>["error"] }) {
+  const { t } = useTranslation();
+  if (error === null) return null;
+  return <p className="text-sm text-destructive">{t(`board.writeError.${error}`)}</p>;
 }

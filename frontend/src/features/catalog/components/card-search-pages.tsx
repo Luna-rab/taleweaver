@@ -1,6 +1,7 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 
 import {
   useCardSearch,
@@ -12,6 +13,7 @@ import {
 
 /** 前のページへ。既定は「前へ」と書いた button で、render で差し替えられる。前がなければ押せない。止まらない。 */
 export function CardSearchPrev({ render, ref, ...props }: useRender.ComponentProps<"button">) {
+  const { t } = useTranslation();
   const { offset, prev } = useCardSearchIn("pages", "CardSearchPrev");
   return useRender({
     render,
@@ -20,7 +22,7 @@ export function CardSearchPrev({ render, ref, ...props }: useRender.ComponentPro
     props: mergeProps<"button">(
       {
         ...(render === undefined ? { type: "button" as const } : {}),
-        children: "前へ",
+        children: t("common.prev"),
         disabled: offset === 0,
         onClick: prev,
       },
@@ -31,6 +33,7 @@ export function CardSearchPrev({ render, ref, ...props }: useRender.ComponentPro
 
 /** 次のページへ。既定は「次へ」と書いた button で、render で差し替えられる。次がなければ押せない。読み込み中は止まる。 */
 export function CardSearchNext({ render, ref, ...props }: useRender.ComponentProps<"button">) {
+  const { t } = useTranslation();
   const { next } = useCardSearchIn("pages", "CardSearchNext");
   const { hasMore } = useCardSearchResult();
   return useRender({
@@ -40,7 +43,7 @@ export function CardSearchNext({ render, ref, ...props }: useRender.ComponentPro
     props: mergeProps<"button">(
       {
         ...(render === undefined ? { type: "button" as const } : {}),
-        children: "次へ",
+        children: t("common.next"),
         disabled: !hasMore,
         onClick: next,
       },
@@ -51,12 +54,13 @@ export function CardSearchNext({ render, ref, ...props }: useRender.ComponentPro
 
 /** 並べているのが何枚目から何枚目か（例: 25〜48）。読み込み中は止まる。 */
 export function CardSearchRange(props: ComponentProps<"span">) {
+  const { t } = useTranslation();
   const { query } = useCardSearch();
   const { items, total } = useCardSearchResult();
   if (total === 0) return null;
   return (
     <span {...props}>
-      {query.offset + 1}〜{query.offset + items.length}
+      {t("common.range", { from: query.offset + 1, to: query.offset + items.length })}
     </span>
   );
 }

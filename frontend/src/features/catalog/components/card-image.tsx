@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Suspense } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CardId } from "@/domain/value-objects/card-id";
@@ -17,10 +18,11 @@ export function CardImage({ cardId, className }: Props) {
 }
 
 function LoadedCardImage({ cardId, className }: Props) {
+  const { t } = useTranslation();
   const card = useCard(cardId);
 
   const box = cn("flex items-center justify-center p-2 text-center text-sm", className);
-  if (card === null) return <div className={box}>カードがない</div>;
+  if (card === null) return <div className={box}>{t("cardSearch.missingCard")}</div>;
 
   const name = card.front.characteristics.name;
   const image = card.defaultEdition.front.image;

@@ -18,6 +18,7 @@ import {
   type Board,
   type BoardPage,
   type Page,
+  type WriteError,
   type WriteResult,
 } from "@/infrastructure/http/boards";
 
@@ -38,7 +39,7 @@ export function useBoard(id: BoardId): Board | null {
 }
 
 /**
- * 書き込みを送り、送り終えたらボードの一覧と 1 件のキャッシュをすべて読み直させる。error は直前の書き込みが断られた理由か、送れなかった理由。
+ * 書き込みを送り、送り終えたらボードの一覧と 1 件のキャッシュをすべて読み直させる。error は直前の書き込みが断られた理由か、送れなければ failed。
  * 断られたときも読み直させる。409・404 は、読んでいたボードが古いことを示すため。
  * boardOf を渡すと、返ったボードを読み直す前にキャッシュへ入れる。足したキャンバスへ移るとき、
  * 読み直す前のボードにそのキャンバスがないと、画面が最初のキャンバスへ戻すため。
@@ -57,11 +58,9 @@ function useWrite<V, T>(
     onSettled: (_data, _error, _variables, _onMutateResult, { client }) =>
       client.invalidateQueries({ queryKey: ["board"] }),
   });
-  return {
-    run: mutation.mutate,
-    pending: mutation.isPending,
-    error: mutation.data?.ok === false ? mutation.data.error : (mutation.error?.message ?? null),
-  };
+  const refused = mutation.data?.ok === false ? mutation.data.error : null;
+  const error: WriteError | "failed" | null = mutation.isError ? "failed" : refused;
+  return { run: mutation.mutate, pending: mutation.isPending, error };
 }
 
 export function useCreateBoard() {

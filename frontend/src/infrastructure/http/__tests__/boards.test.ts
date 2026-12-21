@@ -1,7 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
 
 import { BoardId } from "@/domain/value-objects/board-id";
-import { createBoard, deleteBoard, fetchBoard, renameBoard } from "@/infrastructure/http/boards";
+import { CanvasId } from "@/domain/value-objects/canvas-id";
+import {
+  createBoard,
+  deleteBoard,
+  deleteCanvas,
+  fetchBoard,
+  renameBoard,
+} from "@/infrastructure/http/boards";
 
 const ID = BoardId("019a4000-0000-7000-8000-000000000001");
 const BOARD = {
@@ -37,13 +44,22 @@ test("書き込みが通れば、ok と返ってきたボードを返す", async
 });
 
 test.each([
-  ["名前が規則に合わない", 422],
-  ["ほかの変更とぶつかった", 409],
-  ["ボードがない", 404],
-])("名前を変えて断られた（%s）ら、理由を error に入れて返す", async (error, status) => {
-  respond(status, { error });
+  [422, "invalidName"],
+  [409, "conflicted"],
+  [404, "notFound"],
+])("名前を変えて %i で断られたら、理由の %s を返す", async (status, error) => {
+  respond(status, { error: "backend の理由" });
 
   expect(await renameBoard(ID, "名前")).toEqual({ ok: false, error });
+});
+
+test("名前を受け取らない操作の 422 は、読んでいたボードが古いとみなす", async () => {
+  respond(422, { error: "ボードの最後のキャンバスは削除できない" });
+
+  expect(await deleteCanvas(ID, CanvasId("019a4000-0000-7000-8000-000000000002"))).toEqual({
+    ok: false,
+    error: "conflicted",
+  });
 });
 
 test("消せたら ok を返す", async () => {

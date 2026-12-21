@@ -172,7 +172,7 @@ export function DrawingInput({
   if (drawing.length === 0) return null;
   return (
     <ViewportPortal>
-      <svg className={cn("pointer-events-none absolute overflow-visible", inkColors[ink].ink)}>
+      <svg className={cn("pointer-events-none absolute overflow-visible", inkColors[ink])}>
         <path
           d={strokePath(
             drawing.map((p): StrokePoint =>

@@ -41,14 +41,14 @@ test("at を渡して貼り付けると、全体の左上を at に合わせ、�
   ]);
 });
 
-test("新しい枠は、名前を「フレーム」にして、左上を at に置く", () => {
-  expect(addFrame(raw(), emptyCatalog, { x: 10, y: 20 }, () => id("f")).add).toEqual([
+test("新しい枠は、受け取った名前を付けて、左上を at に置く", () => {
+  expect(addFrame(raw(), emptyCatalog, { x: 10, y: 20 }, "Frame", () => id("f")).add).toEqual([
     {
       id: id("f"),
       kind: "frame",
       position: { x: 10, y: 20 },
       z: 1,
-      name: "フレーム",
+      name: "Frame",
       color: "gray",
       columns: 6,
       sort: "custom",
@@ -57,9 +57,8 @@ test("新しい枠は、名前を「フレーム」にして、左上を at に�
 });
 
 test("枠とぴったり同じ位置に置くものは、ずらして置く", () => {
-  const [placed] = addFrame(raw(frame("g", { x: 10, y: 20 })), emptyCatalog, { x: 10, y: 20 }, () =>
-    id("f"),
-  ).add;
+  const at = { x: 10, y: 20 };
+  const [placed] = addFrame(raw(frame("g", at)), emptyCatalog, at, "Frame", () => id("f")).add;
 
   expect(placed.position).not.toEqual({ x: 10, y: 20 });
 });

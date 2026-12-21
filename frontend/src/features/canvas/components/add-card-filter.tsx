@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { SearchIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -19,7 +20,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FILTER_LABELS } from "@/features/catalog/appearance/card-filter-names";
 import {
   type MatchField,
   SearchFilterChoice,
@@ -40,10 +40,13 @@ import { SearchFilterText } from "@/features/catalog/components/search-filter/te
  * サブタイプ・セット・レアリティ・イラストレーターの選択肢を読む間は止まる。
  */
 export function AddCardFilterFields() {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col divide-y divide-border text-sm *:py-4 *:first:pt-0 *:last:pb-0">
-      <Field label={FILTER_LABELS.text}>
-        {(id) => <SearchFilterText id={id} placeholder="例: can't attack" render={<Input />} />}
+      <Field label={t("cardFilter.field.text")}>
+        {(id) => (
+          <SearchFilterText id={id} placeholder={t("cardFilter.textExample")} render={<Input />} />
+        )}
       </Field>
       <Section>
         {(["element", "class", "type", "subtype"] as const).map((field) => (
@@ -52,11 +55,12 @@ export function AddCardFilterFields() {
           </SearchFilterChoice>
         ))}
       </Section>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+      {/* 見出し・下限・区切り・上限の 4 列を、左右に 2 組。見出しの列は、言語ごとにいちばん長い見出しの幅になる */}
+      <div className="grid grid-cols-[repeat(2,auto_1fr_auto_1fr)] gap-x-1 gap-y-2 *:even:pl-3">
         <RangeField field="cost" />
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label className="col-span-4 flex items-center gap-1.5 text-xs text-muted-foreground">
           <SearchFilterCostX>{(check) => <Checkbox {...check} />}</SearchFilterCostX>
-          コストが X
+          {t("cardFilter.costX")}
         </label>
         {(["level", "life", "power", "durability"] as const).map((field) => (
           <RangeField key={field} field={field} />
@@ -87,8 +91,9 @@ function Section({ children }: { children: ReactNode }) {
 }
 
 function IllustratorField() {
+  const { t } = useTranslation();
   return (
-    <Field label={FILTER_LABELS.illustrator}>
+    <Field label={t("cardFilter.field.illustrator")}>
       {(id) => (
         <SearchFilterIllustrator>
           {(suggest) => (
@@ -182,6 +187,7 @@ function ChoiceField({
   aside,
   ...root
 }: SearchFilterChoiceProps & { aside?: ReactNode }) {
+  const { t } = useTranslation();
   const anchor = useComboboxAnchor();
   return (
     <Field label={label} aside={aside}>
@@ -207,12 +213,12 @@ function ChoiceField({
               )}
             </ComboboxValue>
             <ComboboxClear
-              aria-label={`${label}を外す`}
+              aria-label={t("cardFilter.clear", { field: label })}
               className="ml-auto text-muted-foreground"
             />
           </ComboboxChips>
           <ComboboxContent anchor={anchor}>
-            <ComboboxEmpty>見つからない。</ComboboxEmpty>
+            <ComboboxEmpty>{t("cardSearch.notFound")}</ComboboxEmpty>
             <ComboboxList>
               {(v: string) => (
                 <ComboboxItem key={v} value={v}>
@@ -263,18 +269,30 @@ function PickField({
   );
 }
 
-/** 下限と上限を打つ欄。縦を詰めるため、見出しは左に置き、2 列に並べても欄の縦がそろう幅にする。 */
+/** 下限と上限を打つ欄。縦を詰めるため、見出しは左に置く。2 列に並べても欄の縦がそろうよう、親の格子の 4 列に載せる。 */
 function RangeField({ field }: { field: SearchFilterRangeField }) {
+  const { t } = useTranslation();
   const id = useId();
   const input = <Input className="h-7 min-w-0 px-1 text-center text-sm tabular-nums" />;
   return (
-    <div className="grid grid-cols-[2.75rem_1fr_auto_1fr] items-center gap-1">
+    <div className="col-span-4 grid grid-cols-subgrid items-center">
       <Label htmlFor={id} className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-        {FILTER_LABELS[field]}
+        {t(`cardFilter.field.${field}`)}
       </Label>
-      <SearchFilterRange field={field} side="min" id={id} placeholder="下限" render={input} />
-      <span className="text-xs text-muted-foreground">〜</span>
-      <SearchFilterRange field={field} side="max" placeholder="上限" render={input} />
+      <SearchFilterRange
+        field={field}
+        side="min"
+        id={id}
+        placeholder={t("cardFilter.min")}
+        render={input}
+      />
+      <span className="text-xs text-muted-foreground">{t("cardFilter.rangeSeparator")}</span>
+      <SearchFilterRange
+        field={field}
+        side="max"
+        placeholder={t("cardFilter.max")}
+        render={input}
+      />
     </div>
   );
 }

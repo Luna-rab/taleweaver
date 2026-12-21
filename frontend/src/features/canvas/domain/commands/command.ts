@@ -30,11 +30,12 @@ import type { TextSettings } from "@/features/canvas/domain/text-settings";
  * 画面が見ている Canvas の値は入れず、id と位置だけを入れる。描いた後に他人の変更が届いていても、
  * 書く直前の値で決めるため。まだキャンバスにないものは例外で、貼り付けるもの（paste）はクリップボードから
  * 読んだ生の値で、枠の新しい名前（rename-frame）は打った文字列で、枠の色・横の枚数・並び順は選んだ値で渡す。
+ * 作る枠の名前（add-frame）は、作った人の画面の言語で付けた文字列で渡す。
  * 描いた線は描いた点の列で、テキストは打った中身と選んだ設定で渡す。
  */
 export type Command =
   | { readonly kind: "add-card"; readonly cardId: CardId; readonly center: Position }
-  | { readonly kind: "add-frame"; readonly at: Position }
+  | { readonly kind: "add-frame"; readonly at: Position; readonly name: string }
   | { readonly kind: "rename-frame"; readonly id: CanvasObjectId; readonly name: string }
   | { readonly kind: "recolor-frame"; readonly id: CanvasObjectId; readonly color: FrameColor }
   | {
@@ -82,7 +83,7 @@ export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): 
     case "add-card":
       return addCard(raw, catalog, command.cardId, command.center);
     case "add-frame":
-      return addFrame(raw, catalog, command.at);
+      return addFrame(raw, catalog, command.at, command.name);
     case "rename-frame":
       return renameFrame(command.id, command.name);
     case "recolor-frame":

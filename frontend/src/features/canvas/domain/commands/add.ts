@@ -41,10 +41,11 @@ export function addFrame(
   raw: RawCanvas,
   catalog: CardCatalog,
   at: Position,
+  name: string,
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
   return place(raw, catalog, [
-    { ...DEFAULT_FRAME_SETTINGS, id: newId(), kind: "frame", position: at, z: 0 },
+    { ...DEFAULT_FRAME_SETTINGS, name, id: newId(), kind: "frame", position: at, z: 0 },
   ]);
 }
 

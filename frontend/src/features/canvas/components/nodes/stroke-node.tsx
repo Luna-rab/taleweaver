@@ -19,7 +19,7 @@ export function StrokeNode({ data, selected, draggable }: NodeProps<ObjectFlowNo
       height={data.size.height}
       className={cn(
         "overflow-visible",
-        inkColors[data.ink].ink,
+        inkColors[data.ink],
         selected && "rounded-sm outline-2 outline-offset-2 outline-selection",
       )}
     >
