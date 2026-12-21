@@ -26,7 +26,8 @@ export type SidePanelTab = {
 /**
  * main の右に、タブで中身を切り替えるパネルを並べる。パネルの左端にタブのアイコンを縦に並べる。
  * タブの中身はパネルの残りの幅と高さいっぱいに置く。見出し・余白・スクロールは中身の側で付ける。
- * パネルは閉じてもアイコンの帯の幅だけ残り、アイコンを押すと開いてそのタブに移る。閉じるのは帯の一番下のボタンだけで行う。
+ * パネルは閉じてもアイコンの帯の幅だけ残り、アイコンを押すと開いてそのタブに移る。
+ * 開いているときに選んでいるタブのアイコンを押すと閉じる。帯の一番下のボタンでも開閉できる。
  * パネルは main の上に重ねず横に並べるので、開くと main が狭まり、main の右端のものが隠れない。
  * 境目をドラッグして幅を変え、最小の幅より狭めると閉じる。開閉と幅は localStorage に残し、読み直しても戻す。
  * 左の Sidebar が開閉して全体の幅が変わっても、パネルは幅を px で保ち、main だけが伸び縮みする。
@@ -106,9 +107,11 @@ export function SidePanelLayout({
                       <TabsTrigger
                         value={value}
                         aria-label={label}
-                        // 選んでいるタブを押しても onValueChange は呼ばれないので、閉じているときに開くのはここで行う
+                        // 選んでいるタブを押しても onValueChange は呼ばれないので、開閉はここで行う。
+                        // tab は押す前に選んでいたタブなので、ほかのタブを押したときは開いたまま切り替える
                         onClick={() => {
                           if (!open) panel.current?.resize(width.current);
+                          else if (value === tab) panel.current?.collapse();
                         }}
                         className="size-8.5! flex-none justify-center! rounded-md p-0 text-sidebar-foreground not-data-active:hover:bg-sidebar-accent shadow-none! data-active:bg-neutral-200 data-active:text-foreground [&_svg:not([class*='size-'])]:size-5"
                       />

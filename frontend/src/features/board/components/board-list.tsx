@@ -1,10 +1,15 @@
+import { cn } from "cn";
+import { SquareDashedIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { LoadingRegion } from "@/components/loading";
+import { StatusMessage } from "@/components/status-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   useBoards,
   useCreateBoard,
@@ -25,7 +30,12 @@ export function BoardList() {
     <div className="flex flex-col gap-4">
       <CreateBoardForm />
       {page.total === 0 ? (
-        <p className="text-muted-foreground">{t("board.empty")}</p>
+        <StatusMessage
+          icon={SquareDashedIcon}
+          title={t("board.empty.title")}
+          description={t("board.empty.description")}
+          variant="outline"
+        />
       ) : (
         <ul className="divide-y rounded-lg border">
           {page.items.map((board) => (
@@ -59,6 +69,31 @@ export function BoardList() {
         </div>
       )}
     </div>
+  );
+}
+
+/** 一覧を読み終えるまで、BoardList と同じ形で、作る欄とボードの行の代わりに出す。 */
+export function BoardListSkeleton() {
+  return (
+    <LoadingRegion className="flex flex-col gap-4">
+      <div className="flex gap-2">
+        <Skeleton className="h-8 flex-1" />
+        <Skeleton className="h-8 w-16" />
+      </div>
+      <ul className="divide-y rounded-lg border">
+        {/* 名前の長さはボードごとに違うので、行ごとに幅を変える */}
+        {["w-48", "w-32", "w-56"].map((width) => (
+          <li key={width} className="flex items-center gap-2 px-4 py-3">
+            <div className="flex-1">
+              <Skeleton className={cn("h-5", width)} />
+            </div>
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-7 w-24" />
+            <Skeleton className="h-7 w-12" />
+          </li>
+        ))}
+      </ul>
+    </LoadingRegion>
   );
 }
 

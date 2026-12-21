@@ -18,6 +18,8 @@ import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
+import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
+import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { FrameLabels } from "@/features/canvas/components/frame-labels";
@@ -94,9 +96,8 @@ const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
 });
 
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
-  const { t } = useTranslation();
   const opened = useCanvas(canvasId);
-  if (opened === null) return <p className="p-6 text-muted-foreground">{t("canvas.connecting")}</p>;
+  if (opened === null) return <CanvasConnecting />;
   return (
     // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く
     <ReactFlowProvider>
@@ -309,7 +310,7 @@ function Flow({
               }}
               fitView
             >
-              <Background />
+              <Background {...CANVAS_DOTS} />
               {/* 拡大・縮小のボタンは画面の操作なので、ホワイトボードに貼るマグネットにせず、一覧を開くボタンとそろえる */}
               <Controls
                 className={cn(

@@ -1,9 +1,11 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { SearchIcon, SearchXIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
+import { Loading, LoadingRegion } from "@/components/loading";
+import { LoadError, StatusMessage } from "@/components/status-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -14,8 +16,12 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useSidePanelElement } from "@/components/use-side-panel-element";
-import { AddCardFilterFields } from "@/features/canvas/components/add-card-filter";
+import {
+  AddCardFilterFields,
+  AddCardFilterFieldsSkeleton,
+} from "@/features/canvas/components/add-card-filter";
 import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
@@ -45,7 +51,7 @@ type CarryProps = {
 };
 
 /**
- * タイル 1 枚の幅とタイルの間（px）。Tile の w-45 と、行の gap-3 にそろえる。
+ * タイル 1 枚の幅とタイルの間（px）。Tile の w-45 と、行の gap-3 にそろえる。TilesSkeleton も同じ大きさで描く。
  * カードはパネルの幅によらずこの大きさで描き、並べる列の数をパネルの幅で変える。カードの大きさが変わると見比べにくいため。
  */
 const TILE_WIDTH = 180;
@@ -189,11 +195,7 @@ export function AddCardPanel() {
               <ScrollArea className="min-h-0">
                 <div className="p-3 pt-2">
                   <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
-                    <Suspense
-                      fallback={
-                        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-                      }
-                    >
+                    <Suspense fallback={<AddCardFilterFieldsSkeleton />}>
                       <AddCardFilterFields />
                     </Suspense>
                   </ErrorBoundary>
@@ -228,18 +230,24 @@ export function AddCardPanel() {
               <div ref={results} className="flex flex-col gap-3 p-3 text-sm text-muted-foreground">
                 {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
                 <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
-                  <Suspense fallback={<p>{t("common.loading")}</p>}>
+                  <Suspense fallback={<TilesSkeleton columns={columns} />}>
                     <CardSearchTotal className="text-xs" />
                     <CardSearchEmpty>
-                      <p>{t("cardSearch.notFound")}</p>
+                      <StatusMessage
+                        icon={SearchXIcon}
+                        title={t("cardSearch.noResults.title")}
+                        description={t("cardSearch.noResults.description")}
+                        variant="panel"
+                      />
                     </CardSearchEmpty>
                     <Tiles
                       columns={columns}
                       carrying={carry.carrying !== null}
                       onCarryStart={carry.start}
                     />
-                    <CardSearchMore className="py-2 text-center">
-                      {t("common.loading")}
+                    {/* 目印は続きがある間ずっと置くので、読み込み中の表示は読み足している間だけ見せる */}
+                    <CardSearchMore className="py-2 text-center not-data-loading:invisible">
+                      <Loading />
                     </CardSearchMore>
                   </Suspense>
                 </ErrorBoundary>
@@ -255,23 +263,24 @@ export function AddCardPanel() {
 
 function FilterOptionsError({ resetErrorBoundary }: FallbackProps) {
   const { t } = useTranslation();
-  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.optionsLoadError")}</LoadError>;
+  return (
+    <LoadError
+      title={t("cardSearch.optionsLoadError")}
+      variant="panel"
+      onRetry={resetErrorBoundary}
+    />
+  );
 }
 
 function CardSearchError({ resetErrorBoundary }: FallbackProps) {
   const { t } = useTranslation();
-  return <LoadError onRetry={resetErrorBoundary}>{t("cardSearch.loadError")}</LoadError>;
-}
-
-function LoadError({ onRetry, children }: { onRetry: () => void; children: ReactNode }) {
-  const { t } = useTranslation();
   return (
-    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-      <p>{children}</p>
-      <Button variant="outline" size="sm" onClick={onRetry}>
-        {t("common.retry")}
-      </Button>
-    </div>
+    <LoadError
+      title={t("cardSearch.loadError")}
+      description={t("common.waitAndRetry")}
+      variant="panel"
+      onRetry={resetErrorBoundary}
+    />
   );
 }
 
@@ -344,6 +353,27 @@ function Tiles({ columns, ...carry }: { columns: number } & CarryProps) {
         </Autocomplete.Row>
       ))}
     </Autocomplete.List>
+  );
+}
+
+/** 結果を読み終えるまで、Tiles と同じ大きさと並びで、枚数とタイルの代わりに出す。 */
+function TilesSkeleton({ columns }: { columns: number }) {
+  return (
+    <LoadingRegion className="flex flex-col gap-3">
+      <Skeleton className="h-4 w-16" />
+      <div className="flex flex-col gap-3 self-center">
+        {Array.from({ length: 2 }, (_, row) => (
+          <div key={row} className="flex gap-3">
+            {Array.from({ length: columns }, (_cell, column) => (
+              <div key={column} className="flex w-45 flex-col items-center gap-1 p-1">
+                <Skeleton className="aspect-5/7 w-full rounded-lg" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </LoadingRegion>
   );
 }
 

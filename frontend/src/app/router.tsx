@@ -4,6 +4,7 @@ import { Layout } from "@/app/layout/layout";
 import { BoardPage } from "@/routes/board";
 import { BoardsPage } from "@/routes/boards";
 import { Home } from "@/routes/home";
+import { NotFoundPage } from "@/routes/not-found";
 
 export const routes: RouteObject[] = [
   {
@@ -26,6 +27,10 @@ export const routes: RouteObject[] = [
       {
         path: "boards/:id/canvases/:canvasId",
         element: <BoardPage />,
+      },
+      {
+        path: "*",
+        element: <NotFoundPage />,
       },
     ],
   },

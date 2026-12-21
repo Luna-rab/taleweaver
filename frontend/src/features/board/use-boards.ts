@@ -1,4 +1,4 @@
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 
 import type { BoardId } from "@/domain/value-objects/board-id";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
@@ -30,12 +30,25 @@ export function useBoards(page: Page): BoardPage {
   }).data;
 }
 
-/** ボードを 1 つ読む。ないときは null。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
-export function useBoard(id: BoardId): Board | null {
-  return useSuspenseQuery({
+function boardQuery(id: BoardId) {
+  return queryOptions({
     queryKey: ["board", "board", id],
     queryFn: () => fetchBoard(id),
-  }).data;
+  });
+}
+
+/** ボードを 1 つ読む。ないときは null。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
+export function useBoard(id: BoardId): Board | null {
+  return useSuspenseQuery(boardQuery(id)).data;
+}
+
+/**
+ * ボードが backend にないと分かったら true。読み込み中と、読めなかったときは false。
+ * 描画を止めないので、読み終える前に描き始める画面の枠の外側で、枠ごと替えるかを決めるのに使う。
+ */
+export function useBoardMissing(id: BoardId): boolean {
+  // 真偽に絞って、ボードの中身が変わるたびに呼ぶ側を描き直さないようにする
+  return useQuery({ ...boardQuery(id), select: (board) => board === null }).data === true;
 }
 
 /**

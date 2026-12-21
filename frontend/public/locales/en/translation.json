@@ -1,7 +1,9 @@
 {
   "common": {
-    "loading": "Loading…",
+    "loading": "Loading",
     "retry": "Try again",
+    "reload": "Reload",
+    "waitAndRetry": "Please wait a moment and try again",
     "rename": "Rename",
     "delete": "Delete",
     "cancel": "Cancel",
@@ -15,6 +17,16 @@
   "nav": {
     "boards": "Boards"
   },
+  "page": {
+    "notFound": {
+      "title": "Page not found",
+      "description": "The URL might be wrong"
+    },
+    "loadError": {
+      "title": "Couldn’t load this page",
+      "description": "We can’t reach the server, so please wait a moment and try again"
+    }
+  },
   "home": {
     "start": "Get started"
   },
@@ -26,7 +38,10 @@
     "close": "Close panel"
   },
   "board": {
-    "empty": "No boards yet.",
+    "empty": {
+      "title": "No boards yet",
+      "description": "Create your first board"
+    },
     "page": "{{from}}–{{to}} of {{total}}",
     "newName": "New board name",
     "create": "Create",
@@ -35,13 +50,16 @@
     "stopRenaming": "Cancel",
     "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
     "deleteWarning": "All of its canvases will be deleted too. This can’t be undone.",
-    "notFound": "Board not found. It may have been deleted, or the URL is wrong.",
+    "notFound": {
+      "title": "Board not found",
+      "description": "It may have been deleted, or the URL might be wrong"
+    },
     "backToList": "Back to boards",
     "writeError": {
-      "invalidName": "Enter a name of 1 to 100 characters.",
-      "conflicted": "Not saved because something else changed at the same time. Try again.",
-      "notFound": "Board not found. It may have been deleted.",
-      "failed": "Couldn’t save. Try again."
+      "invalidName": "Enter a name of 1 to 100 characters",
+      "conflicted": "Something else changed at the same time, please try again",
+      "notFound": "The board may have been deleted",
+      "failed": "Couldn’t save, please try again"
     }
   },
   "canvasList": {
@@ -55,8 +73,8 @@
     "deleteWarning": "The cards on it will be deleted too. This can’t be undone."
   },
   "canvas": {
-    "connecting": "Connecting…",
-    "loadError": "Couldn’t load the cards on this canvas.",
+    "loadError": "Can’t load the cards",
+    "unreachable": "Can’t reach the canvas",
     "controls": "View controls",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -113,9 +131,13 @@
     "filter": "Filters",
     "filterLabel": "Filters for cards",
     "clearAll": "Clear all",
-    "notFound": "No results.",
-    "loadError": "Couldn’t load cards.",
-    "optionsLoadError": "Couldn’t load the filter options.",
+    "notFound": "No results",
+    "noResults": {
+      "title": "No cards found",
+      "description": "Try different words or filters"
+    },
+    "loadError": "Couldn’t load cards",
+    "optionsLoadError": "Couldn’t load the filters",
     "missingCard": "Card not found"
   },
   "cardFilter": {

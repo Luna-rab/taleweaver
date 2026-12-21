@@ -2,91 +2,64 @@ import { PlayingCardsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 
 import { SidePanelLayout } from "@/components/side-panel";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/status-message";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
 import { parseCanvasId } from "@/domain/value-objects/canvas-id";
 import { canvasPath } from "@/features/board/canvas-path";
-import { CanvasList, CanvasListOpener } from "@/features/board/components/canvas-list";
-import { useBoard } from "@/features/board/use-boards";
+import {
+  CanvasList,
+  CanvasListOpener,
+  CanvasListSidebar,
+  CanvasListSkeleton,
+} from "@/features/board/components/canvas-list";
+import { useBoard, useBoardMissing } from "@/features/board/use-boards";
 import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
+import { CanvasBackdrop, CanvasLoading } from "@/features/canvas/components/canvas-loading";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
 import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
 import { useRetryCards } from "@/features/catalog/use-card";
+import type { Board } from "@/infrastructure/http/boards";
+import { BoardNotFoundPage } from "@/routes/not-found";
 
 export function BoardPage() {
-  const { t } = useTranslation();
   const { id = "" } = useParams();
   const boardId = parseBoardId(id);
-  if (boardId === null) return <NoBoard />;
-
-  return (
-    <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
-      <OpenedBoard key={boardId} id={boardId} />
-    </Suspense>
-  );
-}
-
-function NoBoard() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-2 p-6">
-      <p>{t("board.notFound")}</p>
-      <Link to="/boards" className="text-sm underline">
-        {t("board.backToList")}
-      </Link>
-    </div>
-  );
-}
-
-function CanvasError({ resetErrorBoundary }: FallbackProps) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col items-start gap-2 p-6">
-      <p>{t("canvas.loadError")}</p>
-      <Button variant="outline" onClick={resetErrorBoundary}>
-        {t("common.retry")}
-      </Button>
-    </div>
-  );
+  if (boardId === null) return <BoardNotFoundPage />;
+  return <BoardScreen id={boardId} />;
 }
 
 /**
  * ボードの名前とキャンバスの一覧は backend から、キャンバスの中身は collab から読む。backend にないボードは collab につながない。
- * URL のキャンバスがボードにないとき（URL にない・ほかの人が削除した）は、最初のキャンバスを開き直す。
+ * 画面の枠（左の一覧・右のパネル）は読む前から描き、ボードを読む間は一覧とキャンバスの場所だけを読み込み中の形にする。
+ * 読み終えても画面の形が変わらず、読む間に右のパネルで打った言葉も消えないため。
+ * ボードがないと分かったら、枠ごと替える。ID の形が違うときと同じ画面にするため。
  */
-function OpenedBoard({ id }: { id: BoardId }) {
+function BoardScreen({ id: boardId }: { id: BoardId }) {
   const { t } = useTranslation();
-  const board = useBoard(id);
-  const { canvasId = "" } = useParams();
-  const retryCards = useRetryCards();
-  if (board === null) return <NoBoard />;
-
-  const wanted = parseCanvasId(canvasId);
-  const current = board.canvases.find((c) => c.id === wanted);
-  // ボードは必ず 1 つ以上のキャンバスを持つ（backend の Board 集約）
-  if (current === undefined) {
-    return <Navigate replace to={canvasPath(board.id, board.canvases[0]!.id)} />;
-  }
+  if (useBoardMissing(boardId)) return <BoardNotFoundPage />;
 
   return (
     // 高さを画面に合わせて決める。レイアウトの main は中身に合わせて伸びるので、決めないと右のパネルの中身
     // （カードを探す結果）の高さまで伸び、パネルの中ではなくページ全体がスクロールする
     <SidebarProvider className="h-[calc(100svh-var(--header-height))] min-h-0">
-      <CanvasList board={board} current={current.id} />
+      <CanvasListSidebar>
+        <Suspense fallback={<CanvasListSkeleton />}>
+          <BoardCanvasList key={boardId} id={boardId} />
+        </Suspense>
+      </CanvasListSidebar>
       <CardPlacementProvider>
         <div className="min-w-0 flex-1">
           <SidePanelLayout
             main={
               <>
                 <div className="absolute inset-0">
-                  {/* 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える */}
-                  <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-                    <CanvasView key={current.id} canvasId={current.id} />
-                  </ErrorBoundary>
+                  <Suspense fallback={<CanvasLoading />}>
+                    <BoardCanvas key={boardId} id={boardId} />
+                  </Suspense>
                 </div>
                 <CanvasListOpener />
               </>
@@ -103,5 +76,59 @@ function OpenedBoard({ id }: { id: BoardId }) {
         </div>
       </CardPlacementProvider>
     </SidebarProvider>
+  );
+}
+
+function CanvasError({ resetErrorBoundary }: FallbackProps) {
+  const { t } = useTranslation();
+  return (
+    <CanvasBackdrop>
+      <LoadError
+        title={t("canvas.loadError")}
+        description={t("common.waitAndRetry")}
+        variant="card"
+        onRetry={resetErrorBoundary}
+      />
+    </CanvasBackdrop>
+  );
+}
+
+/** URL が指すキャンバス。ボードにないとき（URL にない・ほかの人が削除した）は undefined。 */
+function wantedCanvas(board: Board, canvasId: string) {
+  const wanted = parseCanvasId(canvasId);
+  return board.canvases.find((c) => c.id === wanted);
+}
+
+/** 左のサイドバーの中身。ボードがなければ、BoardScreen が枠ごと替えるので何も出さない。 */
+function BoardCanvasList({ id }: { id: BoardId }) {
+  const board = useBoard(id);
+  const { canvasId = "" } = useParams();
+  if (board === null) return null;
+  // URL のキャンバスがないときは、真ん中が最初のキャンバスへ移すので、移った先を選んでいるものとして出す
+  const current = wantedCanvas(board, canvasId) ?? board.canvases[0]!;
+  return <CanvasList board={board} current={current.id} />;
+}
+
+/**
+ * 真ん中のキャンバス。URL のキャンバスがボードにないときは、最初のキャンバスを開き直す。
+ * ボードがなければ、BoardScreen が枠ごと替えるので何も出さない。
+ */
+function BoardCanvas({ id }: { id: BoardId }) {
+  const board = useBoard(id);
+  const { canvasId = "" } = useParams();
+  const retryCards = useRetryCards();
+  if (board === null) return null;
+
+  const current = wantedCanvas(board, canvasId);
+  // ボードは必ず 1 つ以上のキャンバスを持つ（backend の Board 集約）
+  if (current === undefined) {
+    return <Navigate replace to={canvasPath(board.id, board.canvases[0]!.id)} />;
+  }
+
+  return (
+    // 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える
+    <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
+      <CanvasView key={current.id} canvasId={current.id} />
+    </ErrorBoundary>
   );
 }
