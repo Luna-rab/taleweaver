@@ -1,12 +1,13 @@
 import { useState } from "react";
 
 import type { Canvas } from "@/features/canvas/domain/canvas/canvas";
-import type { Move } from "@/features/canvas/domain/position";
+import type { Dragged } from "@/features/canvas/domain/commands/move";
 import type { CanvasEdit, OpenedCanvas } from "@/features/canvas/use-canvas";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 
 /**
- * ドラッグして落とす操作。preview は、今離したときのキャンバス。枠の中の並び替えを、離す前に見せるのに使う。
+ * ドラッグして落とす操作。キャンバスのノードのドラッグと、右のパネルから持ってきたカードのドラッグの両方で使う。
+ * preview は、今離したときのキャンバス。枠の中の並び替えと枠の広がりを、離す前に見せるのに使う。
  */
 export function useDrop({
   dropPreview,
@@ -20,12 +21,14 @@ export function useDrop({
   const [preview, setPreview] = useState<Canvas | null>(null);
   return {
     preview,
-    onDragOver: (moves: readonly Move[], pointer: Pointer) =>
-      setPreview(dropPreview(moves, flowPoint(pointer))),
+    onDragOver: (dragged: Dragged, pointer: Pointer) =>
+      setPreview(dropPreview(dragged, flowPoint(pointer))),
+    /** 右のパネルから持ってきたカードを、キャンバスの外へ出したときと、置かずにやめたとき。 */
+    onDragCancel: () => setPreview(null),
     // 離したときのマウスの先にあるものを見て、枠に入れるか動かすかを決める
-    onDrop: (moves: readonly Move[], pointer: Pointer) => {
+    onDrop: (dragged: Dragged, pointer: Pointer) => {
       setPreview(null);
-      edit.drop(moves, flowPoint(pointer));
+      edit.drop(dragged, flowPoint(pointer));
     },
   };
 }

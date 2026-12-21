@@ -2,7 +2,9 @@ import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import type { Dragged } from "@/features/canvas/domain/commands/move";
 import { DEFAULT_FRAME_SETTINGS, type FrameSort } from "@/features/canvas/domain/frame-settings";
+import type { Move } from "@/features/canvas/domain/position";
 import { applyChange, type CanvasChange } from "@/features/canvas/domain/raw/change";
 import type {
   RawCanvas,
@@ -86,6 +88,9 @@ export const text = (
 });
 
 export const raw = (...objects: RawCanvas["objects"]): RawCanvas => ({ objects });
+
+/** キャンバスにあるものを、moves のとおりにドラッグしている。 */
+export const moving = (...moves: Move[]): Dragged => ({ kind: "objects", moves });
 
 /** どのカードもカタログにない。並び順に関わらないテストで使う。 */
 export const emptyCatalog: CardCatalog = new Map();

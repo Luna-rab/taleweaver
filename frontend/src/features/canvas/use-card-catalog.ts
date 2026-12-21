@@ -18,7 +18,7 @@ export function useCardCatalog(raw: RawCanvas | null): CardCatalog {
 }
 
 /** 描画の外で、読み終えたカードからカタログを作る。まだ読み終えていないカードがあれば null を返す。 */
-export function cachedCardCatalog(client: QueryClient, raw: RawCanvas): CardCatalog | null {
-  const cards = cachedCardsById(client, cardIdsOf(raw));
+export function cachedCardCatalog(client: QueryClient, ids: readonly CardId[]): CardCatalog | null {
+  const cards = cachedCardsById(client, ids);
   return cards === null ? null : toCardCatalog(cards);
 }

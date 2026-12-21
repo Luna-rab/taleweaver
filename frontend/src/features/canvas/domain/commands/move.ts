@@ -1,7 +1,9 @@
+import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { type Canvas, interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { frameAt, frameById, frameContaining } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import { addCard } from "@/features/canvas/domain/commands/add";
 import { enterFrame } from "@/features/canvas/domain/commands/frame";
 import { settle } from "@/features/canvas/domain/commands/settle";
 import type { Move, Position } from "@/features/canvas/domain/position";
@@ -42,15 +44,45 @@ export function move(raw: RawCanvas, catalog: CardCatalog, moves: readonly Move[
 }
 
 /**
- * ドラッグしたものを point で離す。
- * - 先が枠の中なら、カードを枠に入れる（enterFrame）。枠は枠に入れないので、枠をドラッグしていたら入れずに動かす。
- *   線とテキストも枠に入らないので、カードと一緒にドラッグしていたら、落とした位置に動かす。
- * - それ以外は、落とした位置に動かす。カードの上でも、重ねて置くだけにする。枠の中のカードは枠から出る。
+ * ドラッグしているもの。キャンバスにあるものを動かしているか、キャンバスの外（右のパネル）からカードを持ってきているか。
+ * 持ってきたカードの id は、離したときに呼ぶ側が振る。置いたカードを、届く前に選ぶため。
+ */
+export type Dragged =
+  | { readonly kind: "objects"; readonly moves: readonly Move[] }
+  | { readonly kind: "card"; readonly id: CanvasObjectId; readonly cardId: CardId };
+
+/**
+ * ドラッグしたものを point で離す。持ってきたカードは、中心が point に来るよう置いてから、キャンバスにあるものと
+ * 同じく離す。枠の上なら枠に入れる。
  *
  * ほかの人がドラッグしているもの（locked）は、先にあっても見ない。Yjs の上ではドラッグを始める前の位置にあり、
  * 見えている位置と違うため。
  */
 export function drop(
+  raw: RawCanvas,
+  catalog: CardCatalog,
+  dragged: Dragged,
+  point: Position,
+  locked: ReadonlySet<CanvasObjectId>,
+): CanvasChange {
+  switch (dragged.kind) {
+    case "objects":
+      return dropObjects(raw, catalog, dragged.moves, point, locked);
+    case "card": {
+      const added = addCard(raw, catalog, dragged.cardId, point, () => dragged.id);
+      const moves = added.add.map((o) => ({ id: o.id, to: o.position }));
+      return combine(added, dropObjects(applyChange(raw, added), catalog, moves, point, locked));
+    }
+  }
+}
+
+/**
+ * キャンバスにあるものを point で離す。
+ * - 先が枠の中なら、カードを枠に入れる（enterFrame）。枠は枠に入れないので、枠をドラッグしていたら入れずに動かす。
+ *   線とテキストも枠に入らないので、カードと一緒にドラッグしていたら、落とした位置に動かす。
+ * - それ以外は、落とした位置に動かす。カードの上でも、重ねて置くだけにする。枠の中のカードは枠から出る。
+ */
+function dropObjects(
   raw: RawCanvas,
   catalog: CardCatalog,
   moves: readonly Move[],
@@ -80,7 +112,7 @@ export function drop(
 export const dropPreview = (
   raw: RawCanvas,
   catalog: CardCatalog,
-  moves: readonly Move[],
+  dragged: Dragged,
   point: Position,
   locked: ReadonlySet<CanvasObjectId>,
-): Canvas => interpretCanvas(applyChange(raw, drop(raw, catalog, moves, point, locked)), catalog);
+): Canvas => interpretCanvas(applyChange(raw, drop(raw, catalog, dragged, point, locked)), catalog);
