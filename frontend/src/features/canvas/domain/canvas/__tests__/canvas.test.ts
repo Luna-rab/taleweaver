@@ -90,9 +90,9 @@ test("横の枚数を決めない枠は、1 行に並べる", () => {
   expect(canvas.cards.map((c) => c.position.y)).toEqual(names.map(() => cell(0).y));
 });
 
-test("名前順の枠では、カタログにないカードを末尾に z の順で並べる", () => {
+test("自動で並べる枠では、カタログにないカードを末尾に z の順で並べる", () => {
   const before = raw(
-    frame("f", { sort: "name" }),
+    frame("f", { sort: "auto" }),
     card("lost1", { z: 1, frame: "f" }),
     card("b", { z: 2, frame: "f" }),
     card("lost2", { z: 3, frame: "f" }),

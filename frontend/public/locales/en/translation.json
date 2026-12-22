@@ -93,7 +93,7 @@
     "sort": "Sort by",
     "sortBy": {
       "custom": "Custom order",
-      "name": "Name"
+      "auto": "Auto"
     },
     "columns": "Columns",
     "delete": "Delete frame"

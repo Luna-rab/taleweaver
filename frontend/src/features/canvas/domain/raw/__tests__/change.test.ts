@@ -8,10 +8,10 @@ test("枠の設定は渡した欄だけを書き、undefined の欄は書かな�
 
   const after = applyChange(before, {
     ...noChange,
-    update: [{ id: id("f"), kind: "frame", columns: null, sort: "name", color: undefined }],
+    update: [{ id: id("f"), kind: "frame", columns: null, sort: "auto", color: undefined }],
   });
 
-  expect(after.objects).toEqual([{ ...frame("f"), columns: null, sort: "name" }]);
+  expect(after.objects).toEqual([{ ...frame("f"), columns: null, sort: "auto" }]);
 });
 
 test("種類の違うオブジェクトには書かない", () => {

@@ -141,6 +141,14 @@ test("知らない色の枠は、灰色の枠とみなす", () => {
   expect(readRawCanvas(doc).objects).toEqual([{ ...future, color: "gray" }]);
 });
 
+test("今はない名前順で保存した枠は、自動で並べる枠とみなす", () => {
+  const doc = new Y.Doc();
+  const saved = { ...frame("f"), sort: "name" };
+  doc.getMap("objects").set("f", new Y.Map(Object.entries(saved)));
+
+  expect(readRawCanvas(doc).objects).toEqual([{ ...saved, sort: "auto" }]);
+});
+
 test("他人が先に消したオブジェクトを書き換えても、何も書かない", () => {
   const doc = new Y.Doc();
 

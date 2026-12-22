@@ -40,7 +40,8 @@ const objectFields = z.discriminatedUnion("kind", [
     // 知らない色で枠ごと読み飛ばすと、中のカードが枠から出てしまうため
     color: z.enum(FRAME_COLORS).catch(DEFAULT_FRAME_SETTINGS.color),
     columns: z.number().int().min(1).nullable(),
-    sort: z.enum(FRAME_SORTS),
+    // 色と同じ理由で、知らない並び順の枠も読み飛ばさない。保存済みの枠には、今はない "name"（名前順）もある
+    sort: z.enum(FRAME_SORTS).catch("auto"),
   }),
   z.object({
     kind: z.literal("stroke"),

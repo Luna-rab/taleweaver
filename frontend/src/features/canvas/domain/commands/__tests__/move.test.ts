@@ -138,9 +138,9 @@ describe("右のパネルから持ってきたカードを落とす", () => {
     expect(framed(before, change)).toEqual({ f: ["a", "new", "b"] });
   });
 
-  test("名前順の枠では、離した位置によらず名前の位置に入れる", () => {
+  test("自動で並べる枠では、離した位置によらず決まった順の位置に入れる", () => {
     const before = raw(
-      frame("f", { sort: "name" }),
+      frame("f", { sort: "auto" }),
       card("a", { z: 1, frame: "f" }),
       card("b", { z: 2, frame: "f" }),
     );

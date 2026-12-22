@@ -1,7 +1,7 @@
 import { CardId } from "@/domain/value-objects/card-id";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
-import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
+import type { CardCatalog, CatalogCard } from "@/features/canvas/domain/catalog-card";
 import type { Dragged } from "@/features/canvas/domain/commands/move";
 import { DEFAULT_FRAME_SETTINGS, type FrameSort } from "@/features/canvas/domain/frame-settings";
 import type { Move } from "@/features/canvas/domain/position";
@@ -95,9 +95,26 @@ export const moving = (...moves: Move[]): Dragged => ({ kind: "objects", moves }
 /** どのカードもカタログにない。並び順に関わらないテストで使う。 */
 export const emptyCatalog: CardCatalog = new Map();
 
-/** cardId をキーに名前を渡して作るカタログ。 */
+/** テストで見る値だけを渡して作る、カタログのカード。 */
+export const catalogCard = (values: Partial<CatalogCard> = {}): CatalogCard => ({
+  name: "Card",
+  elements: ["NORM"],
+  classes: [],
+  types: ["ACTION"],
+  subtypes: [],
+  cost: { type: "reserve", value: 1 },
+  level: null,
+  life: null,
+  power: null,
+  durability: null,
+  speed: null,
+  effect: null,
+  ...values,
+});
+
+/** cardId をキーに名前を渡して作るカタログ。名前のほかは同じなので、自動の並びは名前の順になる。 */
 export const catalogOf = (names: Record<string, string>): CardCatalog =>
-  new Map(Object.entries(names).map(([cardId, name]) => [CardId(cardId), { name }]));
+  new Map(Object.entries(names).map(([cardId, name]) => [CardId(cardId), catalogCard({ name })]));
 
 /** 変更を書いた後に描くカード。下から上へ描く順。 */
 export function drawn(before: RawCanvas, change: CanvasChange, catalog = emptyCatalog) {

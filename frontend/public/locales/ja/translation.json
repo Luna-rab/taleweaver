@@ -92,7 +92,7 @@
     "sort": "並び順",
     "sortBy": {
       "custom": "カスタム順",
-      "name": "名前順"
+      "auto": "自動"
     },
     "columns": "列数",
     "delete": "フレームを削除"

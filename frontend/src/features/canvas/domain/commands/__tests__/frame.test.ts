@@ -49,10 +49,10 @@ const dropAt = (before: RawCanvas, name: string, at: Position, catalog = emptyCa
 /** 隣のカードの中心まで、端が届くのに動かす距離。 */
 const toNeighbourCenter = FRAME_GAP + CARD_WIDTH / 2;
 
-/** board の枠を名前順にしたもの。名前順では b・c・a と並び、x は b と c の間に入る。 */
-const nameBoard = () =>
+/** board の枠を自動で並べたもの。b・c・a と並び、x は b と c の間に入る。 */
+const autoBoard = () =>
   raw(
-    frame("f", { sort: "name" }),
+    frame("f", { sort: "auto" }),
     card("a", { z: 1, frame: "f" }),
     card("b", { z: 2, frame: "f" }),
     card("c", { z: 3, frame: "f" }),
@@ -68,28 +68,28 @@ const catalog = catalogOf({
 const sortOf = (before: RawCanvas, change: CanvasChange) =>
   interpretCanvas(applyChange(before, change), catalog).frames[0].sort;
 
-describe("名前順の枠に離す", () => {
-  test("外から入れたカードは、離した位置によらず名前の位置に入り、名前順のまま", () => {
-    const before = nameBoard();
+describe("自動で並べる枠に離す", () => {
+  test("外から入れたカードは、離した位置によらず決まった順の位置に入り、自動のまま", () => {
+    const before = autoBoard();
 
     const change = dropAt(before, "x", cell(2, 20), catalog);
 
     expect(framed(before, change, catalog)).toEqual({ f: ["b", "x", "c", "a"] });
-    expect(sortOf(before, change)).toBe("name");
+    expect(sortOf(before, change)).toBe("auto");
   });
 
   test("中のカードを手で並べ替えると、並べ替えた後の並びのまま手で並べた順になる", () => {
-    const before = nameBoard();
+    const before = autoBoard();
 
     const change = dropAt(before, "a", cell(0, -20), catalog);
 
-    // 名前がなくても、書いた z だけで同じ並びになる
+    // カタログがなくても、書いた z だけで同じ並びになる
     expect(framed(before, change)).toEqual({ f: ["a", "b", "c"] });
     expect(sortOf(before, change)).toBe("custom");
   });
 
-  test("中のカードと外のカードを一緒に入れても、中のカードの並びが変わらなければ名前順のまま", () => {
-    const before = nameBoard();
+  test("中のカードと外のカードを一緒に入れても、中のカードの並びが変わらなければ自動のまま", () => {
+    const before = autoBoard();
 
     // 中の a を元の場所に、外の x をその右に一緒に離す
     const change = drop(
@@ -100,14 +100,14 @@ describe("名前順の枠に離す", () => {
       nothingLocked,
     );
 
-    expect(sortOf(before, change)).toBe("name");
+    expect(sortOf(before, change)).toBe("auto");
     expect(framed(before, change, catalog)).toEqual({ f: ["b", "x", "c", "a"] });
   });
 
-  test("中のカードを元の場所に離しても、名前順のまま", () => {
-    const before = nameBoard();
+  test("中のカードを元の場所に離しても、自動のまま", () => {
+    const before = autoBoard();
 
-    expect(sortOf(before, dropAt(before, "a", cell(2), catalog))).toBe("name");
+    expect(sortOf(before, dropAt(before, "a", cell(2), catalog))).toBe("auto");
   });
 });
 
@@ -222,9 +222,9 @@ describe("離したものを枠に入れる", () => {
 });
 
 describe("枠の設定を変える", () => {
-  test("名前順から手で並べた順に戻すと、今見えている名前の並びのまま手で並べた順にする", () => {
+  test("自動から手で並べた順に戻すと、今見えている並びのまま手で並べた順にする", () => {
     const before = raw(
-      frame("f", { sort: "name" }),
+      frame("f", { sort: "auto" }),
       card("a", { z: 1, frame: "f" }),
       card("b", { z: 2, frame: "f" }),
     );

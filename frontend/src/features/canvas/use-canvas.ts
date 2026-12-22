@@ -84,9 +84,9 @@ export function useCanvas(canvasId: CanvasId) {
   if (opened === null || canvas === null) return null;
   const { doc, history, raw } = opened;
   const dispatch = (command: Command): void => {
-    // 枠の中の並びはカードの名前で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
-    // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。決めるのを待たずに名前がないと
-    // みなすと、名前順の枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう。
+    // 自動で並べる枠の並びはカードの情報で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
+    // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。待たずにカタログにないカードと
+    // みなすと、自動で並べる枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう。
     // 右のパネルから足すカードも読んでおく（cardsAddedBy）
     const latest = readRawCanvas(doc);
     const cardIds = cardsNeeded(latest, command);
