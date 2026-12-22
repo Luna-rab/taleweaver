@@ -7,10 +7,10 @@ import { useTranslation } from "react-i18next";
 import { LabeledTooltip } from "@/components/labeled-tooltip";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { inkColors } from "@/features/canvas/appearance/colors";
 import { ColorSwatches } from "@/features/canvas/components/color-swatches";
 import { SignPen } from "@/features/canvas/components/sign-pen";
+import { ToolDivider } from "@/features/canvas/components/tool-divider";
 import type { Text } from "@/features/canvas/domain/canvas/canvas";
 import { INK_COLORS, type InkColor } from "@/features/canvas/domain/ink";
 import {
@@ -104,7 +104,7 @@ export function DrawingToolbar({
               if (selectedText !== null) onTextStyle({ ink: color });
             }}
           />
-          <Divider />
+          <ToolDivider />
           <FontSizeInput
             // 選んだテキストを替えたら、そのテキストの大きさを出し直す
             key={selectedText?.fontSize ?? fontSize}
@@ -119,7 +119,7 @@ export function DrawingToolbar({
       )}
       <div className="pointer-events-none relative flex items-center overflow-x-auto overflow-y-hidden px-1.5 pt-2 *:pointer-events-auto">
         <ToolButtons tools={BEFORE_PENS} current={tool} onSelect={setTool} />
-        <Divider />
+        <ToolDivider />
         {INK_COLORS.map((color) => (
           <PenButton
             key={color}
@@ -133,7 +133,7 @@ export function DrawingToolbar({
             }}
           />
         ))}
-        <Divider />
+        <ToolDivider />
         <ToolButtons tools={AFTER_PENS} current={tool} onSelect={setTool} />
       </div>
     </Panel>
@@ -241,10 +241,6 @@ function PenButton({
     />
   );
 }
-
-const Divider = () => (
-  <Separator orientation="vertical" className="mx-1 self-center! data-vertical:h-5 bg-black/10" />
-);
 
 /** 打った文字の大きさ。正の数として読めなければ null。 */
 function sizeOf(draft: string): number | null {

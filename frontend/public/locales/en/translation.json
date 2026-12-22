@@ -90,11 +90,7 @@
     "defaultName": "Frame",
     "name": "Frame name",
     "menu": "Frame menu",
-    "sort": "Sort by",
-    "sortBy": {
-      "custom": "Custom order",
-      "auto": "Auto"
-    },
+    "autoSort": "Sort",
     "columns": "Columns",
     "delete": "Delete frame"
   },

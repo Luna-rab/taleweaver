@@ -89,11 +89,7 @@
     "defaultName": "フレーム",
     "name": "フレームの名前",
     "menu": "フレームのメニュー",
-    "sort": "並び順",
-    "sortBy": {
-      "custom": "カスタム順",
-      "auto": "自動"
-    },
+    "autoSort": "整列",
     "columns": "列数",
     "delete": "フレームを削除"
   },

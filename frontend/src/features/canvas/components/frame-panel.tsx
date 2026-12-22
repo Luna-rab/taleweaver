@@ -1,18 +1,22 @@
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownNarrowWideIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Slider, SliderLabel } from "@/components/ui/slider";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Toggle } from "@/components/ui/toggle";
 import { frameColors } from "@/features/canvas/appearance/colors";
 import { ColorSwatches } from "@/features/canvas/components/color-swatches";
+import { ToolDivider } from "@/features/canvas/components/tool-divider";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
-import { FRAME_COLORS, FRAME_SORTS } from "@/features/canvas/domain/frame-settings";
+import { FRAME_COLORS } from "@/features/canvas/domain/frame-settings";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
 
-/** 付箋の ▼ で開く、枠の色・並び順・列数・名前の変更・削除のパネルの中身。Popover の中に置く。 */
+/**
+ * 付箋の ▼ で開くパネルの中身。Popover の中に置く。
+ * 端に来るボタンとスライダーの px-1.5 は、中の絵や文字の端を色の丸の端にそろえるための幅。
+ */
 export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => void }) {
   const { t } = useTranslation();
   const { recolorFrame, setFrameColumns, sortFrame, remove } = useCanvasEdit();
@@ -24,40 +28,33 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
         value={frame.color}
         onChange={(color) => recolorFrame(frame, color)}
       />
-      <div className="flex items-center gap-2 px-1.5">
-        <span className={ROW_LABEL}>{t("frame.sort")}</span>
-        <ToggleGroup
-          aria-label={t("frame.sort")}
+      <div className="flex items-center">
+        <Toggle
           size="sm"
-          spacing={1}
-          value={[frame.sort]}
-          // 選んでいるものをもう一度押すと空で届く。どれも選ばない状態はないので、何もしない
-          onValueChange={([sort]) => {
-            const chosen = FRAME_SORTS.find((s) => s === sort);
-            if (chosen !== undefined) sortFrame(frame, chosen);
-          }}
+          // 押した見た目は、ペンのトレイで持っている道具と同じ
+          className="cursor-pointer px-1.5 hover:bg-black/6 aria-pressed:bg-neutral-900 aria-pressed:text-white"
+          pressed={frame.sort === "auto"}
+          onPressedChange={(pressed) => sortFrame(frame, pressed ? "auto" : "custom")}
         >
-          {FRAME_SORTS.map((sort) => (
-            <ToggleGroupItem key={sort} value={sort} className="aria-pressed:bg-black/8">
-              {t(`frame.sortBy.${sort}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          <ArrowDownNarrowWideIcon />
+          {t("frame.autoSort")}
+        </Toggle>
+        <ToolDivider />
+        <ColumnsSlider
+          columns={frame.columns}
+          onCommit={(columns) => setFrameColumns(frame, columns)}
+        />
       </div>
-      <ColumnsSlider
-        columns={frame.columns}
-        onCommit={(columns) => setFrameColumns(frame, columns)}
-      />
       <Separator className="bg-black/10" />
       <div className="flex justify-between">
-        <Button variant="ghost" size="sm" onClick={onRename}>
+        <Button variant="ghost" size="sm" className="px-1.5" onClick={onRename}>
           <PencilIcon />
           {t("common.rename")}
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="px-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
           onClick={() => remove([frame])}
         >
           <Trash2Icon />
@@ -67,9 +64,6 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
     </>
   );
 }
-
-/** 並び順と列数の見出し。幅をそろえ、右に並ぶ欄の左端を合わせる。 */
-const ROW_LABEL = "w-14 shrink-0 text-xs text-neutral-600";
 
 /** つまみが 1 つのスライダーの値。Base UI は、つまみの数によらず配列か数で渡してくる。 */
 const thumb = (value: number | readonly number[]) => (typeof value === "number" ? value : value[0]);
@@ -94,7 +88,8 @@ function ColumnsSlider({
   const shown = dragging ?? (columns === null ? UNLIMITED : Math.min(columns, UNLIMITED - 1));
   return (
     <Slider
-      className="flex h-7 items-center gap-2 px-1.5"
+      // つまみの通る線は、白い地でも端が見えるよう shadcn の既定より濃くする
+      className="flex h-7 flex-1 items-center gap-2.5 px-1.5 text-[0.8rem] font-medium **:data-[slot=slider-track]:bg-black/10"
       min={1}
       max={UNLIMITED}
       value={[shown]}
@@ -105,8 +100,8 @@ function ColumnsSlider({
         onCommit(committed === UNLIMITED ? null : committed);
       }}
     >
-      <SliderLabel className={ROW_LABEL}>{t("frame.columns")}</SliderLabel>
-      <span className="order-last w-6 shrink-0 text-right text-sm tabular-nums">
+      <SliderLabel className="shrink-0">{t("frame.columns")}</SliderLabel>
+      <span className="order-last w-5 shrink-0 text-right tabular-nums">
         {shown === UNLIMITED ? "∞" : shown}
       </span>
     </Slider>
