@@ -57,6 +57,8 @@ export function TextEditor({
         className={cn(
           textBlock(width),
           "nodrag nowheel nopan pointer-events-auto col-start-1 row-start-1 resize-none overflow-hidden bg-transparent outline-none select-text",
+          // 文字の白い縁（外側に 0.14em）が欄の端で切れないよう、文字の位置を変えずに欄を縁の分だけ広げる
+          "m-[-0.14em] w-[calc(100%+0.28em)] p-[0.14em]",
         )}
       />
     </div>
