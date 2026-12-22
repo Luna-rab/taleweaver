@@ -317,7 +317,7 @@ function Flow({
                 <Controls
                   className={cn(
                     SCREEN_CONTROL,
-                    "m-4 overflow-hidden rounded-xl shadow-none",
+                    "m-4 overflow-hidden rounded-xl",
                     FLOW.controlButtons,
                     "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
                   )}

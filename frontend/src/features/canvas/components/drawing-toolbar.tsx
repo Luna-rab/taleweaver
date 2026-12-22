@@ -54,7 +54,8 @@ export function DrawingToolbar({
       className="pointer-events-none max-w-[calc(100%-8rem)] transform-[translateX(-50%)]"
     >
       {/*
-        板の下の端に付け、浮かせない（影を付けない）。狭い画面では、ボタンを小さくせずに中を横にスクロールさせる。
+        影は上と左右に広げる。板の下の端に付くので、下に落とすと、カードや枠と重なる上の縁に影が出ない。
+        狭い画面では、ボタンを小さくせずに中を横にスクロールさせる。
         持っているペンはトレイの上の端からはみ出させる。横にスクロールさせる要素は縦にはみ出したものも切るので、
         スクロールする要素の上に、はみ出す高さ（pt-2）の余白を取り、段を開いていないときは、トレイの地を
         その下の部分にだけ敷く。上の透明な部分は押せないようにし、キャンバスの操作を邪魔しない。
@@ -63,7 +64,7 @@ export function DrawingToolbar({
       <div
         className={cn(
           SCREEN_CONTROL,
-          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-xl border-b-0",
+          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-xl border-b-0 shadow-[0_-1px_2px_rgb(15_23_42/0.06),0_-2px_14px_-2px_rgb(15_23_42/0.14)]",
           drawer === null ? "top-2" : "top-0",
         )}
       />

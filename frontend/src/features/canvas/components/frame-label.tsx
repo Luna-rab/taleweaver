@@ -4,6 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { type RefObject, type SyntheticEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SCREEN_CONTROL } from "@/components/screen-control";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FramePanel } from "@/features/canvas/components/frame-panel";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
@@ -133,7 +134,11 @@ function FrameMenu({
           sideOffset={6}
           // 名前を打っている間は、閉じた後に ▼ へフォーカスを戻さない。欄からフォーカスが外れ、すぐ閉じてしまうため
           finalFocus={!renaming}
-          className="w-auto gap-1.5 rounded-xl p-2 shadow-[0_12px_32px_-8px_rgb(15_23_42/0.3)]"
+          // 縁は SCREEN_CONTROL の線で描くので、shadcn の輪（ring）は消す
+          className={cn(
+            SCREEN_CONTROL,
+            "w-auto gap-1.5 rounded-xl p-2 text-popover-foreground ring-0",
+          )}
         >
           <FramePanel
             frame={frame}
