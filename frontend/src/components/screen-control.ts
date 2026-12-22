@@ -1,5 +1,6 @@
 /**
- * キャンバスの隅に浮かべる、画面の操作（拡大縮小・キャンバスの一覧を開く）の地と縁と影。
- * 道具の面なので、透けない白にする。後ろのカードの色が混ざると、数や名前が読みにくくなるため。
+ * キャンバスの端に置く道具（ペンのトレイ・拡大縮小・キャンバスの一覧を開く）の地と縁。
+ * 透けない白にする。後ろのカードの色が混ざると、数や名前が読みにくくなるため。
+ * 影は付けない。影は、板の上に開くもの（枠のパネルなど）だけに付け、いつもある道具と見分ける。
  */
-export const SCREEN_CONTROL = "bg-white text-neutral-700 shadow-md ring-1 ring-black/8";
+export const SCREEN_CONTROL = "border border-black/10 bg-white text-neutral-700";

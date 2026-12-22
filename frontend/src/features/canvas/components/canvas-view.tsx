@@ -45,6 +45,7 @@ import { useProvideCardPlacement } from "@/features/canvas/use-card-placement";
 import { useDrawingTool } from "@/features/canvas/use-drawing-tool";
 import { useDrop } from "@/features/canvas/use-drop";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
+import { LockedContext } from "@/features/canvas/use-locked";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
 
@@ -249,125 +250,129 @@ function Flow({
       >
         <MarkerFilter />
         <CanvasEditContext value={edit}>
-          <TextEditingContext
-            value={{
-              editing,
-              setEditing: setEditingText,
-              setResizing: setResizingText,
-              fontSizePreview,
-            }}
-          >
-            <ReactFlow
-              nodes={nodes}
-              nodeTypes={nodeTypes}
-              onNodesChange={onNodesChange}
-              onSelectionChange={({ nodes: chosen }) => setSelection(chosen.map((n) => n.data.id))}
-              onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
-              onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
-              onNodeDoubleClick={(_, node) => {
-                if (node.type === "text") setEditingText(node.data.id);
+          <LockedContext value={locked}>
+            <TextEditingContext
+              value={{
+                editing,
+                setEditing: setEditingText,
+                setResizing: setResizingText,
+                fontSizePreview,
               }}
-              onNodeClick={(event, node) => {
-                if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
-              }}
-              onPaneClick={(event) => {
-                if (tool === "text" && newText === null) placeText(event);
-              }}
-              // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
-              onNodeContextMenu={(_, node) => {
-                pointedAt.current = { kind: "object" };
-                // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
-                if (!node.selected) select([node.data.id]);
-              }}
-              onPaneContextMenu={(event) => {
-                pointedAt.current = { kind: "pane", at: flowPoint(event) };
-              }}
-              // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
-              deleteKeyCode={null}
-              // ダブルクリックは、枠の名前とテキストの中身を変えるのに使う
-              zoomOnDoubleClick={false}
-              // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
-              // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）。
-              // ペン・消しゴム・テキストを持っている間は、左ボタンのドラッグを描く・消すに使うので、囲んで選ばない
-              selectionOnDrag={tool === "select"}
-              panOnDrag={[1]}
-              panOnScroll
-              // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
-              selectionMode={SelectionMode.Partial}
-              multiSelectionKeyCode="Shift"
-              // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
-              // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
-              elevateNodesOnSelect={false}
-              className={FLOW.selectionAndAttribution}
-              ariaLabelConfig={{
-                "controls.ariaLabel": t("canvas.controls"),
-                "controls.zoomIn.ariaLabel": t("canvas.zoomIn"),
-                "controls.zoomOut.ariaLabel": t("canvas.zoomOut"),
-                "controls.fitView.ariaLabel": t("canvas.fitView"),
-                "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
-              }}
-              fitView
             >
-              <Background {...CANVAS_DOTS} />
-              {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}
-              <Controls
-                className={cn(
-                  SCREEN_CONTROL,
-                  "m-4! overflow-hidden rounded-full",
-                  FLOW.controlButtons,
-                  "[&_svg]:max-h-3.5! [&_svg]:max-w-3.5!",
-                )}
-              />
-              <RemoteCursors cursors={cursors} />
-              {(tool === "pen" || tool === "eraser") && (
-                <DrawingInput
-                  pane={pane}
-                  tool={tool}
-                  ink={drawing.penInk}
-                  width={drawing.penWidth}
-                  drawings={canvas.drawings}
-                  locked={locked}
-                  haloZIndex={haloZIndex}
-                  onStroke={(points) => edit.addStroke(points, drawing.penInk, drawing.penWidth)}
-                  onErasing={(ids) => setErasing(new Set(ids))}
-                  onErase={edit.erase}
+              <ReactFlow
+                nodes={nodes}
+                nodeTypes={nodeTypes}
+                onNodesChange={onNodesChange}
+                onSelectionChange={({ nodes: chosen }) =>
+                  setSelection(chosen.map((n) => n.data.id))
+                }
+                onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
+                onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
+                onNodeDoubleClick={(_, node) => {
+                  if (node.type === "text") setEditingText(node.data.id);
+                }}
+                onNodeClick={(event, node) => {
+                  if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
+                }}
+                onPaneClick={(event) => {
+                  if (tool === "text" && newText === null) placeText(event);
+                }}
+                // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
+                onNodeContextMenu={(_, node) => {
+                  pointedAt.current = { kind: "object" };
+                  // 選んでいないカードを右クリックしたら、そのカードだけを選び直してメニューの対象にする
+                  if (!node.selected) select([node.data.id]);
+                }}
+                onPaneContextMenu={(event) => {
+                  pointedAt.current = { kind: "pane", at: flowPoint(event) };
+                }}
+                // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
+                deleteKeyCode={null}
+                // ダブルクリックは、枠の名前とテキストの中身を変えるのに使う
+                zoomOnDoubleClick={false}
+                // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
+                // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）。
+                // ペン・消しゴム・テキストを持っている間は、左ボタンのドラッグを描く・消すに使うので、囲んで選ばない
+                selectionOnDrag={tool === "select"}
+                panOnDrag={[1]}
+                panOnScroll
+                // カードは重ねて置くので、囲みに少しでもかかったカードを選ぶ
+                selectionMode={SelectionMode.Partial}
+                multiSelectionKeyCode="Shift"
+                // 選んだだけでは上に出さない。選択はほかの人に届かないので、出すと自分とほかの人で上下が違って見える。
+                // 囲んで選ぶと隠れていたカードまで浮き、外すと沈むので、動かしていないのに上下がちらつく
+                elevateNodesOnSelect={false}
+                className={FLOW.selectionAndAttribution}
+                ariaLabelConfig={{
+                  "controls.ariaLabel": t("canvas.controls"),
+                  "controls.zoomIn.ariaLabel": t("canvas.zoomIn"),
+                  "controls.zoomOut.ariaLabel": t("canvas.zoomOut"),
+                  "controls.fitView.ariaLabel": t("canvas.fitView"),
+                  "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
+                }}
+                fitView
+              >
+                <Background {...CANVAS_DOTS} />
+                {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}
+                <Controls
+                  className={cn(
+                    SCREEN_CONTROL,
+                    "m-4 overflow-hidden rounded-xl shadow-none",
+                    FLOW.controlButtons,
+                    "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
+                  )}
                 />
-              )}
-              {newText !== null && (
-                <ViewportPortal>
-                  <div
-                    className="absolute"
-                    style={{ transform: `translate(${newText.at.x}px, ${newText.at.y}px)` }}
-                  >
-                    <TextEditor
-                      initial=""
-                      fontSize={drawing.fontSize}
-                      ink={drawing.textInk}
-                      width={null}
-                      onCommit={(text) => {
-                        edit.addText(newText.id, newText.at, {
-                          text,
-                          width: null,
-                          fontSize: drawing.fontSize,
-                          ink: drawing.textInk,
-                        });
-                        setNewText(null);
-                        // 置いたら選ぶ道具に戻し、置いたテキストを選ぶ。続けて動かしたり、大きさを変えたりするため
-                        setTool("select");
-                        if (text.trim() !== "") select([newText.id]);
-                      }}
-                    />
-                  </div>
-                </ViewportPortal>
-              )}
-              <DrawingToolbar
-                drawing={drawing}
-                selectedText={selectedTexts[0] ?? null}
-                onTextStyle={(style) => edit.editText(selectedTexts, style)}
-                onFontSizePreview={setFontSizePreview}
-              />
-            </ReactFlow>
-          </TextEditingContext>
+                <RemoteCursors cursors={cursors} />
+                {(tool === "pen" || tool === "eraser") && (
+                  <DrawingInput
+                    pane={pane}
+                    tool={tool}
+                    ink={drawing.penInk}
+                    width={drawing.penWidth}
+                    drawings={canvas.drawings}
+                    locked={locked}
+                    haloZIndex={haloZIndex}
+                    onStroke={(points) => edit.addStroke(points, drawing.penInk, drawing.penWidth)}
+                    onErasing={(ids) => setErasing(new Set(ids))}
+                    onErase={edit.erase}
+                  />
+                )}
+                {newText !== null && (
+                  <ViewportPortal>
+                    <div
+                      className="absolute"
+                      style={{ transform: `translate(${newText.at.x}px, ${newText.at.y}px)` }}
+                    >
+                      <TextEditor
+                        initial=""
+                        fontSize={drawing.fontSize}
+                        ink={drawing.textInk}
+                        width={null}
+                        onCommit={(text) => {
+                          edit.addText(newText.id, newText.at, {
+                            text,
+                            width: null,
+                            fontSize: drawing.fontSize,
+                            ink: drawing.textInk,
+                          });
+                          setNewText(null);
+                          // 置いたら選ぶ道具に戻し、置いたテキストを選ぶ。続けて動かしたり、大きさを変えたりするため
+                          setTool("select");
+                          if (text.trim() !== "") select([newText.id]);
+                        }}
+                      />
+                    </div>
+                  </ViewportPortal>
+                )}
+                <DrawingToolbar
+                  drawing={drawing}
+                  selectedText={selectedTexts[0] ?? null}
+                  onTextStyle={(style) => edit.editText(selectedTexts, style)}
+                  onFontSizePreview={setFontSizePreview}
+                />
+              </ReactFlow>
+            </TextEditingContext>
+          </LockedContext>
         </CanvasEditContext>
       </ContextMenuTrigger>
       {(() => {

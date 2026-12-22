@@ -90,7 +90,6 @@
     "defaultName": "フレーム",
     "name": "フレームの名前",
     "menu": "フレームのメニュー",
-    "color": "色",
     "sort": "並び順",
     "sortBy": {
       "custom": "カスタム順",

@@ -38,7 +38,7 @@ export function FrameNode({
           MARKER,
         )}
       />
-      <FrameLabel frame={data} dragging={dragging} operable={draggable} />
+      <FrameLabel frame={data} dragging={dragging} draggable={draggable} />
     </div>
   );
 }

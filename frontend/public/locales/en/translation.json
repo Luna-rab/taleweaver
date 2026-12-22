@@ -91,7 +91,6 @@
     "defaultName": "Frame",
     "name": "Frame name",
     "menu": "Frame menu",
-    "color": "Color",
     "sort": "Sort by",
     "sortBy": {
       "custom": "Custom order",

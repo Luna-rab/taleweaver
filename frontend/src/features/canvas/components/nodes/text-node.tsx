@@ -22,7 +22,7 @@ export function TextNode({ data, selected, draggable }: NodeProps<ObjectFlowNode
   const edit = useCanvasEdit();
   const { editing, setEditing, setResizing, fontSizePreview } = useTextEditing();
   const startWidth = useRef<number | null>(null);
-  // 道具の帯で大きさを打っている間は、選んでいるテキストをその大きさで見せる。書くのは打ち終えたとき
+  // トレイの段で大きさを打っている間は、選んでいるテキストをその大きさで見せる。書くのは打ち終えたとき
   const fontSize = selected && fontSizePreview !== null ? fontSizePreview : data.fontSize;
   if (editing === data.id)
     return (
