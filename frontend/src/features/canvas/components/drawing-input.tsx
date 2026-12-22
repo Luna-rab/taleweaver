@@ -1,9 +1,10 @@
-import { useKeyPress, useViewport, ViewportPortal } from "@xyflow/react";
+import { useKeyPress, useOptionsStore, useViewport, ViewportPortal } from "@xyflow/react";
 import { cn } from "cn";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { inkColors } from "@/features/canvas/appearance/colors";
-import { strokePath } from "@/features/canvas/appearance/stroke-path";
+import { strokeHalo, strokePath } from "@/features/canvas/appearance/stroke-path";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { Drawing } from "@/features/canvas/domain/canvas/canvas";
 import type { InkColor } from "@/features/canvas/domain/ink";
@@ -33,6 +34,7 @@ export function DrawingInput({
   width,
   drawings,
   locked,
+  haloZIndex,
   onStroke,
   onErasing,
   onErase,
@@ -43,12 +45,16 @@ export function DrawingInput({
   width: number;
   drawings: readonly Drawing[];
   locked: ReadonlySet<CanvasObjectId>;
+  /** 線の白い縁を描く高さ（useObjectFlowNodes）。 */
+  haloZIndex: number;
   onStroke: (points: readonly InputPoint[]) => void;
   /** 消しゴムでなぞっている途中の、消える線。薄く描いて見せる。 */
   onErasing: (ids: readonly CanvasObjectId[]) => void;
   onErase: (ids: readonly CanvasObjectId[]) => void;
 }) {
   const flowPoint = useFlowPoint();
+  // React Flow がノードを並べる要素
+  const nodeLayer = useOptionsStore((s) => s.domNode?.querySelector(".react-flow__nodes"));
   const { zoom } = useViewport();
   const spacePressed = useKeyPress("Space");
   const [drawing, setDrawing] = useState<readonly InputPoint[]>([]);
@@ -170,19 +176,30 @@ export function DrawingInput({
   }, [pane]);
 
   if (drawing.length === 0) return null;
+  const d = strokePath(
+    drawing.map((p): StrokePoint =>
+      p.pressure === undefined ? [p.x, p.y] : [p.x, p.y, p.pressure],
+    ),
+    width,
+  );
   return (
-    <ViewportPortal>
-      <svg className={cn("pointer-events-none absolute overflow-visible", inkColors[ink])}>
-        <path
-          d={strokePath(
-            drawing.map((p): StrokePoint =>
-              p.pressure === undefined ? [p.x, p.y] : [p.x, p.y, p.pressure],
-            ),
-            width,
-          )}
-          fill="currentColor"
-        />
-      </svg>
-    </ViewportPortal>
+    <>
+      {/* 縁は、置いた線の縁と同じ高さに描く。ViewportPortal はノードの層より上にあり、置いた線を縁が切ってしまう */}
+      {nodeLayer != null &&
+        createPortal(
+          <svg
+            className="pointer-events-none absolute overflow-visible"
+            style={{ zIndex: haloZIndex }}
+          >
+            <path d={d} className={strokeHalo} />
+          </svg>,
+          nodeLayer,
+        )}
+      <ViewportPortal>
+        <svg className={cn("pointer-events-none absolute overflow-visible", inkColors[ink])}>
+          <path d={d} fill="currentColor" />
+        </svg>
+      </ViewportPortal>
+    </>
   );
 }

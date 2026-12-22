@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { presenceColors } from "@/features/canvas/appearance/colors";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasObject } from "@/features/canvas/domain/canvas/canvas";
+import type { Canvas, CanvasObject, Stroke } from "@/features/canvas/domain/canvas/canvas";
 import { allObjects } from "@/features/canvas/domain/canvas/queries";
 import type { Move, Position } from "@/features/canvas/domain/position";
 import type { PeerActivity, PresenceColor } from "@/features/canvas/domain/presence";
@@ -14,6 +14,11 @@ import type { Pointer } from "@/features/canvas/use-flow-point";
 export type ObjectFlowNode<O extends CanvasObject = CanvasObject> = O extends CanvasObject
   ? Node<O & Record<string, unknown>, O["kind"]>
   : never;
+
+/** 線の白い縁のノード。線のノードと同じ位置に描くだけで、選べず、動かせない。 */
+export type StrokeHaloFlowNode = Node<Stroke & Record<string, unknown>, "stroke-halo">;
+
+type CanvasFlowNode = ObjectFlowNode | StrokeHaloFlowNode;
 
 /** React Flow に持たせる、キャンバスにない状態。幅は、テキストの幅を変えている間だけ使う。 */
 type NodeView = Pick<
@@ -91,6 +96,34 @@ export function useObjectFlowNodes({
   const shown = (o: CanvasObject) => previewById.get(o.id)?.position ?? o.position;
   const dragging = new Set(view.flatMap((v) => (v.dragging ? [v.id] : [])));
 
+  // 線の縁の zIndex。枠とカードの番号の次に置き、線とテキストの番号は 1 つずつ後ろにずらす
+  const haloZIndex = canvas.frames.length + canvas.cards.length;
+
+  /**
+   * zIndex に足す数。ドラッグしているものは、落とす前から、ほかのどれよりも上に描く。
+   * 落とすと動かしたものとしていちばん上に重なるので、落としたときに上下が入れ替わって見えない。
+   * 枠はドラッグしていても持ち上げない。枠はどのカードよりも下に描くため
+   */
+  const liftOf = (o: CanvasObject) =>
+    o.kind !== "frame" && (dragging.has(o.id) || draggedByOthers.has(o.id))
+      ? ordered.length + 1
+      : 0;
+
+  /** 動き方と薄さのクラス。線と、その縁とでそろえる。 */
+  const motionOf = (o: CanvasObject) => {
+    const parent = frameOf.get(o.id);
+    // 位置が変わったら、滑らせて動かす。並び替えで場所を空けたり、落としたものがマスに収まったりするのを見せるため。
+    // ドラッグに合わせて動くもの（自分やほかの人がドラッグしているもの、その中のカード）は、遅れて付いてこないよう滑らせない
+    // ほかの人がドラッグしているものは、中のカードも含めて locked に入っている
+    const followsDrag =
+      dragging.has(o.id) || locked.has(o.id) || (parent !== undefined && dragging.has(parent.id));
+    return cn(
+      !followsDrag &&
+        "transition-[transform,width,height] duration-200 ease-out motion-reduce:transition-none",
+      fading.has(o.id) && "opacity-25",
+    );
+  };
+
   const toNode = (object: CanvasObject, index: number): ObjectFlowNode => {
     // React Flow の親のノード（入っている枠）
     const parent = frameOf.get(object.id);
@@ -98,20 +131,12 @@ export function useObjectFlowNodes({
     // ほかの人がドラッグしているもの（ロック中）は、選べず、動かせず、押せない
     const operable = interactive && !locked.has(object.id);
     // ほかの人がドラッグしている間は、その人の今の位置に描く。キャンバスの上の位置で届く
-    const remote = draggedByOthers.get(object.id);
-    const drawn = remote ?? shown(object);
+    const drawn = draggedByOthers.get(object.id) ?? shown(object);
     // 子のノードの位置は、親の左上からのずれで渡す
     const at = parent === undefined ? drawn : minus(drawn, shown(parent));
-    // 枠はドラッグしていても持ち上げない。枠はどのカードよりも下に描くため
-    const lifted = object.kind !== "frame" && (v?.dragging === true || remote !== undefined);
-    // 位置が変わったら、滑らせて動かす。並び替えで場所を空けたり、落としたものがマスに収まったりするのを見せるため。
-    // ドラッグに合わせて動くもの（自分やほかの人がドラッグしているもの、その中のカード）は、遅れて付いてこないよう滑らせない
-    // ほかの人がドラッグしているものは、中のカードも含めて locked に入っている
-    const followsDrag =
-      dragging.has(object.id) ||
-      locked.has(object.id) ||
-      (parent !== undefined && dragging.has(parent.id));
     const selectedBy = remoteSelection.get(object.id);
+    // 描く順の番号
+    const order = index < haloZIndex ? index : index + 1;
     const common = {
       id: object.id,
       position: v?.dragging ? v.position : at,
@@ -122,13 +147,10 @@ export function useObjectFlowNodes({
       draggable: operable,
       dragging: v?.dragging,
       measured: v?.measured,
-      // 描く順の番号を zIndex にする。ドラッグしているものは、落とす前から上に描く。
-      // 落とすと動かしたものとしていちばん上に重なるので、落としたときに上下が入れ替わって見えない
-      zIndex: lifted ? ordered.length + index : index,
+      zIndex: liftOf(object) + order,
       ...(parent === undefined ? {} : { parentId: parent.id }),
       className: cn(
-        !followsDrag &&
-          "transition-[transform,width,height] duration-200 ease-out motion-reduce:transition-none",
+        motionOf(object),
         // ほかの人の選択の枠は、自分の選択の枠（ノードの中に引く）の外側に、ノードそのものに引く
         selectedBy !== undefined && [
           "rounded-[7px] outline-2",
@@ -141,7 +163,6 @@ export function useObjectFlowNodes({
         // 線も、囲む四角ではなく線の上だけで受ける
         (!operable || object.kind === "frame" || object.kind === "stroke") &&
           "pointer-events-none!",
-        fading.has(object.id) && "opacity-25",
       ),
     };
     switch (object.kind) {
@@ -167,10 +188,29 @@ export function useObjectFlowNodes({
       }
     }
   };
-  const nodes = ordered.map(toNode);
+  const objectNodes = ordered.map(toNode);
+
+  const toHalo = (node: ObjectFlowNode<Stroke>): StrokeHaloFlowNode => ({
+    id: `${node.id}:halo`,
+    type: "stroke-halo",
+    data: node.data,
+    position: node.position,
+    ...node.data.size,
+    // 大きさは決まっているので、測った大きさを React Flow から受け取らずに渡す
+    measured: node.data.size,
+    zIndex: liftOf(node.data) + haloZIndex,
+    selectable: false,
+    draggable: false,
+    focusable: false,
+    className: cn("pointer-events-none!", motionOf(node.data)),
+  });
+  const nodes: CanvasFlowNode[] = [
+    ...objectNodes,
+    ...objectNodes.flatMap((n) => (n.type === "stroke" ? [toHalo(n)] : [])),
+  ];
 
   /** キャンバスの上の位置。枠の中のカードのノードの位置は、親の左上からのずれなので足す。 */
-  const positionOf = (n: ObjectFlowNode): Position => {
+  const positionOf = (n: CanvasFlowNode): Position => {
     const parent = canvas.frames.find((f) => f.id === n.parentId);
     if (parent === undefined) return n.position;
     // 親は、ドラッグ中は離した後の位置（shown）に描いている。React Flow は子の位置を、描いている親からのずれで渡す
@@ -178,8 +218,9 @@ export function useObjectFlowNodes({
     return { x: at.x + n.position.x, y: at.y + n.position.y };
   };
 
-  const onNodesChange: OnNodesChange<ObjectFlowNode> = (changes) => {
-    const next = changes.applyTo(nodes);
+  const onNodesChange: OnNodesChange<CanvasFlowNode> = (changes) => {
+    // 縁のノードは線のノードから毎回作るので、状態を残さない
+    const next = changes.applyTo(nodes).filter((n) => n.type !== "stroke-halo");
     setView(next);
 
     // dragging が false の位置の変化は、ドラッグの終わりと矢印キーでの移動。
@@ -200,14 +241,14 @@ export function useObjectFlowNodes({
     if (moves.length > 0) onMove(moves);
   };
 
-  const onDrag = (event: Pointer | TouchEvent, dragged: readonly ObjectFlowNode[]) =>
+  const onDrag = (event: Pointer | TouchEvent, dragged: readonly CanvasFlowNode[]) =>
     onDragOver(
       dragged.map((n) => ({ id: n.data.id, to: positionOf(n) })),
       pointerOf(event),
     );
 
   /** ドラッグを終えたとき。React Flow は位置の変化を onNodesChange に渡した後に呼ぶ。 */
-  const onDragStop = (event: Pointer | TouchEvent, dragged: readonly ObjectFlowNode[]) =>
+  const onDragStop = (event: Pointer | TouchEvent, dragged: readonly CanvasFlowNode[]) =>
     onDrop(
       dragged.map((n) => ({ id: n.data.id, to: positionOf(n) })),
       pointerOf(event),
@@ -234,10 +275,11 @@ export function useObjectFlowNodes({
     });
   };
 
-  const selected = nodes.filter((n) => n.selected).map((n) => n.data);
+  const selected = objectNodes.filter((n) => n.selected).map((n) => n.data);
 
   return {
     nodes,
+    haloZIndex,
     onNodesChange,
     onDrag,
     onDragStop,

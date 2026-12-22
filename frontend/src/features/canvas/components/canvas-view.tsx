@@ -27,6 +27,7 @@ import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
+import { StrokeHaloNode } from "@/features/canvas/components/nodes/stroke-halo-node";
 import { StrokeNode } from "@/features/canvas/components/nodes/stroke-node";
 import { TextNode } from "@/features/canvas/components/nodes/text-node";
 import { RemoteCursors } from "@/features/canvas/components/remote-cursors";
@@ -47,13 +48,14 @@ import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
 
-/** 描くものの kind ごとに描くコンポーネント。 */
+/** 描くものの kind ごとに描くコンポーネントと、線の縁。 */
 const nodeTypes = {
   card: CardNode,
   frame: FrameNode,
   stroke: StrokeNode,
+  "stroke-halo": StrokeHaloNode,
   text: TextNode,
-} satisfies Record<CanvasObject["kind"], unknown>;
+} satisfies Record<CanvasObject["kind"] | "stroke-halo", unknown>;
 
 /**
  * React Flow が描く要素に当てるクラス。String.raw にするのは、Tailwind が _ を空白に読み替えないよう \_ と書くため。
@@ -140,25 +142,26 @@ function Flow({
   const publishEditing = useEffectEvent(setEditing);
   useEffect(() => publishEditing(touchingText), [touchingText]);
 
-  const { nodes, onNodesChange, onDrag, onDragStop, select, selected } = useObjectFlowNodes({
-    canvas,
-    preview,
-    others,
-    draggedByOthers,
-    locked,
-    interactive: tool === "select",
-    fading: erasing,
-    onMove: edit.move,
-    onDragOver: (moves, pointer) => {
-      onDragOver({ kind: "objects", moves }, pointer);
-      setDragging(moves);
-    },
-    onDrop: (moves, pointer) => {
-      onDrop({ kind: "objects", moves }, pointer);
-      // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
-      setDragging([]);
-    },
-  });
+  const { nodes, haloZIndex, onNodesChange, onDrag, onDragStop, select, selected } =
+    useObjectFlowNodes({
+      canvas,
+      preview,
+      others,
+      draggedByOthers,
+      locked,
+      interactive: tool === "select",
+      fading: erasing,
+      onMove: edit.move,
+      onDragOver: (moves, pointer) => {
+        onDragOver({ kind: "objects", moves }, pointer);
+        setDragging(moves);
+      },
+      onDrop: (moves, pointer) => {
+        onDrop({ kind: "objects", moves }, pointer);
+        // 落とした位置を書いてから空にする。ほかの人の画面で、書いた位置が届く前に元の位置へ戻って見えないため
+        setDragging([]);
+      },
+    });
   const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
@@ -324,6 +327,7 @@ function Flow({
                   width={drawing.penWidth}
                   drawings={canvas.drawings}
                   locked={locked}
+                  haloZIndex={haloZIndex}
                   onStroke={(points) => edit.addStroke(points, drawing.penInk, drawing.penWidth)}
                   onErasing={(ids) => setErasing(new Set(ids))}
                   onErase={edit.erase}
