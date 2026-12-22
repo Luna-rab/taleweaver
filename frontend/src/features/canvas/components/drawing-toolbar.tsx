@@ -1,6 +1,6 @@
 import { Panel } from "@xyflow/react";
 import { cn } from "cn";
-import { EraserIcon, MousePointer2Icon, TypeIcon } from "lucide-react";
+import { EraserIcon, FrameIcon, MousePointer2Icon, TypeIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,7 +21,7 @@ import {
 } from "@/features/canvas/use-drawing-tool";
 
 /**
- * キャンバスの下の端に付ける、道具を持ち替えるトレイ。左から、選ぶ・色ごとのペン・テキスト・消しゴムを並べる。
+ * キャンバスの下の端に付ける、道具を持ち替えるトレイ。左から、選ぶ・色ごとのペン・テキスト・フレーム・消しゴムを並べる。
  * ペンは色ごとに入れておき、押すと色と道具を 1 回で持ち替える。持っているペンだけを持ち上げて目立たせる。
  * ペンを持っている間は太さを、テキストを持っているかテキストを選んでいる間は色と文字の大きさを、
  * トレイの上の端に開く段に出す。ReactFlow の子に置く。
@@ -151,6 +151,7 @@ const DRAWER =
 const BEFORE_PENS = [{ name: "select", icon: <MousePointer2Icon /> }] as const;
 const AFTER_PENS = [
   { name: "text", icon: <TypeIcon /> },
+  { name: "frame", icon: <FrameIcon /> },
   { name: "eraser", icon: <EraserIcon /> },
 ] as const;
 

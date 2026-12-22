@@ -173,6 +173,8 @@ function Flow({
   const placeText = (pointer: Pointer) => {
     setNewText({ id: newCanvasObjectId(), at: flowPoint(pointer) });
   };
+  /** 空の枠を、左上が at に来るよう置く。 */
+  const addFrame = (at: Position) => edit.addFrame(at, t("frame.defaultName"));
   useHotkeys("mod+z", undo, shortcuts);
   useHotkeys("mod+shift+z", redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
@@ -242,7 +244,7 @@ function Flow({
           "relative size-full",
           FLOW.isolatedNodes,
           FLOW.selectedArea,
-          (tool === "pen" || tool === "eraser") && FLOW.crosshairCursor,
+          (tool === "pen" || tool === "eraser" || tool === "frame") && FLOW.crosshairCursor,
           tool === "text" && FLOW.textCursor,
         )}
         onPointerMove={(event) => setCursor(flowPoint(event))}
@@ -276,6 +278,10 @@ function Flow({
                 }}
                 onPaneClick={(event) => {
                   if (tool === "text" && newText === null) placeText(event);
+                  if (tool === "frame") {
+                    addFrame(flowPoint(event));
+                    setTool("select");
+                  }
                 }}
                 // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
                 onNodeContextMenu={(_, node) => {
@@ -292,7 +298,7 @@ function Flow({
                 zoomOnDoubleClick={false}
                 // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
                 // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）。
-                // ペン・消しゴム・テキストを持っている間は、左ボタンのドラッグを描く・消すに使うので、囲んで選ばない
+                // 選ぶ道具のほかを持っている間は、左ボタンを描く・消す・置くに使うので、囲んで選ばない
                 selectionOnDrag={tool === "select"}
                 panOnDrag={[1]}
                 panOnScroll
@@ -387,7 +393,7 @@ function Flow({
               <PaneMenu
                 onPaste={() => void paste(menuTarget.at)}
                 // 枠の左上を、右クリックした位置に合わせる
-                onAddFrame={() => edit.addFrame(menuTarget.at, t("frame.defaultName"))}
+                onAddFrame={() => addFrame(menuTarget.at)}
               />
             );
         }

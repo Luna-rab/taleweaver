@@ -102,7 +102,8 @@
     "tool": {
       "select": "選ぶ",
       "eraser": "消しゴム",
-      "text": "テキスト"
+      "text": "テキスト",
+      "frame": "フレーム"
     },
     "penOf": "{{color}}のペン",
     "penWidth": "太さ {{width}}",

@@ -103,7 +103,8 @@
     "tool": {
       "select": "Select",
       "eraser": "Eraser",
-      "text": "Text"
+      "text": "Text",
+      "frame": "Frame"
     },
     "penOf": "{{color}} pen",
     "penWidth": "Width {{width}}",

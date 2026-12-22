@@ -67,7 +67,7 @@ export function useObjectFlowNodes({
   /** ほかの人がドラッグしているもの。選べず、動かせず、押せないようにする（useCanvas の locked）。 */
   locked: ReadonlySet<CanvasObjectId>;
   /**
-   * 選んだり動かしたりできるか。ペン・消しゴム・テキストを持っている間は、ノードはマウスを受けず、
+   * 選んだり動かしたりできるか。選ぶ道具のほかを持っている間は、ノードはマウスを受けず、
    * キャンバスの上の操作は描く・消す・置くに使う。枠の札の ▼ と名前の欄だけは、その間も押せる（FrameLabel）。
    */
   interactive: boolean;
