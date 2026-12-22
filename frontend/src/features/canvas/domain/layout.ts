@@ -11,7 +11,7 @@ export type Size = { readonly width: number; readonly height: number };
 
 export const CARD_SIZE: Size = { width: CARD_WIDTH, height: CARD_HEIGHT };
 
-/** 枠の上の、つかんで動かすところの高さ。名前と枚数の札は上の線に載せ、半分がこの中にかかる。 */
+/** 枠の上の線と中のカードの間に、FRAME_GAP に加えて空ける高さ。上の線に載せる名前の札の下半分がかかる。 */
 export const FRAME_HEADER = 32;
 /** 枠の縁と中のカードの間、中のカード同士の間。 */
 export const FRAME_GAP = 24;

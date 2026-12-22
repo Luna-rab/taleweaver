@@ -22,7 +22,6 @@ import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
-import { FrameLabels } from "@/features/canvas/components/frame-labels";
 import { MarkerFilter } from "@/features/canvas/components/marker-filter";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
@@ -176,7 +175,7 @@ function Flow({
   useHotkeys("delete, backspace", () => edit.remove(selected), shortcuts);
 
   /**
-   * 枠を選ぶ。枠は囲んで選ばないよう selectable を外しているので、帯か名前の札を押したときにここで選ぶ。
+   * 枠を選ぶ。枠は囲んで選ばないよう selectable を外しているので、名前の札を押したときにここで選ぶ。
    * Shift なら、ほかのものと同じく、選んでいなければ足し、選んでいれば外す。
    */
   const selectFrame = (id: CanvasObjectId, shift: boolean) => {
@@ -184,8 +183,6 @@ function Flow({
     const wasSelected = rest.length < selected.length;
     select(shift ? [...rest, ...(wasSelected ? [] : [id])] : [id]);
   };
-  // 名前を打っている枠。名前の札をダブルクリックしたときと、上の線の帯をダブルクリックしたときに入れる
-  const [renaming, setRenaming] = useState<CanvasObjectId | null>(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
@@ -265,8 +262,6 @@ function Flow({
               onNodeDrag={(event, _node, dragged) => onDrag(event, dragged)}
               onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
               onNodeDoubleClick={(_, node) => {
-                // 枠の上の線の帯をダブルクリックしたら、名前を変える
-                if (node.type === "frame") setRenaming(node.data.id);
                 if (node.type === "text") setEditingText(node.data.id);
               }}
               onNodeClick={(event, node) => {
@@ -321,13 +316,6 @@ function Flow({
                 )}
               />
               <RemoteCursors cursors={cursors} />
-              <FrameLabels
-                frames={canvas.frames}
-                locked={locked}
-                renaming={renaming}
-                onRenaming={setRenaming}
-                onSelect={(frame, shift) => selectFrame(frame.id, shift)}
-              />
               {(tool === "pen" || tool === "eraser") && (
                 <DrawingInput
                   pane={pane}

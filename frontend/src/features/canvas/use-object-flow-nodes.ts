@@ -117,7 +117,7 @@ export function useObjectFlowNodes({
       position: v?.dragging ? v.position : at,
       selected: operable && v?.selected === true,
       // 枠は囲んで選ばない。枠の中のカードを囲んで選ぶと、枠にも少しかかって一緒に選ばれ、消すと枠まで消えるため。
-      // 枠は帯を押して選ぶ（canvas-view の onNodeClick）
+      // 枠は名前の札を押して選ぶ（canvas-view の onNodeClick）
       selectable: operable && object.kind !== "frame",
       draggable: operable,
       dragging: v?.dragging,
@@ -137,7 +137,7 @@ export function useObjectFlowNodes({
         ],
         // 押しても下にあるものが受けるよう、マウスの操作を素通りさせる。
         // React Flow がノードの style に pointer-events: all を書くので、!important で上書きする。
-        // 枠は上の帯だけで受け、中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする。
+        // 枠は名前の札だけで受け、線と中の空いたところは素通りさせて、囲んで選んだり右クリックしたりできるようにする。
         // 線も、囲む四角ではなく線の上だけで受ける
         (!operable || object.kind === "frame" || object.kind === "stroke") &&
           "pointer-events-none!",
