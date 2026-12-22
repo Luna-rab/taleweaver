@@ -173,8 +173,11 @@ function Flow({
   const placeText = (pointer: Pointer) => {
     setNewText({ id: newCanvasObjectId(), at: flowPoint(pointer) });
   };
-  /** 空の枠を、左上が at に来るよう置く。 */
-  const addFrame = (at: Position) => edit.addFrame(at, t("frame.defaultName"));
+  /** フレームを持っているとき、押したところを左上にして空の枠を置き、続けて動かせるよう選ぶ道具に戻す。 */
+  const placeFrame = (pointer: Pointer) => {
+    edit.addFrame(flowPoint(pointer), t("frame.defaultName"));
+    setTool("select");
+  };
   useHotkeys("mod+z", undo, shortcuts);
   useHotkeys("mod+shift+z", redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
@@ -278,10 +281,7 @@ function Flow({
                 }}
                 onPaneClick={(event) => {
                   if (tool === "text" && newText === null) placeText(event);
-                  if (tool === "frame") {
-                    addFrame(flowPoint(event));
-                    setTool("select");
-                  }
+                  if (tool === "frame") placeFrame(event);
                 }}
                 // React Flow の右クリックのハンドラーは、ContextMenuTrigger より先に届く
                 onNodeContextMenu={(_, node) => {
@@ -389,13 +389,7 @@ function Flow({
             );
           case "pane":
             // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
-            return (
-              <PaneMenu
-                onPaste={() => void paste(menuTarget.at)}
-                // 枠の左上を、右クリックした位置に合わせる
-                onAddFrame={() => addFrame(menuTarget.at)}
-              />
-            );
+            return <PaneMenu onPaste={() => void paste(menuTarget.at)} />;
         }
       })()}
     </ContextMenu>

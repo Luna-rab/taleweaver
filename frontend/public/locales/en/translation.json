@@ -83,7 +83,6 @@
     "guest": "Guest {{number}}",
     "copy": "Copy",
     "paste": "Paste",
-    "addFrame": "Add frame",
     "removeCard": "Remove one",
     "addCard": "Add one"
   },

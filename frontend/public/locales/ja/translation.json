@@ -82,7 +82,6 @@
     "guest": "ゲスト {{number}}",
     "copy": "コピー",
     "paste": "貼り付け",
-    "addFrame": "フレームを作成",
     "removeCard": "1 枚減らす",
     "addCard": "1 枚増やす"
   },
