@@ -103,10 +103,10 @@
   "drawing": {
     "tool": {
       "select": "Select",
-      "pen": "Pen",
       "eraser": "Eraser",
       "text": "Text"
     },
+    "penOf": "{{color}} pen",
     "penWidth": "Width {{width}}",
     "fontSize": "Size",
     "fontSizeLabel": "Text size"

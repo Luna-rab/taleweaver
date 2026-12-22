@@ -311,7 +311,7 @@ function Flow({
               fitView
             >
               <Background {...CANVAS_DOTS} />
-              {/* 拡大・縮小のボタンは画面の操作なので、ホワイトボードに貼るマグネットにせず、一覧を開くボタンとそろえる */}
+              {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}
               <Controls
                 className={cn(
                   SCREEN_CONTROL,
@@ -332,11 +332,11 @@ function Flow({
                 <DrawingInput
                   pane={pane}
                   tool={tool}
-                  ink={drawing.ink}
+                  ink={drawing.penInk}
                   width={drawing.penWidth}
                   drawings={canvas.drawings}
                   locked={locked}
-                  onStroke={(points) => edit.addStroke(points, drawing.ink, drawing.penWidth)}
+                  onStroke={(points) => edit.addStroke(points, drawing.penInk, drawing.penWidth)}
                   onErasing={(ids) => setErasing(new Set(ids))}
                   onErase={edit.erase}
                 />
@@ -350,14 +350,14 @@ function Flow({
                     <TextEditor
                       initial=""
                       fontSize={drawing.fontSize}
-                      ink={drawing.ink}
+                      ink={drawing.textInk}
                       width={null}
                       onCommit={(text) => {
                         edit.addText(newText.id, newText.at, {
                           text,
                           width: null,
                           fontSize: drawing.fontSize,
-                          ink: drawing.ink,
+                          ink: drawing.textInk,
                         });
                         setNewText(null);
                         // 置いたら選ぶ道具に戻し、置いたテキストを選ぶ。続けて動かしたり、大きさを変えたりするため

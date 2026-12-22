@@ -102,10 +102,10 @@
   "drawing": {
     "tool": {
       "select": "選ぶ",
-      "pen": "ペン",
       "eraser": "消しゴム",
       "text": "テキスト"
     },
+    "penOf": "{{color}}のペン",
     "penWidth": "太さ {{width}}",
     "fontSize": "文字",
     "fontSizeLabel": "文字の大きさ"
