@@ -1,7 +1,7 @@
 import { useViewportStore } from "@xyflow/react";
 import { cn } from "cn";
 import { ChevronDownIcon } from "lucide-react";
-import { type RefObject, type SyntheticEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, type SyntheticEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SCREEN_POPUP } from "@/components/screen-control";
@@ -13,6 +13,16 @@ import { useIsLocked } from "@/features/canvas/use-locked";
 
 /** ノードのドラッグ・クリック・右クリック・キーの操作に渡さない。portal に描くパネルの操作も、React ではノードまで届く。 */
 const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+/**
+ * ▼ を開くキーと矢印キーだけを止め、ノードを選んだり動かしたりさせない。ほかのキーは通す。
+ * パネルを閉じるとフォーカスは ▼ に戻り、止めたキーは document まで届かないので、全部止めると
+ * 元に戻す・消すなどのショートカットが効かなくなるため。
+ */
+const stopNodeKeys = (event: KeyboardEvent) => {
+  if (event.key === "Enter" || event.key === " " || event.key.startsWith("Arrow"))
+    event.stopPropagation();
+};
 
 /**
  * 枠の名前・枚数・▼ のパネルを、枠の左上の線に付箋のように貼る札。枠のノードの中に置き、つかむと枠が動く。
@@ -116,7 +126,7 @@ function FrameMenu({
       onClick={stop}
       onDoubleClick={stop}
       onContextMenu={stop}
-      onKeyDown={stop}
+      onKeyDown={stopNodeKeys}
     >
       {/* 色とスライダーも並べるので、項目を矢印キーで選ぶ Menu ではなく、Tab で移る Popover にする */}
       {/* modal: 閉じようとしてキャンバスを押したときに、持っているペンで点を描いたりテキストを置いたりしない */}
@@ -134,6 +144,8 @@ function FrameMenu({
           sideOffset={6}
           // 名前を打っている間は、閉じた後に ▼ へフォーカスを戻さない。欄からフォーカスが外れ、すぐ閉じてしまうため
           finalFocus={!renaming}
+          // パネルの中で押したキーで、後ろのキャンバスのショートカットを動かさない
+          onKeyDown={stop}
           className={cn(SCREEN_POPUP, "w-auto gap-1.5")}
         >
           <FramePanel
