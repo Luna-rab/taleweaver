@@ -1,13 +1,16 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { cn } from "cn";
 import {
+  Grid2x2Icon,
+  Grid3x3Icon,
   PlayingCardsIcon,
   SearchIcon,
   SearchXIcon,
   SlidersHorizontalIcon,
+  SquareIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
@@ -27,12 +30,20 @@ import {
 } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  TILE_SIZES,
+  tileColumns,
+  tileGridStyle,
+  type TileSize,
+} from "@/features/canvas/appearance/card-tile";
+import { DEFAULT_MIN_SIZE } from "@/features/canvas/appearance/panel-box";
 import { AddCardFilterPanel } from "@/features/canvas/components/add-card-filter-panel";
 import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
 import { FloatingPanel } from "@/features/canvas/components/floating-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
-import { useSavedPanelOpen } from "@/features/canvas/use-panel";
+import { useSavedPanelOpen, useSavedTileSize } from "@/features/canvas/use-panel";
 import { CardImage } from "@/features/catalog/components/card-image";
 import { CardSearch } from "@/features/catalog/components/card-search";
 import { CardSearchEmpty, CardSearchItem } from "@/features/catalog/components/card-search-list";
@@ -57,35 +68,37 @@ type TileProps = {
   panel: RefObject<HTMLDivElement | null>;
 };
 
+/** タイルの並べ方。 */
+type GridProps = { columns: number; gridStyle: ReturnType<typeof tileGridStyle> };
+
 const PANEL_ID = "add-card";
 const FILTER_PANEL_ID = "card-filter";
 const PANEL_BOX = { right: 16, top: 16, width: 336, height: null };
+/** 最小の幅は最初の幅と同じ。大・中・小のタイル（card-tile.ts）が 1・2・3 列でちょうど並ぶ。 */
+const PANEL_MIN_SIZE = { ...DEFAULT_MIN_SIZE, width: PANEL_BOX.width };
 /** 絞り込みのパネルは、このパネルの左隣に 8px 空けて並べる。 */
 const FILTER_BOX = { ...PANEL_BOX, right: PANEL_BOX.right + PANEL_BOX.width + 8 };
 
-/** タイル 1 枚の最小の幅（px）。パネルの最小の幅でも 2 列並び、カードの名前が読める大きさ。 */
-const MIN_TILE_WIDTH = 124;
+/** 結果を囲む要素の幅のうち、タイルを並べない左右の余白（p-3 から、タイルの列の -mx-1 を引いた分）。 */
+const RESULTS_INSET = 16;
 
 /**
- * 要素の幅に並べるタイルの列の数。パネルの幅を変えると数え直す。1 列より減らさない。
+ * 結果を囲む要素の幅に並べるタイルの列の数。パネルの幅かタイルの大きさを変えると数え直す。
  * 行は JavaScript で組む（矢印キーの上下で移る先が行から決まる）ので、CSS の auto-fill では数えられない。
  */
-function useColumns(element: RefObject<HTMLElement | null>) {
+function useColumns(element: RefObject<HTMLElement | null>, tileSize: TileSize) {
   const [columns, setColumns] = useState(2);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setColumns(Math.max(1, Math.floor(entry!.contentRect.width / MIN_TILE_WIDTH))),
-    );
-    observer.observe(element.current!);
+  // 大きさを変えたとき、前の列の数のまま一瞬描かれないよう、画面に出る前に数える
+  useLayoutEffect(() => {
+    const measured = element.current!;
+    const measure = () => setColumns(tileColumns(measured.clientWidth - RESULTS_INSET, tileSize));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(measured);
     return () => observer.disconnect();
-  }, [element]);
+  }, [element, tileSize]);
   return columns;
 }
-
-/** 列の幅をそろえて並べる格子。 */
-const columnsStyle = (columns: number) => ({
-  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-});
 
 /**
  * カードを探してキャンバスに足すパネル。条件は別のパネル（AddCardFilterPanel）で選び、結果を見ながら選べるようにする。
@@ -109,7 +122,9 @@ export function AddCardPanel() {
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const columns = useColumns(results);
+  const [tileSize, setTileSize] = useSavedTileSize();
+  const columns = useColumns(results, tileSize);
+  const gridStyle = tileGridStyle(columns, tileSize);
   const retryCatalog = useRetryCatalog();
   const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
@@ -132,11 +147,12 @@ export function AddCardPanel() {
           role="search"
           open={open}
           defaultBox={PANEL_BOX}
+          minSize={PANEL_MIN_SIZE}
           panel={panel}
           closeLabel={t("cardSearch.close")}
           onClose={() => setOpen(false)}
         >
-          <div className="flex shrink-0 flex-col gap-2 border-b border-black/10 p-3">
+          <div className="flex shrink-0 flex-col gap-2 p-3 pb-2">
             <InputGroup className="h-9">
               <InputGroupAddon>
                 <SearchIcon />
@@ -220,17 +236,20 @@ export function AddCardPanel() {
             }}
             // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
             onMouseDown={(event) => event.preventDefault()}
-            className="min-h-0 flex-1 motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
+            ref={results}
+            className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
           >
-            <ScrollArea className="h-full">
-              <div
-                ref={results}
-                className="flex flex-col gap-2 p-3 pt-2 text-sm text-muted-foreground"
-              >
-                {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
-                <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
-                  <Suspense fallback={<TilesSkeleton columns={columns} />}>
-                    <CardSearchTotal className="text-xs" />
+            {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
+            <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
+              <div className="flex shrink-0 items-center border-b border-black/10 px-3 pb-2">
+                <Suspense fallback={<Skeleton className="h-4 w-16" />}>
+                  <CardSearchTotal className="text-xs" />
+                </Suspense>
+                <TileSizeToggle size={tileSize} onChange={setTileSize} />
+              </div>
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="flex flex-col gap-2 p-3 pt-2">
+                  <Suspense fallback={<TilesSkeleton columns={columns} gridStyle={gridStyle} />}>
                     <CardSearchEmpty>
                       <StatusMessage
                         icon={SearchXIcon}
@@ -241,6 +260,7 @@ export function AddCardPanel() {
                     </CardSearchEmpty>
                     <Tiles
                       columns={columns}
+                      gridStyle={gridStyle}
                       carrying={carry.carrying !== null}
                       onCarryStart={carry.start}
                       panel={panel}
@@ -250,9 +270,9 @@ export function AddCardPanel() {
                       <Loading />
                     </CardSearchMore>
                   </Suspense>
-                </ErrorBoundary>
-              </div>
-            </ScrollArea>
+                </div>
+              </ScrollArea>
+            </ErrorBoundary>
           </div>
         </FloatingPanel>
       </SearchAutocomplete>
@@ -276,12 +296,14 @@ export function AddCardPanel() {
 function CardSearchError({ resetErrorBoundary }: FallbackProps) {
   const { t } = useTranslation();
   return (
-    <LoadError
-      title={t("cardSearch.loadError")}
-      description={t("common.waitAndRetry")}
-      variant="panel"
-      onRetry={resetErrorBoundary}
-    />
+    <div className="p-3">
+      <LoadError
+        title={t("cardSearch.loadError")}
+        description={t("common.waitAndRetry")}
+        variant="panel"
+        onRetry={resetErrorBoundary}
+      />
+    </div>
   );
 }
 
@@ -357,7 +379,7 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
 /**
  * 結果を columns 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
  */
-function Tiles({ columns, ...tile }: { columns: number } & TileProps) {
+function Tiles({ columns, gridStyle, ...tile }: GridProps & TileProps) {
   const { loading } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, row) =>
@@ -369,7 +391,7 @@ function Tiles({ columns, ...tile }: { columns: number } & TileProps) {
       className="-mx-1 flex flex-col gap-2 text-foreground data-loading:opacity-60"
     >
       {rows.map((row) => (
-        <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={columnsStyle(columns)}>
+        <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={gridStyle}>
           {row.map((card) => (
             <Tile key={card.id} card={card} {...tile} />
           ))}
@@ -379,20 +401,61 @@ function Tiles({ columns, ...tile }: { columns: number } & TileProps) {
   );
 }
 
-/** 結果を読み終えるまで、Tiles と同じ大きさと並びで、枚数とタイルの代わりに出す。 */
-function TilesSkeleton({ columns }: { columns: number }) {
+/** 結果を読み終えるまで、Tiles と同じ大きさと並びで、タイルの代わりに出す。 */
+function TilesSkeleton({ columns, gridStyle }: GridProps) {
   return (
-    <LoadingRegion className="flex flex-col gap-2">
-      <Skeleton className="h-4 w-16" />
-      <div className="-mx-1 grid gap-x-1 gap-y-2" style={columnsStyle(columns)}>
+    <LoadingRegion>
+      <div className="-mx-1 grid gap-x-1 gap-y-2" style={gridStyle}>
         {Array.from({ length: 3 * columns }, (_, i) => (
           <div key={i} className="flex flex-col gap-1 p-1">
             <Skeleton className="aspect-5/7 w-full rounded-lg" />
-            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-2/3" />
           </div>
         ))}
       </div>
     </LoadingRegion>
+  );
+}
+
+const TILE_SIZE_ICONS = { large: SquareIcon, medium: Grid2x2Icon, small: Grid3x3Icon } as const;
+
+/** カードの大きさを選ぶ。必ずどれか 1 つを選んだ状態にする。 */
+function TileSizeToggle({
+  size,
+  onChange,
+}: {
+  size: TileSize;
+  onChange: (size: TileSize) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ToggleGroup
+      aria-label={t("cardSearch.tileSize")}
+      value={[size]}
+      onValueChange={(values) => {
+        // 選んでいるものをもう一度押すと空で届くので、何もしない
+        const next = TILE_SIZES.find((value) => values.includes(value));
+        if (next !== undefined) onChange(next);
+      }}
+      size="sm"
+      spacing={0.5}
+      className="ml-auto"
+    >
+      {TILE_SIZES.map((value) => {
+        const Icon = TILE_SIZE_ICONS[value];
+        return (
+          <LabeledTooltip
+            key={value}
+            label={t(`cardSearch.tileSizes.${value}`)}
+            render={
+              <ToggleGroupItem value={value} className="px-0 aria-pressed:text-foreground">
+                <Icon className="size-4" />
+              </ToggleGroupItem>
+            }
+          />
+        );
+      })}
+    </ToggleGroup>
   );
 }
 

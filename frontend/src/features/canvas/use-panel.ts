@@ -3,9 +3,12 @@ import { createContext, use, useState } from "react";
 import {
   loadPanelBox,
   loadPanelOpen,
+  loadTileSize,
   savePanelBox,
   savePanelOpen,
+  saveTileSize,
 } from "@/features/canvas/adapters/panel-storage";
+import type { TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox, Size } from "@/features/canvas/appearance/panel-box";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -50,6 +53,18 @@ export function useSavedPanelOpen(
     (next) => {
       setOpen(next);
       savePanelOpen(id, next);
+    },
+  ];
+}
+
+/** 「カードを追加」のパネルのカードの大きさ。変えるとブラウザに覚える。 */
+export function useSavedTileSize(): [size: TileSize, setSize: (size: TileSize) => void] {
+  const [size, setSize] = useState(() => loadTileSize() ?? "medium");
+  return [
+    size,
+    (next) => {
+      setSize(next);
+      saveTileSize(next);
     },
   ];
 }

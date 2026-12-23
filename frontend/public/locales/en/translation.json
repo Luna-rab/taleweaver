@@ -124,6 +124,12 @@
     "filter": "Filters",
     "filterLabel": "Filters for cards",
     "clearAll": "Clear all",
+    "tileSize": "Card size",
+    "tileSizes": {
+      "large": "Large cards",
+      "medium": "Medium cards",
+      "small": "Small cards"
+    },
     "notFound": "No results",
     "noResults": {
       "title": "No cards found",

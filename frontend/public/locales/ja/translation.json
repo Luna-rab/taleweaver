@@ -123,6 +123,12 @@
     "filter": "絞り込み",
     "filterLabel": "条件で絞り込む",
     "clearAll": "すべて解除",
+    "tileSize": "カードの大きさ",
+    "tileSizes": {
+      "large": "大きいカード",
+      "medium": "中くらいのカード",
+      "small": "小さいカード"
+    },
     "notFound": "見つかりません",
     "noResults": {
       "title": "カードが見つかりません",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { TILE_SIZES, type TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox } from "@/features/canvas/appearance/panel-box";
 import { parseJson } from "@/lib/parse-json";
 
@@ -7,6 +8,7 @@ import { parseJson } from "@/lib/parse-json";
 
 const openKey = (id: string) => `taleweaver.${id}-open`;
 const boxKey = (id: string) => `taleweaver.${id}-box`;
+const TILE_SIZE_KEY = "taleweaver.card-tile-size";
 
 const panelBoxSchema = z.object({
   right: z.number(),
@@ -33,4 +35,11 @@ export const loadPanelBox = (id: string): PanelBox | null => load(boxKey(id), pa
 
 export function savePanelBox(id: string, box: PanelBox) {
   localStorage.setItem(boxKey(id), JSON.stringify(box));
+}
+
+/** 「カードを追加」のパネルのカードの大きさ。覚えていないか壊れていれば null。 */
+export const loadTileSize = (): TileSize | null => load(TILE_SIZE_KEY, z.enum(TILE_SIZES));
+
+export function saveTileSize(size: TileSize) {
+  localStorage.setItem(TILE_SIZE_KEY, JSON.stringify(size));
 }
