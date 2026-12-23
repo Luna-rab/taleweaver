@@ -40,6 +40,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
+  TILE_NAME_TEXT,
   TILE_SIZES,
   tileColumns,
   tileGridStyle,
@@ -77,7 +78,7 @@ type TileProps = {
 };
 
 /** タイルの並べ方。 */
-type GridProps = { columns: number; gridStyle: ReturnType<typeof tileGridStyle> };
+type GridProps = { columns: number; size: TileSize };
 
 const PANEL_ID = "add-card";
 const FILTER_PANEL_ID = "card-filter";
@@ -133,7 +134,6 @@ export function AddCardPanel() {
   const [tileSize, setTileSize] = useSavedTileSize();
   const [sort, setSort] = useSavedCardSort();
   const columns = useColumns(results, tileSize);
-  const gridStyle = tileGridStyle(columns, tileSize);
   const retryCatalog = useRetryCatalog();
   const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
@@ -275,7 +275,7 @@ export function AddCardPanel() {
                 className="min-h-0 flex-1"
               >
                 <div className="flex flex-col gap-2 p-3 pt-2">
-                  <Suspense fallback={<TilesSkeleton columns={columns} gridStyle={gridStyle} />}>
+                  <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>
                     <CardSearchEmpty>
                       <StatusMessage
                         icon={SearchXIcon}
@@ -286,7 +286,7 @@ export function AddCardPanel() {
                     </CardSearchEmpty>
                     <Tiles
                       columns={columns}
-                      gridStyle={gridStyle}
+                      size={tileSize}
                       // 「大」のタイルは、大きな画像がなくても文が読める。
                       // カードをドラッグしている間に出すと、キャンバスに置く位置を隠す
                       previewable={tileSize !== "large" && carry.carrying === null}
@@ -408,12 +408,13 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
  * 結果を columns 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
  * 条件か並べ方を変えて別の結果に替わったら、スクロールを先頭に戻す。
  */
-function Tiles({ columns, gridStyle, ...tile }: GridProps & TileProps) {
+function Tiles({ columns, size, ...tile }: GridProps & TileProps) {
   const { loading, query } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, row) =>
     items.slice(row * columns, (row + 1) * columns),
   );
+  const gridStyle = tileGridStyle(columns, size);
   return (
     <>
       {/* 続きを読み足しても問い合わせは変わらないので、そのときは先頭に戻さない */}
@@ -425,7 +426,7 @@ function Tiles({ columns, gridStyle, ...tile }: GridProps & TileProps) {
         {rows.map((row) => (
           <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={gridStyle}>
             {row.map((card) => (
-              <Tile key={card.id} card={card} {...tile} />
+              <Tile key={card.id} card={card} size={size} {...tile} />
             ))}
           </Autocomplete.Row>
         ))}
@@ -446,13 +447,16 @@ function ScrollToTop() {
   return <span ref={mark} hidden />;
 }
 
-/** 結果を読み終えるまで、Tiles と同じ大きさと並びで、タイルの代わりに出す。 */
-function TilesSkeleton({ columns, gridStyle }: GridProps) {
+/**
+ * 結果を読み終えるまで、Tiles と同じ並びで、タイルの代わりに出す。
+ * 名前が何行になるかは読むまで分からないので、高さは合わせない。
+ */
+function TilesSkeleton({ columns, size }: GridProps) {
   return (
     <LoadingRegion>
-      <div className="-mx-1 grid gap-x-1 gap-y-2" style={gridStyle}>
+      <div className="-mx-1 grid gap-x-1 gap-y-2" style={tileGridStyle(columns, size)}>
         {Array.from({ length: 3 * columns }, (_, i) => (
-          <div key={i} className="flex flex-col gap-1 p-1">
+          <div key={i} className="flex flex-col items-center gap-1 p-1">
             <Skeleton className="aspect-5/7 w-full rounded-lg" />
             <Skeleton className="h-4 w-2/3" />
           </div>
@@ -553,10 +557,11 @@ function TileSizeToggle({
  */
 function Tile({
   card,
+  size,
   previewable,
   onCarryStart,
   panel,
-}: { card: CardSearchResult["items"][number] } & TileProps) {
+}: { card: CardSearchResult["items"][number]; size: TileSize } & TileProps) {
   const trigger = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   // 大きな画像は、横はパネルの外に、縦はこのタイルにそろえる。タイルの横に出すと、ほかの列を覆うため
@@ -603,8 +608,17 @@ function Tile({
           </HoverCardContent>
         </HoverCard>
         {/* 太さは変えない。字の幅が変わり、文字が揺れるため */}
-        <span className="line-clamp-1 w-full text-xs text-muted-foreground group-data-highlighted/tile:text-foreground">
-          {card.front.characteristics.name}
+        <span
+          className={cn(
+            "w-full text-center leading-tight text-balance wrap-break-word text-muted-foreground group-data-highlighted/tile:text-foreground",
+            TILE_NAME_TEXT[size],
+          )}
+        >
+          {/*
+            「Protocol/AWAKEN」のように空白のない名前は、単語の途中ではなく / の後ろで折り返す。
+            U+200B は幅のない空白で、折り返せる位置になる
+          */}
+          {card.front.characteristics.name.replaceAll("/", "/\u200B")}
         </span>
       </div>
     </CardSearchItem>
