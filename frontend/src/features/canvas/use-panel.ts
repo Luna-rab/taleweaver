@@ -37,7 +37,7 @@ export function usePanelArea(): PanelArea {
  * PanelAreaContext で配ると、パネルを手前に出すたびにキャンバス全体が描き直されるため。
  */
 export const openPanelRects = () =>
-  Array.from(document.querySelectorAll("[data-floating-panel]:not([inert])"), (panel) =>
+  Array.from(document.querySelectorAll("[data-floating-panel]"), (panel) =>
     panel.getBoundingClientRect(),
   );
 

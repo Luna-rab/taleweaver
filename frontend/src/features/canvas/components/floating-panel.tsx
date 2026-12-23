@@ -76,6 +76,7 @@ export function FloatingPanelArea({
  * 題名の帯をドラッグすると動き、ダブルクリックすると defaultBox に戻る。縁と角をドラッグすると大きさが変わる。
  * 開いたとき、押したとき、中にフォーカスが移ったときに、ほかのパネルの手前に出る。
  * ドラッグの途中の位置はこの部品だけが持ち、動くたびに中身を描き直さない。
+ * 開いている間だけ置く。閉じても残したい中身の状態は、このパネルの外に持つ。
  *
  * React Flow の中には入れない。キャンバスを替えると作り直されて中身の状態が消え、パネルの上でのドラッグやホイール、
  * キーもキャンバスの操作として届くため。
@@ -84,7 +85,6 @@ export function FloatingPanel({
   id,
   label,
   role = "region",
-  open,
   defaultBox,
   minSize = DEFAULT_MIN_SIZE,
   panel,
@@ -97,8 +97,6 @@ export function FloatingPanel({
   /** 帯に出す題名。読み上げる名前にもなる。 */
   label: string;
   role?: "region" | "search";
-  /** 閉じても中身は消さず、打った言葉やスクロールの位置を残す。 */
-  open: boolean;
   defaultBox: PanelBox;
   minSize?: Size;
   panel: RefObject<HTMLDivElement | null>;
@@ -113,8 +111,8 @@ export function FloatingPanel({
   const limits = { area: size, minSize };
 
   useEffect(() => {
-    if (open) raise(id);
-  }, [open, id, raise]);
+    raise(id);
+  }, [id, raise]);
 
   const start = (event: PointerEvent, handle: Element, change: Change) => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -138,8 +136,7 @@ export function FloatingPanel({
       // 余白を押したときもフォーカスを受け、キャンバスのショートカット（useCanvasShortcuts）を止める
       tabIndex={-1}
       data-floating-panel
-      inert={!open}
-      className={cn("absolute outline-none", !open && "invisible")}
+      className="absolute outline-none"
       // 開くボタン（SCREEN_OPENER の z-10）より手前に重ねる
       style={{ ...placed, zIndex: 11 + order.indexOf(id) }}
       onFocusCapture={() => raise(id)}

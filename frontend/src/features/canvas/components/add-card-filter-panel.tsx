@@ -17,12 +17,10 @@ import { useRetryCatalog } from "@/features/catalog/use-card";
 /** カードを探す条件を選ぶパネル。CardSearch の中に置く。欄だけをスクロールし、「すべて解除」は下端に留める。 */
 export function AddCardFilterPanel({
   id,
-  open,
   defaultBox,
   onClose,
 }: {
   id: string;
-  open: boolean;
   defaultBox: PanelBox;
   onClose: () => void;
 }) {
@@ -33,7 +31,6 @@ export function AddCardFilterPanel({
     <FloatingPanel
       id={id}
       label={t("cardSearch.filter")}
-      open={open}
       defaultBox={defaultBox}
       panel={panel}
       closeLabel={t("cardSearch.closeFilter")}

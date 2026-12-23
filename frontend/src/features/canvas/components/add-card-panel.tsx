@@ -118,48 +118,94 @@ function useColumns(element: RefObject<HTMLElement | null>, tileSize: TileSize) 
  * キャンバスを開いていない（読み込み中・読めなかった）ときは、選んでも何もしない。検索欄と結果は消さない。
  * キャンバスを替えるたびに一瞬置けなくなるので、消すと打った言葉が消え、注意書きを出すとちらつくため。
  * 読めなかったことは、キャンバスの側がエラーの表示で知らせる。
+ *
+ * 閉じると中身を消す。打った言葉・条件・読み足した枚数は CardSearch が持つので、開き直すと元に戻る。
+ * スクロールの位置は残らず、先頭からになる。
  */
 export function AddCardPanel() {
-  const { t } = useTranslation();
   const placeCard = usePlaceCard();
+  const input = useRef<HTMLInputElement>(null);
+  const [sort, setSort] = useSavedCardSort();
+  const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
+  const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
+  const focusInput = () => input.current!.focus({ preventScroll: true });
+  return (
+    <CardSearch limit={24} mode="infinite" sort={sort} onSelect={placeCard}>
+      {!open && (
+        <AddCardOpener
+          onClick={() => {
+            // 検索欄はパネルを開くまでないので、先にパネルを描いてから移す
+            flushSync(() => setOpen(true));
+            focusInput();
+          }}
+        />
+      )}
+      {open && (
+        <SearchPanel
+          input={input}
+          sort={sort}
+          onSortChange={setSort}
+          filterOpen={filterOpen}
+          onFilterOpenChange={setFilterOpen}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {/* 「カードを追加」を閉じている間は一緒に消し、開き直すと戻す */}
+      {open && filterOpen && (
+        <AddCardFilterPanel
+          id={FILTER_PANEL_ID}
+          defaultBox={FILTER_BOX}
+          onClose={() => {
+            setFilterOpen(false);
+            focusInput();
+          }}
+        />
+      )}
+    </CardSearch>
+  );
+}
+
+/** 検索欄と結果のパネル。CardSearch の中に、開いている間だけ置く。 */
+function SearchPanel({
+  input,
+  sort,
+  onSortChange,
+  filterOpen,
+  onFilterOpenChange,
+  onClose,
+}: {
+  input: RefObject<HTMLInputElement | null>;
+  sort: CardSort;
+  onSortChange: (sort: CardSort) => void;
+  filterOpen: boolean;
+  onFilterOpenChange: (open: boolean) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
   const carry = useCarryCard();
   // 矢印キーで選んだときのスクロールをなめらかにするか。キーを 1 回押すと true、長押しで繰り返すと false、
   // 結果をポインターで押すと false
   const [smoothScroll, setSmoothScroll] = useState(false);
   // 検索欄で Enter を押している間は true。選んでいるタイルを押し込んだ形にする
   const [enterHeld, setEnterHeld] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const [tileSize, setTileSize] = useSavedTileSize();
-  const [sort, setSort] = useSavedCardSort();
   const columns = useColumns(results, tileSize);
   const retryCatalog = useRetryCatalog();
-  const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
-  const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
   const focusInput = () => input.current!.focus({ preventScroll: true });
   return (
-    <CardSearch limit={24} mode="infinite" sort={sort} onSelect={placeCard}>
+    <>
       <SearchAutocomplete>
-        {!open && (
-          <AddCardOpener
-            onClick={() => {
-              // 隠れている間はフォーカスを移せないので、先にパネルを出してから検索欄に移す
-              flushSync(() => setOpen(true));
-              focusInput();
-            }}
-          />
-        )}
         <FloatingPanel
           id={PANEL_ID}
           label={t("cardSearch.addCard")}
           role="search"
-          open={open}
           defaultBox={PANEL_BOX}
           minSize={PANEL_MIN_SIZE}
           panel={panel}
           closeLabel={t("cardSearch.close")}
-          onClose={() => setOpen(false)}
+          onClose={onClose}
         >
           <div className="flex shrink-0 flex-col gap-2 p-3 pb-2">
             <InputGroup className="h-9">
@@ -192,7 +238,7 @@ export function AddCardPanel() {
                 >
                   <XIcon />
                 </Autocomplete.Clear>
-                <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
+                <FilterButton open={filterOpen} onClick={() => onFilterOpenChange(!filterOpen)} />
               </InputGroupAddon>
             </InputGroup>
             {!filterOpen && (
@@ -253,7 +299,7 @@ export function AddCardPanel() {
                 <Suspense fallback={<Skeleton className="h-4 w-16" />}>
                   <CardSearchTotal className="text-xs" />
                 </Suspense>
-                <SortMenu sort={sort} onChange={setSort} input={input} />
+                <SortMenu sort={sort} onChange={onSortChange} input={input} />
                 <TileSizeToggle
                   size={tileSize}
                   onChange={(size) => {
@@ -304,20 +350,8 @@ export function AddCardPanel() {
           </div>
         </FloatingPanel>
       </SearchAutocomplete>
-      {/* 開くまでは条件の選択肢を読まない。「カードを追加」を閉じている間は隠し、開き直すと戻す */}
-      {filterOpen && (
-        <AddCardFilterPanel
-          id={FILTER_PANEL_ID}
-          open={open}
-          defaultBox={FILTER_BOX}
-          onClose={() => {
-            setFilterOpen(false);
-            focusInput();
-          }}
-        />
-      )}
       {carry.carrying !== null && <CarriedCardCursor carrying={carry.carrying} />}
-    </CardSearch>
+    </>
   );
 }
 
