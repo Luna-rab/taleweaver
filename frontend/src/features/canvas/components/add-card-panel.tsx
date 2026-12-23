@@ -69,8 +69,8 @@ import {
 import { CARD_SORTS, type CardSort, PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 
 type TileProps = {
-  /** カードをドラッグしているか。 */
-  carrying: boolean;
+  /** 載せたまま待ったとき、大きな画像を出すか。 */
+  previewable: boolean;
   onCarryStart: ReturnType<typeof useCarryCard>["start"];
   /** タイルを並べているパネル。大きな画像をこの外に出す。 */
   panel: RefObject<HTMLDivElement | null>;
@@ -287,7 +287,9 @@ export function AddCardPanel() {
                     <Tiles
                       columns={columns}
                       gridStyle={gridStyle}
-                      carrying={carry.carrying !== null}
+                      // 「大」のタイルは、大きな画像がなくても文が読める。
+                      // カードをドラッグしている間に出すと、キャンバスに置く位置を隠す
+                      previewable={tileSize !== "large" && carry.carrying === null}
                       onCarryStart={carry.start}
                       panel={panel}
                     />
@@ -547,12 +549,11 @@ function TileSizeToggle({
 
 /**
  * カード 1 枚のタイル。部品に分け、続きを読み足したときに、読み終えたタイルを React Compiler が描き直さないようにする。
- * 載せたまま少し待つと、大きな画像をパネルの左（入らなければ右）に出す。小さいと文が読めないため。
- * カードをドラッグしている間は出さない。キャンバスに置く位置を隠すため。
+ * previewable なら、載せたまま少し待つと、大きな画像をパネルの左（入らなければ右）に出す。小さいと文が読めないため。
  */
 function Tile({
   card,
-  carrying,
+  previewable,
   onCarryStart,
   panel,
 }: { card: CardSearchResult["items"][number] } & TileProps) {
@@ -577,7 +578,7 @@ function Tile({
     >
       {/* マウスのボタンか Enter を押している間は中身を縮め、離すと戻す */}
       <div className="flex w-full flex-col items-center gap-1 transition-transform duration-100 ease-out group-active/tile:scale-95 in-data-enter-held:group-data-highlighted/tile:scale-95 motion-reduce:transition-none">
-        <HoverCard open={preview && !carrying} onOpenChange={setPreview}>
+        <HoverCard open={preview && previewable} onOpenChange={setPreview}>
           <HoverCardTrigger
             delay={300}
             // 隣のタイルへ移ったとき、前の画像を残さずすぐ替える
