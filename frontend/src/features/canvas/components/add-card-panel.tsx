@@ -29,7 +29,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddCardFilterPanel } from "@/features/canvas/components/add-card-filter-panel";
 import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
-import { FloatingPanel, FloatingPanelHandle } from "@/features/canvas/components/floating-panel";
+import { FloatingPanel } from "@/features/canvas/components/floating-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
 import { useSavedPanelOpen } from "@/features/canvas/use-panel";
@@ -133,51 +133,43 @@ export function AddCardPanel() {
           open={open}
           defaultBox={PANEL_BOX}
           panel={panel}
+          closeLabel={t("cardSearch.close")}
+          onClose={() => setOpen(false)}
         >
-          <FloatingPanelHandle className="flex-col gap-2">
-            <div className="flex items-center gap-1">
-              <InputGroup className="h-9 min-w-0 flex-1">
-                <InputGroupAddon>
-                  <SearchIcon />
-                </InputGroupAddon>
-                <Autocomplete.Input
-                  ref={input}
-                  render={<InputGroupInput />}
-                  aria-label={t("cardSearch.name")}
-                  placeholder={t("cardSearch.name")}
-                  maxLength={PHRASE_LENGTH}
-                  onKeyDown={(event) => {
-                    setSmoothScroll(!event.repeat);
-                    if (event.key !== "Enter") return;
-                    setEnterHeld(true);
-                    // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
-                    if (event.repeat) event.preventBaseUIHandler();
-                  }}
-                  onKeyUp={(event) => {
-                    if (event.key === "Enter") setEnterHeld(false);
-                  }}
-                  // 押したまま検索欄の外へ移ると keyup が届かない
-                  onBlur={() => setEnterHeld(false)}
-                />
-                <InputGroupAddon align="inline-end">
-                  <Autocomplete.Clear
-                    aria-label={t("cardSearch.clearName")}
-                    render={<InputGroupButton size="icon-xs" />}
-                  >
-                    <XIcon />
-                  </Autocomplete.Clear>
-                  <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
-                </InputGroupAddon>
-              </InputGroup>
-              <LabeledTooltip
-                label={t("cardSearch.close")}
-                render={
-                  <Button variant="ghost" size="icon" onClick={() => setOpen(false)}>
-                    <XIcon />
-                  </Button>
-                }
+          <div className="flex shrink-0 flex-col gap-2 border-b border-black/10 p-3">
+            <InputGroup className="h-9">
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <Autocomplete.Input
+                ref={input}
+                render={<InputGroupInput />}
+                aria-label={t("cardSearch.name")}
+                placeholder={t("cardSearch.name")}
+                maxLength={PHRASE_LENGTH}
+                onKeyDown={(event) => {
+                  setSmoothScroll(!event.repeat);
+                  if (event.key !== "Enter") return;
+                  setEnterHeld(true);
+                  // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
+                  if (event.repeat) event.preventBaseUIHandler();
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === "Enter") setEnterHeld(false);
+                }}
+                // 押したまま検索欄の外へ移ると keyup が届かない
+                onBlur={() => setEnterHeld(false)}
               />
-            </div>
+              <InputGroupAddon align="inline-end">
+                <Autocomplete.Clear
+                  aria-label={t("cardSearch.clearName")}
+                  render={<InputGroupButton size="icon-xs" />}
+                >
+                  <XIcon />
+                </Autocomplete.Clear>
+                <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
+              </InputGroupAddon>
+            </InputGroup>
             {!filterOpen && (
               <SearchFilterChips
                 className="flex flex-wrap gap-1"
@@ -207,7 +199,7 @@ export function AddCardPanel() {
                 )}
               </SearchFilterChips>
             )}
-          </FloatingPanelHandle>
+          </div>
           {/*
             矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
             スクロールする要素の scroll-behavior: smooth でなめらかになる。

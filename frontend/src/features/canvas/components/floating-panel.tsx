@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { XIcon } from "lucide-react";
 import {
   type PointerEvent,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
 } from "react";
 
 import { SCREEN_CONTROL } from "@/components/screen-control";
+import { Button } from "@/components/ui/button";
 import {
   DEFAULT_MIN_SIZE,
   type Edge,
@@ -40,12 +42,9 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
 const PANEL_COLORS =
   "[--border:var(--color-neutral-300)] [--input:oklch(0.63_0_0)] [--muted-foreground:var(--color-neutral-700)] [--muted:var(--color-neutral-200)] [--ring:var(--color-neutral-800)] **:placeholder:text-[oklch(0.51_0_0)]!";
 
-/** 帯の中にあっても、押したときにパネルを動かさないもの。 */
-const CONTROLS = 'button, input, [data-slot="input-group"]';
-
-/** 押したところがパネルを動かす帯（FloatingPanelHandle）なら、その帯。 */
+/** 押したところがパネルを動かす題名の帯なら、その帯。帯の中のボタンを押したときは動かさない。 */
 const handleOf = (target: EventTarget) =>
-  target instanceof Element && target.closest(CONTROLS) === null
+  target instanceof Element && target.closest("button") === null
     ? target.closest("[data-panel-handle]")
     : null;
 
@@ -74,7 +73,7 @@ export function FloatingPanelArea({
 
 /**
  * ボードの上に浮かぶパネル。FloatingPanelArea の中で動かしたり大きさを変えたりでき、決めた位置をブラウザに覚える。
- * FloatingPanelHandle をドラッグすると動き、ダブルクリックすると defaultBox に戻る。縁と角をドラッグすると大きさが変わる。
+ * 題名の帯をドラッグすると動き、ダブルクリックすると defaultBox に戻る。縁と角をドラッグすると大きさが変わる。
  * 開いたとき、押したとき、中にフォーカスが移ったときに、ほかのパネルの手前に出る。
  * ドラッグの途中の位置はこの部品だけが持ち、動くたびに中身を描き直さない。
  *
@@ -89,11 +88,13 @@ export function FloatingPanel({
   defaultBox,
   minSize = DEFAULT_MIN_SIZE,
   panel,
+  closeLabel,
+  onClose,
   children,
 }: {
   /** パネルごとに違う名前。位置をブラウザに覚えるときのキーにもなる。 */
   id: string;
-  /** 読み上げる名前。 */
+  /** 帯に出す題名。読み上げる名前にもなる。 */
   label: string;
   role?: "region" | "search";
   /** 閉じても中身は消さず、打った言葉やスクロールの位置を残す。 */
@@ -101,6 +102,9 @@ export function FloatingPanel({
   defaultBox: PanelBox;
   minSize?: Size;
   panel: RefObject<HTMLDivElement | null>;
+  /** 閉じるボタンの読み上げる名前。 */
+  closeLabel: string;
+  onClose: () => void;
   children: ReactNode;
 }) {
   const { size, order, raise } = usePanelArea();
@@ -179,6 +183,21 @@ export function FloatingPanel({
           "flex size-full flex-col overflow-hidden rounded-xl",
         )}
       >
+        {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}
+        <div
+          data-panel-handle
+          className="relative flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 border-b border-black/10 bg-neutral-100 pr-2 pl-3 select-none active:cursor-grabbing"
+        >
+          <h2 className="flex-1 truncate text-sm font-medium text-foreground">{label}</h2>
+          {/* つかめることを示すつまみ */}
+          <div
+            aria-hidden
+            className="absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/20"
+          />
+          <Button variant="ghost" size="icon-xs" aria-label={closeLabel} onClick={onClose}>
+            <XIcon className="size-4" />
+          </Button>
+        </div>
         {children}
       </div>
       {GRIPS.map(({ edges, className }) => (
@@ -190,27 +209,6 @@ export function FloatingPanel({
           }
         />
       ))}
-    </div>
-  );
-}
-
-/** パネルの見出しの帯。つかむとパネルが動く。上の端につまみを描いてつかめることを示し、その分だけ上の余白を広く取る。 */
-export function FloatingPanelHandle({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      data-panel-handle
-      className={cn(
-        "relative flex shrink-0 cursor-grab touch-none border-b border-black/10 p-3 pt-5 select-none before:absolute before:top-2 before:left-1/2 before:h-1 before:w-9 before:-translate-x-1/2 before:rounded-full before:bg-black/15 active:cursor-grabbing",
-        className,
-      )}
-    >
-      {children}
     </div>
   );
 }
