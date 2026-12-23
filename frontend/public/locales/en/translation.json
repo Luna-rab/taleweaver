@@ -33,10 +33,6 @@
   "confirmDelete": {
     "title": "Delete “{{name}}”?"
   },
-  "sidePanel": {
-    "open": "Open panel",
-    "close": "Close panel"
-  },
   "board": {
     "empty": {
       "title": "No boards yet",
@@ -121,6 +117,8 @@
   },
   "cardSearch": {
     "addCard": "Add cards",
+    "close": "Close",
+    "closeFilter": "Close filters",
     "name": "Card name",
     "clearName": "Clear name",
     "filter": "Filters",

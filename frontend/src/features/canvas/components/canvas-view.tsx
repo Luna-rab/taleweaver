@@ -19,6 +19,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
+import { clearCenterX } from "@/features/canvas/appearance/panel-box";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
@@ -76,7 +77,7 @@ const FLOW = {
   textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
   // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
   // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。右下の帰属表示は卓の上で目立たせない
+  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は卓の上で目立たせない
   selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-neutral-400`,
   controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
 };
@@ -207,12 +208,15 @@ function Flow({
   };
   // 右のパネルの「カードを追加」からカードを置く
   useProvideCardPlacement({
-    // 見えている範囲の中央にカードの中心が来るように置く
-    place: (cardId) => {
+    // パネルに隠れていない範囲の中央にカードの中心が来るように置く
+    place: (cardId, covered) => {
       const rect = pane.current!.getBoundingClientRect();
       edit.addCard(
         cardId,
-        flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
+        flowPoint({
+          clientX: clearCenterX(rect, covered),
+          clientY: rect.top + rect.height / 2,
+        }),
       );
     },
     zoom: getZoom,
@@ -317,6 +321,8 @@ function Flow({
                   "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
                 }}
                 fitView
+                // 右下は、右のパネルに隠れる
+                attributionPosition="bottom-left"
               >
                 <Background {...CANVAS_DOTS} />
                 {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}

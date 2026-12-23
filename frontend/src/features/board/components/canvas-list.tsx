@@ -12,7 +12,7 @@ import { Link, useNavigate } from "react-router";
 
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { LoadingRegion } from "@/components/loading";
-import { SCREEN_CONTROL } from "@/components/screen-control";
+import { SCREEN_OPENER } from "@/components/screen-control";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -393,10 +393,7 @@ export function CanvasListOpener() {
     <button
       type="button"
       aria-label={t("canvasList.open")}
-      className={cn(
-        SCREEN_CONTROL,
-        "absolute top-4 left-4 z-10 grid size-9 place-items-center rounded-xl ring-offset-background outline-none hover:bg-neutral-100 hover:text-neutral-950 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2",
-      )}
+      className={cn(SCREEN_OPENER, "left-4")}
       onClick={toggleSidebar}
     >
       <PanelLeftIcon aria-hidden className="size-4" />

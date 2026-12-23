@@ -1,10 +1,20 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { SearchIcon, SearchXIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { cn } from "cn";
+import {
+  PlayingCardsIcon,
+  SearchIcon,
+  SearchXIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, type RefObject, Suspense, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
+import { LabeledTooltip } from "@/components/labeled-tooltip";
 import { Loading, LoadingRegion } from "@/components/loading";
+import { SCREEN_OPENER } from "@/components/screen-control";
 import { LoadError, StatusMessage } from "@/components/status-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,12 +27,13 @@ import {
 } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSidePanelElement } from "@/components/use-side-panel-element";
 import {
   AddCardFilterFields,
   AddCardFilterFieldsSkeleton,
 } from "@/features/canvas/components/add-card-filter";
 import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
+import { FloatingPanel } from "@/features/canvas/components/floating-panel";
+import { useAddCardOpen } from "@/features/canvas/use-add-card-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
 import { CardImage } from "@/features/catalog/components/card-image";
@@ -44,43 +55,49 @@ import {
 } from "@/features/catalog/use-card-search";
 import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 
-type CarryProps = {
+type TileProps = {
   /** カードをドラッグしているか。 */
   carrying: boolean;
   onCarryStart: ReturnType<typeof useCarryCard>["start"];
+  /** パネルの全体（結果の板と、開いていれば条件の板）。大きな画像をこの外に出す。 */
+  panel: RefObject<HTMLDivElement | null>;
 };
 
-/**
- * タイル 1 枚の幅とタイルの間（px）。Tile の w-45 と、行の gap-3 にそろえる。TilesSkeleton も同じ大きさで描く。
- * カードはパネルの幅によらずこの大きさで描き、並べる列の数をパネルの幅で変える。カードの大きさが変わると見比べにくいため。
- */
-const TILE_WIDTH = 180;
-const TILE_GAP = 12;
+/** 板の見出しの帯。つかむとパネルが動く。上の端につまみを描いてつかめることを示し、その分だけ上の余白を広く取る。 */
+const HANDLE =
+  "relative flex shrink-0 cursor-grab border-b border-black/10 p-3 pt-5 touch-none select-none active:cursor-grabbing before:absolute before:top-2 before:left-1/2 before:h-1 before:w-9 before:-translate-x-1/2 before:rounded-full before:bg-black/15";
 
-/** 幅 width に並べられるタイルの数。1 列より減らさない。 */
-const columnsIn = (width: number) =>
-  Math.max(1, Math.floor((width + TILE_GAP) / (TILE_WIDTH + TILE_GAP)));
+/** タイル 1 枚の最小の幅（px）。パネルの最小の幅でも 2 列並び、カードの名前が読める大きさ。 */
+const MIN_TILE_WIDTH = 124;
 
 /**
- * 要素の幅に並べられるタイルの数。パネルの幅を変えると数え直す。
+ * 要素の幅に並べるタイルの列の数。パネルの幅を変えると数え直す。1 列より減らさない。
  * 行は JavaScript で組む（矢印キーの上下で移る先が行から決まる）ので、CSS の auto-fill では数えられない。
  */
 function useColumns(element: RefObject<HTMLElement | null>) {
-  const [columns, setColumns] = useState(1);
+  const [columns, setColumns] = useState(2);
   useEffect(() => {
-    if (element.current === null) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) setColumns(columnsIn(entry.contentRect.width));
-    });
-    observer.observe(element.current);
+    const observer = new ResizeObserver(([entry]) =>
+      setColumns(Math.max(1, Math.floor(entry!.contentRect.width / MIN_TILE_WIDTH))),
+    );
+    observer.observe(element.current!);
     return () => observer.disconnect();
   }, [element]);
   return columns;
 }
 
+/** 列の幅をそろえて並べる格子。 */
+const columnsStyle = (columns: number) => ({
+  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+});
+
 /**
- * 右のパネルの「カードを追加」の中身。上に検索欄、下に結果を並べ、結果だけをスクロールする。
- * 矢印キーでカードを選び、Enter かクリックで、開いているキャンバスの見えている範囲の中央に置く。
+ * カードを探してキャンバスに足す、右のパネル。検索欄と結果の板をキャンバスに浮かせ、条件の板はその横に開いて、
+ * 結果を見ながら選べるようにする。キャンバスを囲む relative の要素の子に置き、キャンバスの後に並べる。
+ * React Flow の中には入れない。キャンバスを替えると作り直されて打った言葉が消え、パネルの上でのドラッグやホイール、
+ * キーもキャンバスの操作として届くため。
+ *
+ * 矢印キーでカードを選び、Enter かクリックで、キャンバスのパネルに隠れていない範囲の中央に置く。
  * キャンバスへドラッグすれば、離した位置に置く。ドラッグしている間は、キャンバスの上と同じ大きさのカードを
  * カーソルに付けて描く。
  * キャンバスを開いていない（読み込み中・読めなかった）ときは、選んでも何もしない。検索欄と結果は消さない。
@@ -97,20 +114,47 @@ export function AddCardPanel() {
   // 検索欄で Enter を押している間は true。選んでいるタイルを押し込んだ形にする
   const [enterHeld, setEnterHeld] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const columns = useColumns(results);
   const retryCatalog = useRetryCatalog();
+  const [open, setOpen] = useAddCardOpen();
   const [filterOpen, setFilterOpen] = useState(false);
   // 条件を外すボタン（チップの ×・すべて解除）は、押すと消えるか押せなくなり、フォーカスが body に落ちる。
   // そのまま打った Backspace で、キャンバスで選んでいるカードが消えないよう、検索欄に移す
   const keepFocusInPanel = () => input.current?.focus({ preventScroll: true });
   return (
-    <CardSearch limit={24} mode="infinite" onSelect={placeCard}>
+    <CardSearch
+      limit={24}
+      mode="infinite"
+      onSelect={(cardId) => placeCard(cardId, panel.current!.getBoundingClientRect())}
+    >
       <SearchAutocomplete>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-col gap-2 border-b border-sidebar-border p-3">
-            <div className="flex gap-2">
-              <InputGroup className="min-w-0 flex-1">
+        {!open && (
+          <AddCardOpener
+            onClick={() => {
+              // 隠れている間はフォーカスを移せないので、先に板を出してから検索欄に移す
+              flushSync(() => setOpen(true));
+              keepFocusInPanel();
+            }}
+          />
+        )}
+        <FloatingPanel
+          panel={panel}
+          label={t("cardSearch.addCard")}
+          open={open}
+          aside={
+            filterOpen ? (
+              <FilterSheet
+                keepFocusInPanel={keepFocusInPanel}
+                onClose={() => setFilterOpen(false)}
+              />
+            ) : null
+          }
+        >
+          <div data-panel-handle className={cn(HANDLE, "flex-col gap-2")}>
+            <div className="flex items-center gap-1">
+              <InputGroup className="h-9 min-w-0 flex-1 border-transparent bg-black/5">
                 <InputGroupAddon>
                   <SearchIcon />
                 </InputGroupAddon>
@@ -140,9 +184,17 @@ export function AddCardPanel() {
                   >
                     <XIcon />
                   </Autocomplete.Clear>
+                  <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
                 </InputGroupAddon>
               </InputGroup>
-              <FilterButton open={filterOpen} onClick={() => setFilterOpen(!filterOpen)} />
+              <LabeledTooltip
+                label={t("cardSearch.close")}
+                render={
+                  <Button variant="ghost" size="icon" onClick={() => setOpen(false)}>
+                    <XIcon />
+                  </Button>
+                }
+              />
             </div>
             {filterOpen ? null : (
               <SearchFilterChips className="flex flex-wrap gap-1" onClick={keepFocusInPanel}>
@@ -150,7 +202,7 @@ export function AddCardPanel() {
                   <Badge
                     key={chip.field}
                     variant="secondary"
-                    className="h-6 max-w-full gap-0.5 pr-0.5"
+                    className="h-6 max-w-full gap-0.5 rounded-lg bg-black/5 pr-0.5"
                   >
                     <span className="truncate">
                       {chip.label}: {chip.text}
@@ -169,40 +221,6 @@ export function AddCardPanel() {
               </SearchFilterChips>
             )}
           </div>
-          {filterOpen && (
-            // 条件の欄はここだけをスクロールし、下の結果に少なくとも半分の高さを残す
-            <div
-              className="flex max-h-1/2 shrink-0 flex-col border-b border-sidebar-border"
-              // 見出し・余白・スクロールバーはフォーカスを取らないので、押した後もフォーカスが欄の外にあれば検索欄に移す。
-              // ブラウザがフォーカスを移すのは pointerdown の後なので待つ。スクロールバーは親へ伝えないので捕捉で受ける
-              onPointerDownCapture={(event) => {
-                const area = event.currentTarget;
-                setTimeout(() => {
-                  if (!area.contains(document.activeElement)) keepFocusInPanel();
-                });
-              }}
-            >
-              {/*
-                スクロールしても押せるよう、スクロールする範囲の外に置く。
-                条件の有無で出し入れすると下の欄がずれるので、条件がなくても押せない形で出しておく
-              */}
-              <SearchFilterClear
-                render={<Button variant="ghost" size="xs" className="mx-3 mt-2 self-end" />}
-                onClick={keepFocusInPanel}
-              >
-                {t("cardSearch.clearAll")}
-              </SearchFilterClear>
-              <ScrollArea className="min-h-0">
-                <div className="p-3 pt-2">
-                  <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
-                    <Suspense fallback={<AddCardFilterFieldsSkeleton />}>
-                      <AddCardFilterFields />
-                    </Suspense>
-                  </ErrorBoundary>
-                </div>
-              </ScrollArea>
-            </div>
-          )}
           {/*
             矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
             スクロールする要素の scroll-behavior: smooth でなめらかになる。
@@ -218,16 +236,18 @@ export function AddCardPanel() {
             // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
             onPointerDownCapture={() => {
               setSmoothScroll(false);
-              // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る。
-              // そのまま打った Backspace で、キャンバスで選んでいるカードが消えないよう、検索欄に移す
-              input.current?.focus({ preventScroll: true });
+              // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る
+              keepFocusInPanel();
             }}
             // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
             onMouseDown={(event) => event.preventDefault()}
             className="min-h-0 flex-1 motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
           >
             <ScrollArea className="h-full">
-              <div ref={results} className="flex flex-col gap-3 p-3 text-sm text-muted-foreground">
+              <div
+                ref={results}
+                className="flex flex-col gap-2 p-3 pt-2 text-sm text-muted-foreground"
+              >
                 {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
                 <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
                   <Suspense fallback={<TilesSkeleton columns={columns} />}>
@@ -244,6 +264,7 @@ export function AddCardPanel() {
                       columns={columns}
                       carrying={carry.carrying !== null}
                       onCarryStart={carry.start}
+                      panel={panel}
                     />
                     {/* 目印は続きがある間ずっと置くので、読み込み中の表示は読み足している間だけ見せる */}
                     <CardSearchMore className="py-2 text-center not-data-loading:invisible">
@@ -254,10 +275,67 @@ export function AddCardPanel() {
               </div>
             </ScrollArea>
           </div>
-        </div>
+        </FloatingPanel>
       </SearchAutocomplete>
       {carry.carrying !== null && <CarriedCardCursor carrying={carry.carrying} />}
     </CardSearch>
+  );
+}
+
+/** 条件の板の中身。見出しの下の欄だけをスクロールする。 */
+function FilterSheet({
+  keepFocusInPanel,
+  onClose,
+}: {
+  /** フォーカスを検索欄に移す。 */
+  keepFocusInPanel: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const retryCatalog = useRetryCatalog();
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      // 見出し・余白・スクロールバーはフォーカスを取らないので、押した後もフォーカスが欄の外にあれば検索欄に移す。
+      // ブラウザがフォーカスを移すのは pointerdown の後なので待つ。スクロールバーは親へ伝えないので捕捉で受ける
+      onPointerDownCapture={(event) => {
+        const sheet = event.currentTarget;
+        setTimeout(() => {
+          if (!sheet.contains(document.activeElement)) keepFocusInPanel();
+        });
+      }}
+    >
+      <div data-panel-handle className={cn(HANDLE, "items-center")}>
+        <h2 className="flex-1 text-sm font-medium text-foreground">{t("cardSearch.filter")}</h2>
+        <SearchFilterClear render={<Button variant="ghost" size="sm" />} onClick={keepFocusInPanel}>
+          {t("cardSearch.clearAll")}
+        </SearchFilterClear>
+        <LabeledTooltip
+          label={t("cardSearch.closeFilter")}
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                onClose();
+                keepFocusInPanel();
+              }}
+            >
+              <XIcon />
+            </Button>
+          }
+        />
+      </div>
+      <ScrollArea className="min-h-0">
+        <div className="p-3">
+          <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
+            <Suspense fallback={<AddCardFilterFieldsSkeleton />}>
+              <AddCardFilterFields />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      </ScrollArea>
+    </div>
   );
 }
 
@@ -284,15 +362,37 @@ function CardSearchError({ resetErrorBoundary }: FallbackProps) {
   );
 }
 
+/** 板を閉じている間、キャンバスの右上に出す、板を開くボタン。 */
+function AddCardOpener({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <LabeledTooltip
+      label={t("cardSearch.addCard")}
+      render={
+        <button type="button" className={cn(SCREEN_OPENER, "right-4")} onClick={onClick}>
+          <PlayingCardsIcon aria-hidden className="size-4.5" />
+        </button>
+      }
+    />
+  );
+}
+
 /** 名前のほかの条件の欄を開閉する。付けている条件の数を添える。 */
 function FilterButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   const { t } = useTranslation();
   return (
     <Button
-      variant={open ? "secondary" : "outline"}
+      variant="ghost"
+      size="sm"
       aria-expanded={open}
       aria-label={t("cardSearch.filterLabel")}
-      className="relative"
+      className={cn(
+        "relative text-foreground",
+        // 開いている間の見た目は、トレイで持っている道具と同じ
+        open
+          ? "bg-neutral-900! text-white! hover:bg-neutral-900"
+          : "hover:bg-black/6 aria-expanded:bg-transparent",
+      )}
       onClick={onClick}
     >
       <SlidersHorizontalIcon />
@@ -333,7 +433,7 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
 /**
  * 結果を columns 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
  */
-function Tiles({ columns, ...carry }: { columns: number } & CarryProps) {
+function Tiles({ columns, ...tile }: { columns: number } & TileProps) {
   const { loading } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, row) =>
@@ -342,13 +442,12 @@ function Tiles({ columns, ...carry }: { columns: number } & CarryProps) {
   return (
     <Autocomplete.List
       data-loading={loading || undefined}
-      // 並びの塊をパネルの中央に寄せ、行の中は左に詰める。行ごとに中央へ寄せると、枚数の少ない最後の行だけ列がずれるため
-      className="flex flex-col gap-3 self-center text-foreground data-loading:opacity-60"
+      className="-mx-1 flex flex-col gap-2 text-foreground data-loading:opacity-60"
     >
       {rows.map((row) => (
-        <Autocomplete.Row key={row[0]!.id} className="flex gap-3">
+        <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={columnsStyle(columns)}>
           {row.map((card) => (
-            <Tile key={card.id} card={card} {...carry} />
+            <Tile key={card.id} card={card} {...tile} />
           ))}
         </Autocomplete.Row>
       ))}
@@ -359,17 +458,13 @@ function Tiles({ columns, ...carry }: { columns: number } & CarryProps) {
 /** 結果を読み終えるまで、Tiles と同じ大きさと並びで、枚数とタイルの代わりに出す。 */
 function TilesSkeleton({ columns }: { columns: number }) {
   return (
-    <LoadingRegion className="flex flex-col gap-3">
+    <LoadingRegion className="flex flex-col gap-2">
       <Skeleton className="h-4 w-16" />
-      <div className="flex flex-col gap-3 self-center">
-        {Array.from({ length: 2 }, (_, row) => (
-          <div key={row} className="flex gap-3">
-            {Array.from({ length: columns }, (_cell, column) => (
-              <div key={column} className="flex w-45 flex-col items-center gap-1 p-1">
-                <Skeleton className="aspect-5/7 w-full rounded-lg" />
-                <Skeleton className="h-4 w-24" />
-              </div>
-            ))}
+      <div className="-mx-1 grid gap-x-1 gap-y-2" style={columnsStyle(columns)}>
+        {Array.from({ length: 3 * columns }, (_, i) => (
+          <div key={i} className="flex flex-col gap-1 p-1">
+            <Skeleton className="aspect-5/7 w-full rounded-lg" />
+            <Skeleton className="h-4 w-24" />
           </div>
         ))}
       </div>
@@ -379,23 +474,23 @@ function TilesSkeleton({ columns }: { columns: number }) {
 
 /**
  * カード 1 枚のタイル。部品に分け、続きを読み足したときに、読み終えたタイルを React Compiler が描き直さないようにする。
- * 載せたまま少し待つと、大きな画像を右のパネルの左（キャンバスの上）に出す。小さいと文が読めないため。
+ * 載せたまま少し待つと、大きな画像をパネルの左（入らなければ右）に出す。小さいと文が読めないため。
  * カードをドラッグしている間は出さない。キャンバスに置く位置を隠すため。
  */
 function Tile({
   card,
   carrying,
   onCarryStart,
-}: { card: CardSearchResult["items"][number] } & CarryProps) {
+  panel,
+}: { card: CardSearchResult["items"][number] } & TileProps) {
   const trigger = useRef<HTMLDivElement>(null);
-  const panel = useSidePanelElement();
   const [preview, setPreview] = useState(false);
-  // 大きな画像は、横はパネル（タブの帯を含む枠）の左端に、縦はこのタイルにそろえる。
-  // タイルの横に出すと、同じパネルのほかの列とタブの帯を覆うため
+  // 大きな画像は、横はパネルの全体の外に、縦はこのタイルにそろえる。タイルの横に出すと、ほかの列と条件の板を覆うため
   const anchor = {
     getBoundingClientRect: () => {
       const tile = trigger.current!.getBoundingClientRect();
-      return new DOMRect(panel.current!.getBoundingClientRect().left, tile.top, 0, tile.height);
+      const { left, width } = panel.current!.getBoundingClientRect();
+      return new DOMRect(left, tile.top, width, tile.height);
     },
   };
   return (
@@ -404,7 +499,7 @@ function Tile({
       render={<Autocomplete.Item value={card} />}
       // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
       // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
-      className="group/tile flex w-45 shrink-0 scroll-mt-3 scroll-mb-16 cursor-pointer rounded-lg p-1 outline-none"
+      className="group/tile flex min-w-0 scroll-mt-3 scroll-mb-16 cursor-pointer rounded-lg p-1 outline-none"
       onPointerDown={(event) => onCarryStart(card.id, event)}
     >
       {/* マウスのボタンか Enter を押している間は中身を縮め、離すと戻す */}
@@ -418,8 +513,8 @@ function Tile({
           >
             <CardImage
               cardId={card.id}
-              // 選んでいるカードは、primary の縁と白いすき間で囲む
-              className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-primary group-data-highlighted/tile:ring-offset-2"
+              // 選んでいるカードは、キャンバスで選んだものと同じ青の縁と、白いすき間で囲む
+              className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-selection group-data-highlighted/tile:ring-offset-2"
             />
           </HoverCardTrigger>
           <HoverCardContent
@@ -434,7 +529,7 @@ function Tile({
           </HoverCardContent>
         </HoverCard>
         {/* 太さは変えない。字の幅が変わり、文字が揺れるため */}
-        <span className="line-clamp-1 text-center text-xs text-muted-foreground group-data-highlighted/tile:text-foreground">
+        <span className="line-clamp-1 w-full text-xs text-muted-foreground group-data-highlighted/tile:text-foreground">
           {card.front.characteristics.name}
         </span>
       </div>

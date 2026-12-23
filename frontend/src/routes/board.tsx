@@ -1,10 +1,8 @@
-import { PlayingCardsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 import { Navigate, useParams } from "react-router";
 
-import { SidePanelLayout } from "@/components/side-panel";
 import { LoadError } from "@/components/status-message";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
@@ -39,7 +37,6 @@ export function BoardPage() {
  * ボードがないと分かったら、枠ごと替える。ID の形が違うときと同じ画面にするため。
  */
 function BoardScreen({ id: boardId }: { id: BoardId }) {
-  const { t } = useTranslation();
   if (useBoardMissing(boardId)) return <BoardNotFoundPage />;
 
   return (
@@ -52,27 +49,14 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
         </Suspense>
       </CanvasListSidebar>
       <CardPlacementProvider>
-        <div className="min-w-0 flex-1">
-          <SidePanelLayout
-            main={
-              <>
-                <div className="absolute inset-0">
-                  <Suspense fallback={<CanvasLoading />}>
-                    <BoardCanvas key={boardId} id={boardId} />
-                  </Suspense>
-                </div>
-                <CanvasListOpener />
-              </>
-            }
-            tabs={[
-              {
-                value: "add-card",
-                label: t("cardSearch.addCard"),
-                icon: PlayingCardsIcon,
-                content: <AddCardPanel />,
-              },
-            ]}
-          />
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          <div className="absolute inset-0">
+            <Suspense fallback={<CanvasLoading />}>
+              <BoardCanvas key={boardId} id={boardId} />
+            </Suspense>
+          </div>
+          <CanvasListOpener />
+          <AddCardPanel />
         </div>
       </CardPlacementProvider>
     </SidebarProvider>

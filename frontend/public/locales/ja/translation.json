@@ -32,10 +32,6 @@
   "confirmDelete": {
     "title": "「{{name}}」を削除しますか？"
   },
-  "sidePanel": {
-    "open": "パネルを開く",
-    "close": "パネルを閉じる"
-  },
   "board": {
     "empty": {
       "title": "まだボードがありません",
@@ -120,6 +116,8 @@
   },
   "cardSearch": {
     "addCard": "カードを追加",
+    "close": "閉じる",
+    "closeFilter": "絞り込みを閉じる",
     "name": "カードの名前",
     "clearName": "名前を消す",
     "filter": "絞り込み",
