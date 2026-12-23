@@ -36,12 +36,15 @@ export const openPanelRects = () =>
   );
 
 /**
- * 読み直しても開閉を戻すパネルを、開いているか。
+ * 読み直しても開閉を戻すパネルを、開いているか。覚えていなければ defaultOpen にする。
  * 狭い画面では、覚えた値によらず閉じて始める。パネルがキャンバスをほとんど覆うため。
  */
-export function useSavedPanelOpen(id: string): [open: boolean, setOpen: (open: boolean) => void] {
+export function useSavedPanelOpen(
+  id: string,
+  defaultOpen: boolean,
+): [open: boolean, setOpen: (open: boolean) => void] {
   const isMobile = useIsMobile();
-  const [open, setOpen] = useState(() => !isMobile && loadPanelOpen(id));
+  const [open, setOpen] = useState(() => !isMobile && (loadPanelOpen(id) ?? defaultOpen));
   return [
     open,
     (next) => {

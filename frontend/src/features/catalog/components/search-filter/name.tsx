@@ -1,7 +1,7 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { useTranslation } from "react-i18next";
 
+import { FIELD_NAMES } from "@/features/catalog/appearance/card-filter-names";
 import { useCardSearchFilter } from "@/features/catalog/use-card-search";
 import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 
@@ -10,7 +10,6 @@ import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
  * 打ち終えるまで待ってから探し直す。止まらない。
  */
 export function SearchFilterName({ render, ref, ...props }: useRender.ComponentProps<"input">) {
-  const { t } = useTranslation();
   const { filter, change } = useCardSearchFilter();
   return useRender({
     render,
@@ -18,7 +17,7 @@ export function SearchFilterName({ render, ref, ...props }: useRender.ComponentP
     defaultTagName: "input",
     props: mergeProps<"input">(
       {
-        "aria-label": t("cardFilter.field.name"),
+        "aria-label": FIELD_NAMES.name,
         value: filter.name ?? "",
         maxLength: PHRASE_LENGTH,
         onChange: (e) => change({ name: e.target.value }),

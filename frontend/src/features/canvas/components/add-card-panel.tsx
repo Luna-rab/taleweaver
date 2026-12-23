@@ -58,9 +58,10 @@ type TileProps = {
 };
 
 const PANEL_ID = "add-card";
+const FILTER_PANEL_ID = "card-filter";
 const PANEL_BOX = { right: 16, top: 16, width: 336, height: null };
 /** 絞り込みのパネルは、このパネルの左隣に 8px 空けて並べる。 */
-const FILTER_BOX = { ...PANEL_BOX, right: PANEL_BOX.right + PANEL_BOX.width + 8, width: 288 };
+const FILTER_BOX = { ...PANEL_BOX, right: PANEL_BOX.right + PANEL_BOX.width + 8 };
 
 /** タイル 1 枚の最小の幅（px）。パネルの最小の幅でも 2 列並び、カードの名前が読める大きさ。 */
 const MIN_TILE_WIDTH = 124;
@@ -110,8 +111,8 @@ export function AddCardPanel() {
   const results = useRef<HTMLDivElement>(null);
   const columns = useColumns(results);
   const retryCatalog = useRetryCatalog();
-  const [open, setOpen] = useSavedPanelOpen(PANEL_ID);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
+  const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
   const focusInput = () => input.current!.focus({ preventScroll: true });
   return (
     <CardSearch limit={24} mode="infinite" onSelect={placeCard}>
@@ -135,7 +136,7 @@ export function AddCardPanel() {
         >
           <FloatingPanelHandle className="flex-col gap-2">
             <div className="flex items-center gap-1">
-              <InputGroup className="h-9 min-w-0 flex-1 border-transparent bg-black/5">
+              <InputGroup className="h-9 min-w-0 flex-1">
                 <InputGroupAddon>
                   <SearchIcon />
                 </InputGroupAddon>
@@ -188,7 +189,7 @@ export function AddCardPanel() {
                   <Badge
                     key={chip.field}
                     variant="secondary"
-                    className="h-6 max-w-full gap-0.5 rounded-lg bg-black/5 pr-0.5"
+                    className="h-6 max-w-full gap-0.5 rounded-lg bg-muted pr-0.5"
                   >
                     <span className="truncate">
                       {chip.label}: {chip.text}
@@ -266,6 +267,7 @@ export function AddCardPanel() {
       {/* 開くまでは条件の選択肢を読まない。「カードを追加」を閉じている間は隠し、開き直すと戻す */}
       {filterOpen && (
         <AddCardFilterPanel
+          id={FILTER_PANEL_ID}
           open={open}
           defaultBox={FILTER_BOX}
           onClose={() => {
@@ -310,29 +312,30 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
 function FilterButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   const { t } = useTranslation();
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-expanded={open}
-      aria-label={t("cardSearch.filterLabel")}
-      className={cn(
-        "relative text-foreground",
-        // 開いている間の見た目は、トレイで持っている道具と同じ
-        open
-          ? "bg-neutral-900! text-white! hover:bg-neutral-900"
-          : "hover:bg-black/6 aria-expanded:bg-transparent",
-      )}
-      onClick={onClick}
-    >
-      <SlidersHorizontalIcon />
-      {t("cardSearch.filter")}
-      {/* 数が出るとボタンの幅が変わって検索欄がずれるので、流れに入れずに右上の角へ重ねる */}
-      <SearchFilterCount
-        render={
-          <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[0.625rem] tabular-nums ring-2 ring-background" />
-        }
-      />
-    </Button>
+    <LabeledTooltip
+      label={t("cardSearch.filterLabel")}
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-expanded={open}
+          className={cn(
+            "relative text-foreground",
+            // 開いている間の見た目は、トレイで持っている道具と同じ
+            open ? "bg-neutral-900! text-white!" : "hover:bg-black/6",
+          )}
+          onClick={onClick}
+        >
+          <SlidersHorizontalIcon />
+          {/* 数が出るとボタンの幅が変わって検索欄がずれるので、流れに入れずに右上の角へ重ねる */}
+          <SearchFilterCount
+            render={
+              <Badge className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 text-[0.625rem] tabular-nums ring-2 ring-background" />
+            }
+          />
+        </Button>
+      }
+    />
   );
 }
 

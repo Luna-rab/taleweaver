@@ -134,35 +134,15 @@
     "missingCard": "Card not found"
   },
   "cardFilter": {
-    "field": {
-      "name": "Name",
-      "text": "Effect text",
-      "element": "Element",
-      "class": "Class",
-      "type": "Type",
-      "subtype": "Subtype",
-      "costType": "Cost type",
-      "cost": "Cost",
-      "level": "Level",
-      "life": "Life",
-      "power": "Power",
-      "durability": "Durability",
-      "speed": "Speed",
-      "set": "Set",
-      "rarity": "Rarity",
-      "illustrator": "Illustrator"
-    },
     "textExample": "e.g. can't attack",
-    "costX": "Cost is X",
-    "noCost": "None",
-    "min": "Min",
-    "max": "Max",
+    "any": "Any",
     "rangeSeparator": "–",
     "atLeast": "{{min}} or more",
     "atMost": "{{max}} or less",
     "minOf": "{{field}}: minimum",
     "maxOf": "{{field}}: maximum",
-    "matchOf": "{{field}}: match all or any",
+    "match": "Match type",
+    "matchOf": "{{field}} match type: {{match}}",
     "remove": "Remove filter: {{field}}",
     "clear": "Clear: {{field}}"
   }

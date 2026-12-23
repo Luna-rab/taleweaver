@@ -33,6 +33,13 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
   { edges: ["bottom", "left"], className: "-bottom-1 -left-1 size-4 cursor-nesw-resize" },
 ];
 
+/**
+ * パネルの中の shadcn の部品の色。白い地に白い欄を並べるので、既定の薄い枠（白との比が 1.26）では欄の場所が分からない。
+ * WCAG の AA に合わせ、白との比を、欄の枠（--input）は 3 以上、文字は 4.5 以上にする。
+ */
+const PANEL_COLORS =
+  "[--border:var(--color-neutral-300)] [--input:oklch(0.63_0_0)] [--muted-foreground:var(--color-neutral-700)] [--muted:var(--color-neutral-200)] [--ring:var(--color-neutral-800)] **:placeholder:text-[oklch(0.51_0_0)]!";
+
 /** 帯の中にあっても、押したときにパネルを動かさないもの。 */
 const CONTROLS = 'button, input, [data-slot="input-group"]';
 
@@ -165,7 +172,13 @@ export function FloatingPanel({
         if (handleOf(event.target) !== null) saveBox(defaultBox);
       }}
     >
-      <div className={cn(SCREEN_CONTROL, "flex size-full flex-col overflow-hidden rounded-xl")}>
+      <div
+        className={cn(
+          SCREEN_CONTROL,
+          PANEL_COLORS,
+          "flex size-full flex-col overflow-hidden rounded-xl",
+        )}
+      >
         {children}
       </div>
       {GRIPS.map(({ edges, className }) => (

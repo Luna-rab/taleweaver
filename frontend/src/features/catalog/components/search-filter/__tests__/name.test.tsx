@@ -11,7 +11,7 @@ afterEach(() => {
 test("名前は、打ち終えてから前後の空白を除いて 1 回だけ読み直す", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  const name = screen.getByLabelText("名前");
+  const name = screen.getByLabelText("Name");
 
   fireEvent.change(name, { target: { value: " ch" } });
   fireEvent.change(name, { target: { value: "  champ " } });

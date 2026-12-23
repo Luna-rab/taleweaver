@@ -11,7 +11,7 @@ afterEach(() => {
 test("効果文は、打ち終えてから 1 回だけ読み直す", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  const text = screen.getByLabelText("効果文");
+  const text = screen.getByLabelText("Rules text");
 
   fireEvent.change(text, { target: { value: "dr" } });
   fireEvent.change(text, { target: { value: "draw" } });

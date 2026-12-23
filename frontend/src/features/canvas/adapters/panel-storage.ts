@@ -15,18 +15,21 @@ const panelBoxSchema = z.object({
   height: z.number().nullable(),
 });
 
-/** 開いているか。覚えていなければ開いておく。 */
-export const loadPanelOpen = (id: string) => localStorage.getItem(openKey(id)) !== "false";
+/** 覚えていないか壊れていれば null。 */
+function load<T>(key: string, schema: z.ZodType<T>): T | null {
+  const saved = schema.safeParse(parseJson(localStorage.getItem(key) ?? ""));
+  return saved.success ? saved.data : null;
+}
+
+/** 開いているか。覚えていないか壊れていれば null。 */
+export const loadPanelOpen = (id: string): boolean | null => load(openKey(id), z.boolean());
 
 export function savePanelOpen(id: string, open: boolean) {
   localStorage.setItem(openKey(id), String(open));
 }
 
 /** 位置と大きさ。覚えていないか壊れていれば null。 */
-export function loadPanelBox(id: string): PanelBox | null {
-  const saved = panelBoxSchema.safeParse(parseJson(localStorage.getItem(boxKey(id)) ?? ""));
-  return saved.success ? saved.data : null;
-}
+export const loadPanelBox = (id: string): PanelBox | null => load(boxKey(id), panelBoxSchema);
 
 export function savePanelBox(id: string, box: PanelBox) {
   localStorage.setItem(boxKey(id), JSON.stringify(box));

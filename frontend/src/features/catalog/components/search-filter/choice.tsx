@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
 import {
   costTypeName,
+  FIELD_NAMES,
   rarityName,
   titleCase,
 } from "@/features/catalog/appearance/card-filter-names";
@@ -16,9 +16,9 @@ import { CHOICES, type Choice } from "@/infrastructure/http/card-filter";
 /** 1 枚が複数持ちうるので、AND と OR を切り替えられる欄。 */
 export type MatchField = "element" | "class" | "type" | "subtype";
 
-/** SearchFilterChoice が children に渡す props。label・valueToLabel・all のほかは Combobox の Root に渡せる。 */
+/** SearchFilterChoice が children に渡す props。label・valueToLabel のほかは Combobox の Root に渡せる。 */
 export type SearchFilterChoiceProps = {
-  /** 欄の見出し（例: 属性）。 */
+  /** 欄の見出し（例: Element）。 */
   label: string;
   items: readonly string[];
   value: string[];
@@ -27,8 +27,6 @@ export type SearchFilterChoiceProps = {
   itemToStringLabel: (item: string) => string;
   /** 選んだ値の書き方（チップなど）。 */
   valueToLabel: (item: string) => string;
-  /** AND と OR を切り替えられる欄なら、AND かどうか。切り替えられない欄は undefined。 */
-  all: boolean | undefined;
 };
 
 type ChoiceChildren = (props: SearchFilterChoiceProps) => ReactNode;
@@ -41,11 +39,9 @@ export function SearchFilterChoice({
   field,
   children,
 }: {
-  field: MatchField | "set" | "costType" | "speed" | "rarity";
+  field: MatchField | "set" | "rarity";
   children: ChoiceChildren;
 }) {
-  const { t } = useTranslation();
-  const { filter, change } = useCardSearchFilter();
   switch (field) {
     case "subtype":
       return <SubtypeChoice>{children}</SubtypeChoice>;
@@ -53,22 +49,6 @@ export function SearchFilterChoice({
       return <SetChoice>{children}</SetChoice>;
     case "rarity":
       return <RarityChoice>{children}</RarityChoice>;
-    case "speed":
-      return children(
-        orChoice(t("cardFilter.field.speed"), CHOICES.speed, filter.speed, titleCase, (speed) =>
-          change({ speed }),
-        ),
-      );
-    case "costType":
-      return children(
-        orChoice(
-          t("cardFilter.field.costType"),
-          CHOICES.costType,
-          filter.costType,
-          (v) => costTypeName(v, t),
-          (costType) => change({ costType }),
-        ),
-      );
     default:
       return (
         <MatchChoice field={field} items={CHOICES[field]}>
@@ -76,6 +56,31 @@ export function SearchFilterChoice({
         </MatchChoice>
       );
   }
+}
+
+/** SearchFilterPick が children に渡す props。label・itemToStringLabel のほかは、1 つだけ選ぶ ToggleGroup の Root に渡せる。 */
+export type SearchFilterPickProps = Omit<SearchFilterChoiceProps, "valueToLabel">;
+
+/**
+ * どれか 1 つを選ぶか、何も選ばない欄を、ToggleGroup で組むための props を children に渡す。
+ * 選んだ値をもう一度押すと外れる。止まらない。
+ */
+export function SearchFilterPick({
+  field,
+  children,
+}: {
+  field: "costType" | "speed";
+  children: (props: SearchFilterPickProps) => ReactNode;
+}) {
+  const { filter, change } = useCardSearchFilter();
+  const picked = filter[field];
+  return children({
+    label: FIELD_NAMES[field],
+    items: CHOICES[field],
+    value: picked === undefined ? [] : [picked],
+    onValueChange: ([value]) => change({ [field]: value }),
+    itemToStringLabel: field === "costType" ? costTypeName : titleCase,
+  });
 }
 
 /**
@@ -98,16 +103,14 @@ function orChoice<T extends string | number>(
     onValueChange: (keys) => onChange(values.filter((v) => keys.includes(String(v)))),
     itemToStringLabel: (key) => itemName(byKey.get(key)!),
     valueToLabel: (key) => name(byKey.get(key)!),
-    all: undefined,
   };
 }
 
 function RarityChoice({ children }: { children: ChoiceChildren }) {
-  const { t } = useTranslation();
   const { rarities } = useCardFilterOptions();
   const { filter, change } = useCardSearchFilter();
   return children(
-    orChoice(t("cardFilter.field.rarity"), rarities, filter.rarity, rarityName, (rarity) =>
+    orChoice(FIELD_NAMES.rarity, rarities, filter.rarity, rarityName, (rarity) =>
       change({ rarity }),
     ),
   );
@@ -135,16 +138,14 @@ function MatchChoice({
   items: readonly string[];
   children: ChoiceChildren;
 }) {
-  const { t } = useTranslation();
   const { choice, set } = useChoice(field);
   return children({
-    label: t(`cardFilter.field.${field}`),
+    label: FIELD_NAMES[field],
     items,
     value: [...choice.values],
     onValueChange: (values) => set({ values }),
     itemToStringLabel: titleCase,
     valueToLabel: titleCase,
-    all: choice.all,
   });
 }
 
@@ -162,7 +163,6 @@ function SubtypeChoice({ children }: { children: ChoiceChildren }) {
  * 探すのは新しいセットのことが多いので、発売の新しい順に並べる。発売日のないセットは最後に置く。
  */
 function SetChoice({ children }: { children: ChoiceChildren }) {
-  const { t } = useTranslation();
   const sets = useCardSets();
   const { filter, change } = useCardSearchFilter();
   const names = new Map<string, string>(sets.map((s) => [s.prefix, s.name]));
@@ -171,7 +171,7 @@ function SetChoice({ children }: { children: ChoiceChildren }) {
   );
   return children(
     orChoice(
-      t("cardFilter.field.set"),
+      FIELD_NAMES.set,
       newestFirst.map((s) => s.prefix),
       filter.set,
       String,
@@ -181,18 +181,15 @@ function SetChoice({ children }: { children: ChoiceChildren }) {
   );
 }
 
-/** SearchFilterMatch が children に渡す、ToggleGroup の Root の props。項目の値は OR が any、AND が all。 */
+/** SearchFilterMatch が children に渡す値。 */
 export type SearchFilterMatchProps = {
-  /** 例: 属性の当て方。 */
-  "aria-label": string;
-  value: string[];
-  onValueChange: (value: string[]) => void;
+  /** 選んだ値をすべて持つカードを探す（AND）か。false なら、どれかを持つカードを探す（OR）。 */
+  all: boolean;
+  /** AND と OR を入れ替える。 */
+  toggle: () => void;
 };
 
-/**
- * 選んだ値をすべて持つカードを探す（AND）か、どれかを持つカードを探す（OR）かを切り替える ToggleGroup の props を
- * children に渡す。値を選ぶ前にも切り替えられる。使う側は値が all と any の 2 つの項目を並べる。止まらない。
- */
+/** AND と OR を切り替えるボタンを組むための値を children に渡す。値を選ぶ前にも切り替えられる。止まらない。 */
 export function SearchFilterMatch({
   field,
   children,
@@ -200,12 +197,6 @@ export function SearchFilterMatch({
   field: MatchField;
   children: (props: SearchFilterMatchProps) => ReactNode;
 }) {
-  const { t } = useTranslation();
   const { choice, set } = useChoice(field);
-  return children({
-    "aria-label": t("cardFilter.matchOf", { field: t(`cardFilter.field.${field}`) }),
-    value: [choice.all ? "all" : "any"],
-    // 押している方をもう一度押すと空で呼ばれるので、そのときは変えない
-    onValueChange: ([match]) => match !== undefined && set({ all: match === "all" }),
-  });
+  return children({ all: choice.all, toggle: () => set({ all: !choice.all }) });
 }

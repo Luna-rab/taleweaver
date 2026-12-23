@@ -89,7 +89,7 @@ export type CardFilter = {
   readonly class?: Choice<CardClass>;
   readonly type?: Choice<CardType>;
   readonly subtype?: Choice<string>;
-  readonly costType?: readonly CostType[];
+  readonly costType?: CostType;
   readonly cost?: Range;
   /** コストが X のカードに絞る。cost の範囲より優先する。 */
   readonly costX?: boolean;
@@ -97,7 +97,7 @@ export type CardFilter = {
   readonly life?: Range;
   readonly power?: Range;
   readonly durability?: Range;
-  readonly speed?: readonly CardSpeed[];
+  readonly speed?: CardSpeed;
   /** セットの略号。 */
   readonly set?: readonly string[];
   readonly rarity?: readonly number[];
@@ -124,13 +124,13 @@ export function toFilterQuery(filter: CardFilter): CardFilterQuery {
     ["class", choice(filter.class)],
     ["type", choice(filter.type)],
     ["subtype", choice(filter.subtype)],
-    ["costType", anyOf(filter.costType)],
+    ["costType", filter.costType],
     ["cost", filter.costX ? "X" : range(filter.cost)],
     ["level", range(filter.level)],
     ["life", range(filter.life)],
     ["power", range(filter.power)],
     ["durability", range(filter.durability)],
-    ["speed", anyOf(filter.speed)],
+    ["speed", filter.speed],
     ["set", anyOf(filter.set)],
     ["rarity", anyOf(filter.rarity?.map(String))],
     ["illustrator", phrase(filter.illustrator)],
