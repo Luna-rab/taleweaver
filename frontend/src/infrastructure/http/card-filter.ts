@@ -1,36 +1,17 @@
 import type { InferRequestType } from "hono/client";
 
+import type { CardCharacteristics } from "@/domain/value-objects/card-characteristics";
+import { type Element, ELEMENTS } from "@/domain/value-objects/element";
 import type { backend } from "@/infrastructure/http/backend";
-import type { Card } from "@/infrastructure/http/catalog";
-import type { Unbranded } from "@/lib/brand";
 
 // 条件の書き方は backend/docs/catalog-search.md にある。
 
-// 問い合わせには文字列で載せるので、ブランドを外した値で持つ
-type Characteristics = Card["front"]["characteristics"];
-export type Element = Unbranded<Characteristics["elements"][number]>;
-export type CardClass = Unbranded<Characteristics["classes"][number]>;
-export type CardType = Unbranded<Characteristics["types"][number]>;
-export type CostType = Unbranded<Characteristics["cost"]>["type"];
-export type CardSpeed = Unbranded<NonNullable<Characteristics["speed"]>>;
+export type CardClass = CardCharacteristics["classes"][number];
+export type CardType = CardCharacteristics["types"][number];
+export type CostType = CardCharacteristics["cost"]["type"];
+export type CardSpeed = NonNullable<CardCharacteristics["speed"]>;
 
 // backend は値の一覧を公開しないので、ここに持つ。Record にするのは、backend が値を足したときに型検査で気づくため
-const ELEMENTS = {
-  NORM: true,
-  FIRE: true,
-  WATER: true,
-  WIND: true,
-  ARCANE: true,
-  ASTRA: true,
-  CRUX: true,
-  EXALTED: true,
-  EXIA: true,
-  LUXEM: true,
-  NEOS: true,
-  TERA: true,
-  UMBRA: true,
-} satisfies Record<Element, true>;
-
 const CLASSES = {
   ASSASSIN: true,
   CLERIC: true,
@@ -73,7 +54,7 @@ const keysOf = <K extends string>(record: Record<K, unknown>) => Object.keys(rec
 
 /** 選択肢に並べる値。並びはこの順。 */
 export const CHOICES = {
-  element: keysOf(ELEMENTS),
+  element: ELEMENTS,
   class: keysOf(CLASSES),
   type: keysOf(TYPES),
   costType: keysOf(COST_TYPES),

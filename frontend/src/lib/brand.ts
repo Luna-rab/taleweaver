@@ -9,8 +9,16 @@ export type { Brand };
 /** Branded Type からベース型を取り出す。 */
 type BaseOf<B> = B extends Brand<infer Base, string> ? Base : never;
 
-/** Branded Type ならベース型を、そうでなければその型を返す。 */
-export type Unbranded<T> = T extends Brand<infer Base, string> ? Base : T;
+/**
+ * ブランドを外した型を返す。オブジェクトの項目と配列の要素のブランドも、入れ子の奥まで外す。
+ * API の応答のように JSON で表せる値に使う。関数や Date を渡すと、メソッドが型から崩れる。
+ */
+export type Unbranded<T> =
+  T extends Brand<infer Base, string>
+    ? Unbranded<Base>
+    : T extends object
+      ? { [K in keyof T]: Unbranded<T[K]> }
+      : T;
 
 /**
  * Branded Type のファクトリ関数を作る。backend の createBrand と同じ使い方をする。

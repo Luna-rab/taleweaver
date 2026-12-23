@@ -5,8 +5,8 @@ import { DEFAULT_INK, type InkColor } from "@/features/canvas/domain/ink";
 import { DEFAULT_TEXT_STYLE } from "@/features/canvas/domain/text-settings";
 import type { CanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
 
-/** キャンバスの上で左ボタンのドラッグが何をするか。 */
-export type Tool = "select" | "pen" | "eraser" | "text";
+/** キャンバスの上で左ボタンが何をするか。テキストとフレームは、押したところに 1 つ置くと選ぶ道具に戻る。 */
+export type Tool = "select" | "pen" | "eraser" | "text" | "frame";
 
 /** 道具を持ち替えるキー。ボタンの説明にも出す。 */
 export const TOOL_KEYS = {
@@ -14,6 +14,7 @@ export const TOOL_KEYS = {
   pen: "p",
   eraser: "e",
   text: "t",
+  frame: "f",
 } as const satisfies Record<Tool, string>;
 
 /** ペンの太さの選択肢（キャンバスの上の px）。 */
@@ -35,6 +36,7 @@ export function useDrawingTool(shortcuts: CanvasShortcuts) {
   useHotkeys(TOOL_KEYS.pen, () => setTool("pen"), shortcuts);
   useHotkeys(TOOL_KEYS.eraser, () => setTool("eraser"), shortcuts);
   useHotkeys(TOOL_KEYS.text, () => setTool("text"), shortcuts);
+  useHotkeys(TOOL_KEYS.frame, () => setTool("frame"), shortcuts);
   // 描いている途中や置く場所を選んでいる途中でやめるときは、選ぶ道具に戻す
   useHotkeys("escape", () => setTool("select"), shortcuts);
 

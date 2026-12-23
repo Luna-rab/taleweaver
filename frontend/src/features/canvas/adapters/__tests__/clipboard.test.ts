@@ -12,7 +12,7 @@ const frame: RawFrame = {
   name: "メインデッキ",
   color: "sky",
   columns: null,
-  sort: "name",
+  sort: "auto",
 };
 
 test("コピーしたオブジェクトを、枚数と枠との関係ごと読み戻せる", () => {

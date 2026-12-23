@@ -395,7 +395,7 @@ export function CanvasListOpener() {
       aria-label={t("canvasList.open")}
       className={cn(
         SCREEN_CONTROL,
-        "absolute top-4 left-4 z-10 grid size-9 place-items-center rounded-full ring-offset-background transition-transform outline-none hover:scale-105 hover:text-neutral-950 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95 motion-reduce:transition-none",
+        "absolute top-4 left-4 z-10 grid size-9 place-items-center rounded-xl ring-offset-background outline-none hover:bg-neutral-100 hover:text-neutral-950 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2",
       )}
       onClick={toggleSidebar}
     >

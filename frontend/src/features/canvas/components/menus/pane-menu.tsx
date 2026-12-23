@@ -1,29 +1,20 @@
-import { ClipboardPasteIcon, FrameIcon } from "lucide-react";
+import { ClipboardPasteIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Shortcut } from "@/components/shortcut";
-import {
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuShortcut,
-} from "@/components/ui/context-menu";
+import { CanvasMenu, CanvasMenuItem } from "@/features/canvas/components/menus/canvas-menu";
 
-/** キャンバスの何もないところを右クリックしたときのメニューの中身。ContextMenu の中に置く。 */
-export function PaneMenu({ onPaste, onAddFrame }: { onPaste: () => void; onAddFrame: () => void }) {
+/**
+ * キャンバスの何もないところを右クリックしたときのメニューの中身。ContextMenu の中に置く。
+ * ショートカットの貼り付けはコピーした元の位置に置くので、位置を選んで貼れるのはここだけ。
+ */
+export function PaneMenu({ onPaste }: { onPaste: () => void }) {
   const { t } = useTranslation();
   return (
-    <ContextMenuContent>
-      <ContextMenuItem onClick={onPaste}>
+    <CanvasMenu>
+      <CanvasMenuItem keys="mod+v" onClick={onPaste}>
         <ClipboardPasteIcon />
         {t("canvas.paste")}
-        <ContextMenuShortcut>
-          <Shortcut keys="mod+v" />
-        </ContextMenuShortcut>
-      </ContextMenuItem>
-      <ContextMenuItem onClick={onAddFrame}>
-        <FrameIcon />
-        {t("canvas.addFrame")}
-      </ContextMenuItem>
-    </ContextMenuContent>
+      </CanvasMenuItem>
+    </CanvasMenu>
   );
 }

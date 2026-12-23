@@ -12,7 +12,7 @@ type TextEditing = {
   readonly setEditing: (id: CanvasObjectId | null) => void;
   readonly setResizing: (id: CanvasObjectId | null) => void;
   /**
-   * 道具の帯で打っている途中の文字の大きさ。選んでいるテキストを、書く前にこの大きさで見せる。
+   * トレイの段で打っている途中の文字の大きさ。選んでいるテキストを、書く前にこの大きさで見せる。
    * 打っていなければ null。自分の画面だけで見せ、ほかの人には配らない。
    */
   readonly fontSizePreview: number | null;

@@ -6,7 +6,7 @@ import type { PresenceColor } from "@/features/canvas/domain/presence";
 // `text-${color}-500` のように組み立てず、色ごとに書き切る。
 
 /**
- * 枠の色ごとのクラス。色は文字色（currentColor）で渡し、線・縞・メニューの色見本は
+ * 枠の色ごとのクラス。色は文字色（currentColor）で渡し、線・縞・パネルの色見本は
  * currentColor で描く。色ごとのクラスを 1 つで済ませるため。
  */
 export const frameColors = {

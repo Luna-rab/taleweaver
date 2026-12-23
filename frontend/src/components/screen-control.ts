@@ -1,5 +1,13 @@
 /**
- * キャンバスの隅に浮かべる、画面の操作（拡大縮小・キャンバスの一覧を開く）の地と縁と影。
- * 道具の面なので、透けない白にする。後ろのカードの色が混ざると、数や名前が読みにくくなるため。
+ * キャンバスに重なる道具（ペンのトレイ・拡大縮小・キャンバスの一覧を開くボタン）の地と縁と影。
+ * 透けない白にする。後ろのカードの色が混ざると、数や名前が読みにくくなるため。
+ * 地がキャンバスと同じ白なので、影で浮かせて、下を通るカードや枠との境目を見せる。
  */
-export const SCREEN_CONTROL = "bg-white text-neutral-700 shadow-md ring-1 ring-black/8";
+export const SCREEN_CONTROL =
+  "border border-black/14 bg-white text-neutral-700 shadow-[0_1px_2px_rgb(15_23_42/0.08),0_4px_16px_-4px_rgb(15_23_42/0.18)]";
+
+/**
+ * キャンバスの上に開くもの（枠のパネル・右クリックのメニュー）。shadcn の Popover や ContextMenu の中身に当てる。
+ * 縁は SCREEN_CONTROL の線で描くので、shadcn の輪（ring）は消す。
+ */
+export const SCREEN_POPUP = `${SCREEN_CONTROL} rounded-xl p-2 text-popover-foreground ring-0`;

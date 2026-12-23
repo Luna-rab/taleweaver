@@ -34,5 +34,6 @@ export type AppType = ReturnType<typeof createApp>;
 // 型だけを公開する。値を作る関数まで公開すると、value object が Node の機能を import したときに frontend のビルドが壊れる。
 export type { BoardId } from "../../domain/value-objects/board-id.js";
 export type { CanvasId } from "../../domain/value-objects/canvas-id.js";
+export type { CardCharacteristics } from "../../domain/value-objects/card-characteristics.js";
 export type { CardId } from "../../domain/value-objects/card-id.js";
 export type { Brand } from "../../domain/value-objects/utils/brand.js";

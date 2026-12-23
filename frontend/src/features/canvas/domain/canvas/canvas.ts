@@ -1,5 +1,6 @@
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
+import { compareCards } from "@/features/canvas/domain/card-order";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import {
   type FrameSettings,
@@ -133,8 +134,8 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
 }
 
 /**
- * 枠の中のカード（z の順）を、枠の並び順に並べ替える。名前順では、名前が同じカードは z の順を保つ。
- * カタログにないカードは名前がないので、末尾に z の順で並べる。
+ * 枠の中のカード（z の順）を、枠の並び順に並べ替える。auto では、順が同じカードは z の順を保つ。
+ * カタログにないカードは比べる情報がないので、トークンよりも後ろに z の順で並べる。
  */
 function ordered(
   members: readonly RawCard[],
@@ -143,14 +144,11 @@ function ordered(
 ): readonly RawCard[] {
   if (sort === "custom") return members;
   return members
-    .map((card) => ({ card, name: catalog.get(card.cardId)?.name }))
-    .toSorted(({ name: x }, { name: y }) =>
+    .map((card) => ({ card, info: catalog.get(card.cardId) }))
+    .toSorted(({ info: x }, { info: y }) =>
       x === undefined || y === undefined
         ? Number(x === undefined) - Number(y === undefined)
-        : byName.compare(x, y),
+        : compareCards(x, y),
     )
     .map(({ card }) => card);
 }
-
-// 比べるたびに作らないよう、1 つを使い回す
-const byName = new Intl.Collator();

@@ -70,8 +70,8 @@ export function sortFrame(
  * ドラッグしたカードを、マウスの先が point の位置で枠に入れる。並びのどこに入れるかは before で決める。
  * 同じ枠の中のカードなら、並び替える。
  * 枠の中の並ぶ順は z で決めるので、枠の中のカードすべての z を、並べた順に書き直す。
- * 名前順の枠では、外から入れたカードは名前の位置に入り、名前順のまま変えない。枠の中のカードを手で並べ替えたら、
- * 並べ替えた後の並びのまま、手で並べた順（custom）にする。
+ * 自動で並べる枠（auto）では、外から入れたカードは決まった順の位置に入り、auto のまま変えない。枠の中のカードを
+ * 手で並べ替えたら、並べ替えた後の並びのまま、手で並べた順（custom）にする。
  * moves は 1 枚以上のカードにする。
  */
 export function enterFrame(
@@ -96,7 +96,7 @@ export function enterFrame(
   const heldIndex = cells.findIndex((c) => c.id === held.id);
   const at = before(cells, held.position, heldIndex).filter((c) => !toOf.has(c.id)).length;
   const order = [...staying.slice(0, at), ...entering, ...staying.slice(at)];
-  // 前から枠の中にあったカードどうしの並びが変わった。外から入れたカードは比べない。名前の位置に入り、
+  // 前から枠の中にあったカードどうしの並びが変わった。外から入れたカードは比べない。決まった順の位置に入り、
   // 枠の中のカードと一緒にドラッグしても並べ替えたことにはしないため
   const reordered =
     frame.sort !== "custom" &&

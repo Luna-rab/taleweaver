@@ -83,7 +83,6 @@
     "guest": "Guest {{number}}",
     "copy": "Copy",
     "paste": "Paste",
-    "addFrame": "Add frame",
     "removeCard": "Remove one",
     "addCard": "Add one"
   },
@@ -91,12 +90,7 @@
     "defaultName": "Frame",
     "name": "Frame name",
     "menu": "Frame menu",
-    "color": "Color",
-    "sort": "Sort by",
-    "sortBy": {
-      "custom": "Custom order",
-      "name": "Name"
-    },
+    "autoSort": "Sort",
     "columns": "Columns",
     "delete": "Delete frame"
   },
@@ -104,7 +98,8 @@
     "tool": {
       "select": "Select",
       "eraser": "Eraser",
-      "text": "Text"
+      "text": "Text",
+      "frame": "Frame"
     },
     "penOf": "{{color}} pen",
     "penWidth": "Width {{width}}",
