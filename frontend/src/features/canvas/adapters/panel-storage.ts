@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { TILE_SIZES, type TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox } from "@/features/canvas/appearance/panel-box";
+import { CARD_SORTS, type CardSort } from "@/infrastructure/http/card-filter";
 import { parseJson } from "@/lib/parse-json";
 
 // ボードに浮かせるパネルについて、このブラウザの localStorage に覚えるもの。id はパネルごとに違う名前。
@@ -9,6 +10,7 @@ import { parseJson } from "@/lib/parse-json";
 const openKey = (id: string) => `taleweaver.${id}-open`;
 const boxKey = (id: string) => `taleweaver.${id}-box`;
 const TILE_SIZE_KEY = "taleweaver.card-tile-size";
+const CARD_SORT_KEY = "taleweaver.card-sort";
 
 const panelBoxSchema = z.object({
   right: z.number(),
@@ -42,4 +44,11 @@ export const loadTileSize = (): TileSize | null => load(TILE_SIZE_KEY, z.enum(TI
 
 export function saveTileSize(size: TileSize) {
   localStorage.setItem(TILE_SIZE_KEY, JSON.stringify(size));
+}
+
+/** 「カードを追加」のパネルのカードの並べ方。覚えていないか壊れていれば null。 */
+export const loadCardSort = (): CardSort | null => load(CARD_SORT_KEY, z.enum(CARD_SORTS));
+
+export function saveCardSort(sort: CardSort) {
+  localStorage.setItem(CARD_SORT_KEY, JSON.stringify(sort));
 }

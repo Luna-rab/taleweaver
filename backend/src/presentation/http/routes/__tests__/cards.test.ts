@@ -121,6 +121,7 @@ describe("GET /", () => {
     ["speed=fast,slow", { speed: ["fast", "slow"] }],
     ["set=DOA 1st,CBL", { set: ["DOA 1st", "CBL"] }],
     ["rarity=1,9", { rarity: [1, 9] }],
+    ["sort=costDesc", { sort: "costDesc" }],
     ["text= draw a card &illustrator=studio", { text: "draw a card", illustrator: "studio" }],
     // 検索語の書き方をそろえる
     [
@@ -152,6 +153,7 @@ describe("GET /", () => {
     "life=abc",
     "life=..10000",
     "speed=quick",
+    "sort=power",
     "rarity=0",
     "rarity=1.5",
     "rarity=10000",

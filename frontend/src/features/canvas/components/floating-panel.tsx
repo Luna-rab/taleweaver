@@ -149,10 +149,13 @@ export function FloatingPanel({
         const root = event.currentTarget;
         // 選択肢の一覧など body に描くものを押しても、React はここに伝える。フォーカスを奪うと一覧が閉じるので外す
         if (!(event.target instanceof Node && root.contains(event.target))) return;
-        // スクロールバーはフォーカスを取らないので、押した後もフォーカスがパネルの外にあれば移す。
+        // スクロールバーはフォーカスを取らないので、押してもフォーカスがパネルの外から動かなければ移す。
+        // 動いていれば、押して開いたメニュー（body に描く）に移ったものなので奪わない。
         // ブラウザがフォーカスを移すのは pointerdown の後なので待つ
+        const before = document.activeElement;
+        if (root.contains(before)) return;
         setTimeout(() => {
-          if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
+          if (document.activeElement === before) root.focus({ preventScroll: true });
         });
       }}
       onPointerDown={(event) => {

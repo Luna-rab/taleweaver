@@ -112,8 +112,25 @@ export const PHRASE_LENGTH = 100;
 
 type CardListQuery = InferRequestType<typeof backend.cards.$get>["query"];
 
-/** ページのほかの、カードの一覧の問い合わせ。 */
-export type CardFilterQuery = Omit<CardListQuery, "limit" | "offset">;
+/** 条件だけの、カードの一覧の問い合わせ。 */
+export type CardFilterQuery = Omit<CardListQuery, "limit" | "offset" | "sort">;
+
+/**
+ * カードの一覧の並べ方。似ている順に並べる問い合わせ（isSortedByMatch）では使われない。
+ * コストの順は、コストの種類ごとにまとめた中を値の順に並べる。
+ */
+export type CardSort = NonNullable<CardListQuery["sort"]>;
+
+/** 選べる並べ方。画面に出す順に並べる。 */
+export const CARD_SORTS = keysOf({
+  nameAsc: true,
+  nameDesc: true,
+  costAsc: true,
+  costDesc: true,
+} satisfies Record<CardSort, true>);
+
+/** backend が、並べ方によらず似ている順に並べる問い合わせか。 */
+export const isSortedByMatch = ({ name }: CardFilterQuery): boolean => name !== undefined;
 
 /** 条件を一覧の問い合わせにする。空の条件は載せない。 */
 export function toFilterQuery(filter: CardFilter): CardFilterQuery {

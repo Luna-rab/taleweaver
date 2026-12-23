@@ -139,6 +139,14 @@ export type CardFilter = {
   readonly illustrator?: string;
 };
 
+/**
+ * カードの一覧の並べ方。どれも表の面で比べる。
+ *
+ * コストの順は、種類（memory・aria・reserve・コストなし）ごとにまとめ、その中を値の順に並べる。X は同じ種類の数の後ろに置く。
+ * costDesc で逆にするのは値の順だけで、種類の順と X の位置は変えない。
+ */
+export type CardSort = "nameAsc" | "nameDesc" | "costAsc" | "costDesc";
+
 type EditionToShow = {
   readonly id: CardEditionId;
   readonly isDefault: boolean;
@@ -173,11 +181,15 @@ export interface CatalogQueries {
   /**
    * 条件に合う、取り下げていないカードを 1 ページ分返す。total は条件に合うカードの数。
    *
-   * 表の面の名前の順（同じ名前は id の順）に並べる。name があれば、その前に、名前が name を含むものを先にし、
-   * 次に似ている順に並べる。text も同じで、両方あれば name を優先する。
+   * sort の順（省けば nameAsc）に並べ、同じものは表の面の名前の順、同じ名前は id の順にする。
+   * name があれば sort を使わず、名前が name を含むものを先にし、次に似ている順に並べる。text もあれば、その次に同じように比べる。
    */
   listCards(
-    query: CardFilter & { readonly limit: number; readonly offset: number },
+    query: CardFilter & {
+      readonly sort?: CardSort;
+      readonly limit: number;
+      readonly offset: number;
+    },
   ): Promise<CardPage>;
   /** listCards の条件に使える値を、名前や数の順に返す。セットは listSets で読む。 */
   listCardFilterOptions(): Promise<CardFilterOptions>;

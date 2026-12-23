@@ -123,6 +123,14 @@
     "filter": "絞り込み",
     "filterLabel": "条件で絞り込む",
     "clearAll": "すべて解除",
+    "sort": "並べ方: {{sort}}",
+    "sorts": {
+      "nameAsc": "名前（A→Z）",
+      "nameDesc": "名前（Z→A）",
+      "costAsc": "コスト（小さい順）",
+      "costDesc": "コスト（大きい順）"
+    },
+    "sortByMatch": "一致順",
     "tileSize": "カードの大きさ",
     "tileSizes": {
       "large": "大きいカード",

@@ -124,6 +124,14 @@
     "filter": "Filters",
     "filterLabel": "Filters for cards",
     "clearAll": "Clear all",
+    "sort": "Sort by: {{sort}}",
+    "sorts": {
+      "nameAsc": "Name (A–Z)",
+      "nameDesc": "Name (Z–A)",
+      "costAsc": "Cost (low to high)",
+      "costDesc": "Cost (high to low)"
+    },
+    "sortByMatch": "Best match",
     "tileSize": "Card size",
     "tileSizes": {
       "large": "Large cards",

@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { cn } from "cn";
 import {
+  ChevronDownIcon,
   Grid2x2Icon,
   Grid3x3Icon,
   PlayingCardsIcon,
@@ -17,10 +18,17 @@ import { useTranslation } from "react-i18next";
 
 import { LabeledTooltip } from "@/components/labeled-tooltip";
 import { Loading, LoadingRegion } from "@/components/loading";
-import { SCREEN_OPENER } from "@/components/screen-control";
+import { SCREEN_OPENER, SCREEN_POPUP } from "@/components/screen-control";
 import { LoadError, StatusMessage } from "@/components/status-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import {
   InputGroup,
@@ -43,7 +51,7 @@ import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cur
 import { FloatingPanel } from "@/features/canvas/components/floating-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
-import { useSavedPanelOpen, useSavedTileSize } from "@/features/canvas/use-panel";
+import { useSavedCardSort, useSavedPanelOpen, useSavedTileSize } from "@/features/canvas/use-panel";
 import { CardImage } from "@/features/catalog/components/card-image";
 import { CardSearch } from "@/features/catalog/components/card-search";
 import { CardSearchEmpty, CardSearchItem } from "@/features/catalog/components/card-search-list";
@@ -58,7 +66,7 @@ import {
   useCardSearchFilter,
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
-import { PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
+import { CARD_SORTS, type CardSort, PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 
 type TileProps = {
   /** カードをドラッグしているか。 */
@@ -123,6 +131,7 @@ export function AddCardPanel() {
   const panel = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const [tileSize, setTileSize] = useSavedTileSize();
+  const [sort, setSort] = useSavedCardSort();
   const columns = useColumns(results, tileSize);
   const gridStyle = tileGridStyle(columns, tileSize);
   const retryCatalog = useRetryCatalog();
@@ -130,7 +139,7 @@ export function AddCardPanel() {
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
   const focusInput = () => input.current!.focus({ preventScroll: true });
   return (
-    <CardSearch limit={24} mode="infinite" onSelect={placeCard}>
+    <CardSearch limit={24} mode="infinite" sort={sort} onSelect={placeCard}>
       <SearchAutocomplete>
         {!open && (
           <AddCardOpener
@@ -228,26 +237,43 @@ export function AddCardPanel() {
           <div
             data-smooth-scroll={smoothScroll || undefined}
             data-enter-held={enterHeld || undefined}
-            // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
-            onPointerDownCapture={() => {
-              setSmoothScroll(false);
-              // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る
-              focusInput();
-            }}
-            // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
-            onMouseDown={(event) => event.preventDefault()}
             ref={results}
             className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
           >
             {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
-            <ErrorBoundary onReset={retryCatalog} FallbackComponent={CardSearchError}>
+            <ErrorBoundary
+              onReset={() => {
+                retryCatalog();
+                // 押したボタンが消え、フォーカスが body に落ちるため
+                focusInput();
+              }}
+              FallbackComponent={CardSearchError}
+            >
               <div className="flex shrink-0 items-center border-b border-black/10 px-3 pb-2">
                 <Suspense fallback={<Skeleton className="h-4 w-16" />}>
                   <CardSearchTotal className="text-xs" />
                 </Suspense>
-                <TileSizeToggle size={tileSize} onChange={setTileSize} />
+                <SortMenu sort={sort} onChange={setSort} input={input} />
+                <TileSizeToggle
+                  size={tileSize}
+                  onChange={(size) => {
+                    setTileSize(size);
+                    // 続けて矢印キーでカードを選べるようにする
+                    focusInput();
+                  }}
+                />
               </div>
-              <ScrollArea className="min-h-0 flex-1">
+              <ScrollArea
+                // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
+                onPointerDownCapture={() => {
+                  setSmoothScroll(false);
+                  // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る
+                  focusInput();
+                }}
+                // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
+                onMouseDown={(event) => event.preventDefault()}
+                className="min-h-0 flex-1"
+              >
                 <div className="flex flex-col gap-2 p-3 pt-2">
                   <Suspense fallback={<TilesSkeleton columns={columns} gridStyle={gridStyle} />}>
                     <CardSearchEmpty>
@@ -378,27 +404,44 @@ function SearchAutocomplete({ children }: { children: ReactNode }) {
 
 /**
  * 結果を columns 枚ずつの行に分けて並べる。矢印キーの上下で移る先は、この行から決まる。読み込み中は止まる。
+ * 条件か並べ方を変えて別の結果に替わったら、スクロールを先頭に戻す。
  */
 function Tiles({ columns, gridStyle, ...tile }: GridProps & TileProps) {
-  const { loading } = useCardSearch();
+  const { loading, query } = useCardSearch();
   const { items } = useCardSearchResult();
   const rows = Array.from({ length: Math.ceil(items.length / columns) }, (_, row) =>
     items.slice(row * columns, (row + 1) * columns),
   );
   return (
-    <Autocomplete.List
-      data-loading={loading || undefined}
-      className="-mx-1 flex flex-col gap-2 text-foreground data-loading:opacity-60"
-    >
-      {rows.map((row) => (
-        <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={gridStyle}>
-          {row.map((card) => (
-            <Tile key={card.id} card={card} {...tile} />
-          ))}
-        </Autocomplete.Row>
-      ))}
-    </Autocomplete.List>
+    <>
+      {/* 続きを読み足しても問い合わせは変わらないので、そのときは先頭に戻さない */}
+      <ScrollToTop key={JSON.stringify(query)} />
+      <Autocomplete.List
+        data-loading={loading || undefined}
+        className="-mx-1 flex flex-col gap-2 text-foreground data-loading:opacity-60"
+      >
+        {rows.map((row) => (
+          <Autocomplete.Row key={row[0]!.id} className="grid gap-1" style={gridStyle}>
+            {row.map((card) => (
+              <Tile key={card.id} card={card} {...tile} />
+            ))}
+          </Autocomplete.Row>
+        ))}
+      </Autocomplete.List>
+    </>
   );
+}
+
+/** 置いたときに、囲んでいる ScrollArea を先頭に戻す。key を変えて置き直すと、もう一度戻す。 */
+function ScrollToTop() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    // instant にしないと、キーで動かした後は scroll-smooth が効き、替わった後のカードがゆっくり流れる
+    mark
+      .current!.closest("[data-slot=scroll-area-viewport]")!
+      .scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+  return <span ref={mark} hidden />;
 }
 
 /** 結果を読み終えるまで、Tiles と同じ大きさと並びで、タイルの代わりに出す。 */
@@ -414,6 +457,50 @@ function TilesSkeleton({ columns, gridStyle }: GridProps) {
         ))}
       </div>
     </LoadingRegion>
+  );
+}
+
+/**
+ * カードの並べ方を選ぶ。名前で探している間は backend が似ている順に並べるので、選べなくして「一致順」と出す。
+ * 名前を消すと、選んでいた並べ方に戻る。
+ */
+function SortMenu({
+  sort,
+  onChange,
+  input,
+}: {
+  sort: CardSort;
+  onChange: (sort: CardSort) => void;
+  /** 閉じたときにフォーカスを移す検索欄。続けて矢印キーでカードを選べるようにする。 */
+  input: RefObject<HTMLInputElement | null>;
+}) {
+  const { t } = useTranslation();
+  const { sortedByMatch } = useCardSearchFilter();
+  const label = sortedByMatch ? t("cardSearch.sortByMatch") : t(`cardSearch.sorts.${sort}`);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        disabled={sortedByMatch}
+        aria-label={t("cardSearch.sort", { sort: label })}
+        render={<Button variant="ghost" size="sm" className="mr-1 ml-auto text-xs" />}
+      >
+        {label}
+        {!sortedByMatch && <ChevronDownIcon />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        finalFocus={input}
+        className={cn(SCREEN_POPUP, "w-auto p-1")}
+      >
+        <DropdownMenuRadioGroup value={sort} onValueChange={onChange}>
+          {CARD_SORTS.map((value) => (
+            <DropdownMenuRadioItem key={value} value={value} closeOnClick>
+              {t(`cardSearch.sorts.${value}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -439,7 +526,6 @@ function TileSizeToggle({
       }}
       size="sm"
       spacing={0.5}
-      className="ml-auto"
     >
       {TILE_SIZES.map((value) => {
         const Icon = TILE_SIZE_ICONS[value];

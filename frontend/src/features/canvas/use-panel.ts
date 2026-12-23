@@ -1,9 +1,11 @@
 import { createContext, use, useState } from "react";
 
 import {
+  loadCardSort,
   loadPanelBox,
   loadPanelOpen,
   loadTileSize,
+  saveCardSort,
   savePanelBox,
   savePanelOpen,
   saveTileSize,
@@ -11,6 +13,7 @@ import {
 import type { TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox, Size } from "@/features/canvas/appearance/panel-box";
 import { useIsMobile } from "@/hooks/use-mobile";
+import type { CardSort } from "@/infrastructure/http/card-filter";
 
 /** パネルを動かせる範囲（FloatingPanelArea）が、中のパネルに配るもの。 */
 export type PanelArea = {
@@ -47,24 +50,31 @@ export function useSavedPanelOpen(
   defaultOpen: boolean,
 ): [open: boolean, setOpen: (open: boolean) => void] {
   const isMobile = useIsMobile();
-  const [open, setOpen] = useState(() => !isMobile && (loadPanelOpen(id) ?? defaultOpen));
-  return [
-    open,
-    (next) => {
-      setOpen(next);
-      savePanelOpen(id, next);
-    },
-  ];
+  return useSaved(
+    () => !isMobile && (loadPanelOpen(id) ?? defaultOpen),
+    (next) => savePanelOpen(id, next),
+  );
 }
 
 /** 「カードを追加」のパネルのカードの大きさ。変えるとブラウザに覚える。 */
-export function useSavedTileSize(): [size: TileSize, setSize: (size: TileSize) => void] {
-  const [size, setSize] = useState(() => loadTileSize() ?? "medium");
+export const useSavedTileSize = () =>
+  useSaved<TileSize>(() => loadTileSize() ?? "medium", saveTileSize);
+
+/** 「カードを追加」のパネルのカードの並べ方。変えるとブラウザに覚える。 */
+export const useSavedCardSort = () =>
+  useSaved<CardSort>(() => loadCardSort() ?? "nameAsc", saveCardSort);
+
+/** 変えるたびに save でブラウザに覚える状態。 */
+function useSaved<T>(
+  initial: () => T,
+  save: (value: T) => void,
+): [value: T, setValue: (value: T) => void] {
+  const [value, setValue] = useState(initial);
   return [
-    size,
+    value,
     (next) => {
-      setSize(next);
-      saveTileSize(next);
+      setValue(next);
+      save(next);
     },
   ];
 }

@@ -4,6 +4,7 @@ import type { CatalogCard } from "@/features/canvas/domain/catalog-card";
 /**
  * コストの種類の並ぶ順。コストのないカード（MASTERY など）は、どのコストの仲間でもないので後ろに置く。
  * Record にするのは、backend が種類を足したときに型検査で気づくため。
+ * カードの検索のコストの順（backend の infrastructure/db/queries/catalog-queries.ts）と同じ順。変えるときは両方を変える。
  */
 const COST_TYPE_ORDER = {
   memory: 0,

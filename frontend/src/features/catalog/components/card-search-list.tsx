@@ -8,7 +8,7 @@ import type { Card } from "@/infrastructure/http/catalog";
 /**
  * カードを children に 1 枚ずつ渡して並べる。既定は div で、render で差し替えられる。
  * pages では今のページの分、infinite では読み足した分も含めて並べる。
- * 読み込み中は止まる。条件やページを変えて次を読んでいる間は data-loading が付くので、
+ * 読み込み中は止まる。条件・並べ方・ページを変えて次を読んでいる間は data-loading が付くので、
  * `data-loading:opacity-60` のように見た目を変えられる。読み足している間は付かない。
  */
 export function CardSearchList({
