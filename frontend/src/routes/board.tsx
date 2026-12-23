@@ -19,6 +19,7 @@ import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
 import { CanvasBackdrop, CanvasLoading } from "@/features/canvas/components/canvas-loading";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
 import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
+import { FloatingPanelArea } from "@/features/canvas/components/floating-panel";
 import { useRetryCards } from "@/features/catalog/use-card";
 import type { Board } from "@/infrastructure/http/boards";
 import { BoardNotFoundPage } from "@/routes/not-found";
@@ -49,7 +50,7 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
         </Suspense>
       </CanvasListSidebar>
       <CardPlacementProvider>
-        <div className="relative min-w-0 flex-1 overflow-hidden">
+        <FloatingPanelArea className="min-w-0 flex-1">
           <div className="absolute inset-0">
             <Suspense fallback={<CanvasLoading />}>
               <BoardCanvas key={boardId} id={boardId} />
@@ -57,7 +58,7 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
           </div>
           <CanvasListOpener />
           <AddCardPanel />
-        </div>
+        </FloatingPanelArea>
       </CardPlacementProvider>
     </SidebarProvider>
   );

@@ -5,8 +5,8 @@ import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** 開いているキャンバスが受け付ける、右のパネルからカードを置く操作。 */
 export type CardPlacement = {
-  /** 見えている範囲の中央に置く。covered は、右のパネルが覆っている画面の範囲。 */
-  readonly place: (cardId: CardId, covered: DOMRect) => void;
+  /** 開いているパネルに隠れていない範囲の中央に置く。 */
+  readonly place: (cardId: CardId) => void;
   /** キャンバスの拡大率。ドラッグしているカードを、キャンバスの上と同じ大きさで描くのに使う。 */
   readonly zoom: () => number;
   /** ドラッグしているカードが pointer の位置に来た。枠の上なら、離したときの枠の形を見せる。 */
@@ -45,5 +45,5 @@ export function useProvideCardPlacement(placement: CardPlacement) {
 /** 開いているキャンバスにカードを置く関数。キャンバスを開いていないときは何もしない。 */
 export function usePlaceCard(): CardPlacement["place"] {
   const ref = useCardPlacement();
-  return (cardId, covered) => ref.current?.place(cardId, covered);
+  return (cardId) => ref.current?.place(cardId);
 }

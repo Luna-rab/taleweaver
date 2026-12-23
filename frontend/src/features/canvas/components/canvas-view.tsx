@@ -19,7 +19,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
-import { clearCenterX } from "@/features/canvas/appearance/panel-box";
+import { clearCenterX } from "@/features/canvas/appearance/clear-center";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
@@ -48,6 +48,7 @@ import { useDrop } from "@/features/canvas/use-drop";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 import { LockedContext } from "@/features/canvas/use-locked";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
+import { openPanelRects } from "@/features/canvas/use-panel";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
 
 /** 描くものの kind ごとに描くコンポーネントと、線の縁。 */
@@ -88,7 +89,6 @@ type NewText = { readonly id: CanvasObjectId; readonly at: Position };
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
-/** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
 /**
  * 右のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
  */
@@ -98,6 +98,7 @@ const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
   cardId,
 });
 
+/** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
   const opened = useCanvas(canvasId);
   if (opened === null) return <CanvasConnecting />;
@@ -208,13 +209,13 @@ function Flow({
   };
   // 右のパネルの「カードを追加」からカードを置く
   useProvideCardPlacement({
-    // パネルに隠れていない範囲の中央にカードの中心が来るように置く
-    place: (cardId, covered) => {
+    // 開いているパネルに隠れていない範囲の中央に、カードの中心が来るように置く
+    place: (cardId) => {
       const rect = pane.current!.getBoundingClientRect();
       edit.addCard(
         cardId,
         flowPoint({
-          clientX: clearCenterX(rect, covered),
+          clientX: clearCenterX(rect, openPanelRects()),
           clientY: rect.top + rect.height / 2,
         }),
       );

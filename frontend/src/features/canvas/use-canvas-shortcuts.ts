@@ -9,10 +9,10 @@ export type CanvasShortcuts = {
 /**
  * キャンバスの外にあって、フォーカスがあるあいだキャンバスのショートカットを止める要素。
  * tabindex="-1" は含めない。キャンバスの地を押すと、フォーカスはキャンバスを囲むスクロールの枠（tabindex="-1"）に移るため。
- * 余白を押したときにフォーカスを自分で受ける要素（右のパネル）は、data-blocks-canvas-shortcuts を付けて止める。
+ * ボードに浮かせるパネル（FloatingPanel）は、余白を押すとパネルそのものにフォーカスが移るので、別に挙げる。
  */
 const OUTSIDE_CONTROLS =
-  'a[href], button, input, select, textarea, [data-blocks-canvas-shortcuts], [tabindex]:not([tabindex="-1"])';
+  'a[href], button, input, select, textarea, [data-floating-panel], [tabindex]:not([tabindex="-1"])';
 
 /**
  * キャンバスのショートカットを効かせる条件を作る。pane はキャンバスを囲む要素。

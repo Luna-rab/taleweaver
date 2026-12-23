@@ -3,6 +3,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type RefObject,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -10,22 +11,15 @@ import {
 
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import {
-  ASIDE_WIDTH,
-  asideMaxHeight,
-  asideSide,
-  DEFAULT_BOX,
+  DEFAULT_MIN_SIZE,
   type Edge,
   moveBox,
-  PANEL_GAP,
   type PanelBox,
   placeBox,
   resizeBox,
   type Size,
 } from "@/features/canvas/appearance/panel-box";
-import { useAddCardBox } from "@/features/canvas/use-add-card-panel";
-
-/** パネルの板 1 枚。板のすき間ではキャンバスを押せるよう、板だけがポインターを受ける。 */
-const SHEET = `${SCREEN_CONTROL} pointer-events-auto flex flex-col overflow-hidden rounded-xl`;
+import { PanelAreaContext, usePanelArea, usePanelBox } from "@/features/canvas/use-panel";
 
 /** 大きさを変えるときにつかむ所。縁の線をまたいで置く。角は縁より後に置き、重なる所では角をつかませる。 */
 const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
@@ -42,7 +36,7 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
 /** 帯の中にあっても、押したときにパネルを動かさないもの。 */
 const CONTROLS = 'button, input, [data-slot="input-group"]';
 
-/** 押したところがパネルを動かす帯なら、その帯。 */
+/** 押したところがパネルを動かす帯（FloatingPanelHandle）なら、その帯。 */
 const handleOf = (target: EventTarget) =>
   target instanceof Element && target.closest(CONTROLS) === null
     ? target.closest("[data-panel-handle]")
@@ -51,31 +45,65 @@ const handleOf = (target: EventTarget) =>
 /** つかんでからポインターが動いた分から、次の box を決める。 */
 type Change = (dx: number, dy: number) => PanelBox;
 
-/**
- * 右のパネルを、キャンバスに浮かせる枠。親（relative の要素）の中で動かしたり大きさを変えたりでき、決めた位置をブラウザに覚える。
- * children の中で data-panel-handle を付けた帯をドラッグすると動き、ダブルクリックすると既定の位置と大きさに戻る。
- * 縁と角をドラッグすると大きさが変わる。aside は、横に開くもう 1 枚の板。
- * ドラッグの途中の位置はこの部品だけが持ち、動くたびに中身を描き直さない。
- */
-export function FloatingPanel({
-  panel,
-  label,
-  open,
-  aside,
+/** FloatingPanel を動かせる範囲。中のパネルの重なり順を持つ。キャンバスも、パネルの後ろに来るようこの中に置く。 */
+export function FloatingPanelArea({
+  className,
   children,
 }: {
-  /** 開いている板をすべて囲む要素。 */
-  panel: RefObject<HTMLDivElement | null>;
-  label: string;
-  /** 閉じても中身は消さず、打った言葉やスクロールの位置を残す。 */
-  open: boolean;
-  aside: ReactNode | null;
+  className?: string;
   children: ReactNode;
 }) {
-  const areaElement = useRef<HTMLDivElement>(null);
-  const area = useSize(areaElement);
-  const { box, setBox, saveBox } = useAddCardBox();
+  const element = useRef<HTMLDivElement>(null);
+  const size = useSize(element);
+  const [order, setOrder] = useState<readonly string[]>([]);
+  const raise = (id: string) =>
+    setOrder((now) => (now.at(-1) === id ? now : [...now.filter((other) => other !== id), id]));
+  return (
+    <div ref={element} className={cn("relative overflow-hidden", className)}>
+      <PanelAreaContext value={{ size, order, raise }}>{children}</PanelAreaContext>
+    </div>
+  );
+}
+
+/**
+ * ボードの上に浮かぶパネル。FloatingPanelArea の中で動かしたり大きさを変えたりでき、決めた位置をブラウザに覚える。
+ * FloatingPanelHandle をドラッグすると動き、ダブルクリックすると defaultBox に戻る。縁と角をドラッグすると大きさが変わる。
+ * 開いたとき、押したとき、中にフォーカスが移ったときに、ほかのパネルの手前に出る。
+ * ドラッグの途中の位置はこの部品だけが持ち、動くたびに中身を描き直さない。
+ *
+ * React Flow の中には入れない。キャンバスを替えると作り直されて中身の状態が消え、パネルの上でのドラッグやホイール、
+ * キーもキャンバスの操作として届くため。
+ */
+export function FloatingPanel({
+  id,
+  label,
+  role = "region",
+  open,
+  defaultBox,
+  minSize = DEFAULT_MIN_SIZE,
+  panel,
+  children,
+}: {
+  /** パネルごとに違う名前。位置をブラウザに覚えるときのキーにもなる。 */
+  id: string;
+  /** 読み上げる名前。 */
+  label: string;
+  role?: "region" | "search";
+  /** 閉じても中身は消さず、打った言葉やスクロールの位置を残す。 */
+  open: boolean;
+  defaultBox: PanelBox;
+  minSize?: Size;
+  panel: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  const { size, order, raise } = usePanelArea();
+  const { box, setBox, saveBox } = usePanelBox(id, defaultBox);
   const drag = useRef<{ pointerId: number; x: number; y: number; change: Change } | null>(null);
+  const limits = { area: size, minSize };
+
+  useEffect(() => {
+    if (open) raise(id);
+  }, [open, id, raise]);
 
   const start = (event: PointerEvent, handle: Element, change: Change) => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -89,78 +117,87 @@ export function FloatingPanel({
     return now.change(event.clientX - now.x, event.clientY - now.y);
   };
 
-  const placed = placeBox(box, area);
-  const side = aside === null ? null : asideSide(placed, area);
-  const beside = side === "left" || side === "right" ? ASIDE_WIDTH + PANEL_GAP : 0;
+  const placed = placeBox(box, limits);
 
   return (
-    <div ref={areaElement} className="pointer-events-none absolute inset-0 z-10">
-      <div
-        ref={panel}
-        role="search"
-        aria-label={label}
-        // 板の余白を押したときもフォーカスを受け、キャンバスのショートカット（useCanvasShortcuts）を止める
-        tabIndex={-1}
-        data-blocks-canvas-shortcuts
-        inert={!open}
-        className={cn(
-          "absolute flex items-start outline-none",
-          // Tab キーでは検索欄の次に条件へ進むよう、左に開くときも DOM では children を先に置く
-          side === "left" && "flex-row-reverse",
-          !open && "invisible",
-        )}
-        style={{
-          right: side === "right" ? placed.right - beside : placed.right,
-          top: placed.top,
-          width: placed.width + beside,
-          gap: PANEL_GAP,
-        }}
-        onPointerDown={(event) => {
-          const handle = handleOf(event.target);
-          if (handle !== null) start(event, handle, (dx, dy) => moveBox(box, area, dx, dy));
-        }}
-        onPointerMove={(event) => {
-          const next = dragged(event);
-          if (next !== null) setBox(next);
-        }}
-        onPointerUp={(event) => {
-          const next = dragged(event);
-          if (next === null) return;
-          drag.current = null;
-          saveBox(next);
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
-        }}
-        onDoubleClick={(event) => {
-          if (handleOf(event.target) !== null) saveBox(DEFAULT_BOX);
-        }}
-      >
-        <div className="relative min-w-0 flex-1" style={{ height: placed.height }}>
-          <div className={cn(SHEET, "size-full")}>{children}</div>
-          {GRIPS.map(({ edges, className }) => (
-            <div
-              key={edges.join()}
-              className={cn("pointer-events-auto absolute touch-none", className)}
-              onPointerDown={(event) =>
-                start(event, event.currentTarget, (dx, dy) => resizeBox(box, area, edges, dx, dy))
-              }
-            />
-          ))}
-        </div>
-        {aside !== null && (
-          <div
-            className={cn(SHEET, side === "over" ? "absolute inset-0" : "shrink-0")}
-            style={
-              side === "over"
-                ? undefined
-                : { width: ASIDE_WIDTH, maxHeight: asideMaxHeight(placed, area) }
-            }
-          >
-            {aside}
-          </div>
-        )}
+    <div
+      ref={panel}
+      role={role}
+      aria-label={label}
+      // 余白を押したときもフォーカスを受け、キャンバスのショートカット（useCanvasShortcuts）を止める
+      tabIndex={-1}
+      data-floating-panel
+      inert={!open}
+      className={cn("absolute outline-none", !open && "invisible")}
+      // 開くボタン（SCREEN_OPENER の z-10）より手前に重ねる
+      style={{ ...placed, zIndex: 11 + order.indexOf(id) }}
+      onFocusCapture={() => raise(id)}
+      // スクロールバーは押したイベントを親へ伝えないので、捕捉で受ける
+      onPointerDownCapture={(event) => {
+        raise(id);
+        const root = event.currentTarget;
+        // 選択肢の一覧など body に描くものを押しても、React はここに伝える。フォーカスを奪うと一覧が閉じるので外す
+        if (!(event.target instanceof Node && root.contains(event.target))) return;
+        // スクロールバーはフォーカスを取らないので、押した後もフォーカスがパネルの外にあれば移す。
+        // ブラウザがフォーカスを移すのは pointerdown の後なので待つ
+        setTimeout(() => {
+          if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
+        });
+      }}
+      onPointerDown={(event) => {
+        const handle = handleOf(event.target);
+        if (handle !== null) start(event, handle, (dx, dy) => moveBox(box, limits, dx, dy));
+      }}
+      onPointerMove={(event) => {
+        const next = dragged(event);
+        if (next !== null) setBox(next);
+      }}
+      onPointerUp={(event) => {
+        const next = dragged(event);
+        if (next === null) return;
+        drag.current = null;
+        saveBox(next);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
+      onDoubleClick={(event) => {
+        if (handleOf(event.target) !== null) saveBox(defaultBox);
+      }}
+    >
+      <div className={cn(SCREEN_CONTROL, "flex size-full flex-col overflow-hidden rounded-xl")}>
+        {children}
       </div>
+      {GRIPS.map(({ edges, className }) => (
+        <div
+          key={edges.join()}
+          className={cn("absolute touch-none", className)}
+          onPointerDown={(event) =>
+            start(event, event.currentTarget, (dx, dy) => resizeBox(box, limits, edges, dx, dy))
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/** パネルの見出しの帯。つかむとパネルが動く。上の端につまみを描いてつかめることを示し、その分だけ上の余白を広く取る。 */
+export function FloatingPanelHandle({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-panel-handle
+      className={cn(
+        "relative flex shrink-0 cursor-grab touch-none border-b border-black/10 p-3 pt-5 select-none before:absolute before:top-2 before:left-1/2 before:h-1 before:w-9 before:-translate-x-1/2 before:rounded-full before:bg-black/15 active:cursor-grabbing",
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }
