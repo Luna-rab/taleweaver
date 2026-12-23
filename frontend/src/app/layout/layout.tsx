@@ -16,8 +16,8 @@ export function Layout() {
       <Header />
       {/* min-h-0 がないと、中身が長いときに ScrollArea が縮まず、ページ全体が伸びてブラウザのスクロールバーが出る */}
       <ScrollArea className="min-h-0 flex-1">
-        {/* 中身が短いルートでも flex-1 で残りの高さを埋められるように、表示領域と同じ高さを最低限確保する */}
-        <main className="flex min-h-full flex-col">
+        {/* 中身が短いルートでも flex-1 で残りの高さを埋められるように、表示領域の残りの高さを取る */}
+        <main className="flex flex-1 flex-col">
           <PageErrorBoundary>
             <Outlet />
           </PageErrorBoundary>
