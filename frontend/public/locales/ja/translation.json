@@ -140,8 +140,8 @@
     "atMost": "〜{{max}}",
     "minOf": "{{field}} の下限",
     "maxOf": "{{field}} の上限",
-    "match": "一致条件",
-    "matchOf": "{{field}} の一致条件: {{match}}",
+    "match": "条件切り替え",
+    "matchOf": "{{field}} の条件切り替え: {{match}}",
     "remove": "{{field}} の条件を外す",
     "clear": "{{field}} を外す"
   }

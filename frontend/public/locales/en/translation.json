@@ -141,7 +141,7 @@
     "atMost": "{{max}} or less",
     "minOf": "{{field}}: minimum",
     "maxOf": "{{field}}: maximum",
-    "match": "Match type",
+    "match": "Switch match type",
     "matchOf": "{{field}} match type: {{match}}",
     "remove": "Remove filter: {{field}}",
     "clear": "Clear: {{field}}"
