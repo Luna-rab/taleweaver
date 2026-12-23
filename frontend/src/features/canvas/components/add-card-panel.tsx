@@ -4,7 +4,7 @@ import {
   ChevronDownIcon,
   Grid2x2Icon,
   Grid3x3Icon,
-  PlayingCardsIcon,
+  PlusIcon,
   SearchIcon,
   SearchXIcon,
   SlidersHorizontalIcon,
@@ -369,15 +369,23 @@ function CardSearchError({ resetErrorBoundary }: FallbackProps) {
   );
 }
 
-/** 板を閉じている間、キャンバスの右上に出す、板を開くボタン。 */
+/** パネルを閉じている間、キャンバスの右下に出す、パネルを開くボタン。 */
 function AddCardOpener({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
   return (
     <LabeledTooltip
       label={t("cardSearch.addCard")}
       render={
-        <button type="button" className={cn(SCREEN_OPENER, "right-4")} onClick={onClick}>
-          <PlayingCardsIcon aria-hidden className="size-4.5" />
+        <button
+          type="button"
+          className={cn(
+            SCREEN_OPENER,
+            // ボードでいちばん使う操作なので、ほかの道具の白と分けて目立たせる。黒は、トレイで持っている道具と同じ
+            "right-4 bottom-4 size-14 border-transparent bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white",
+          )}
+          onClick={onClick}
+        >
+          <PlusIcon aria-hidden className="size-7" />
         </button>
       }
     />

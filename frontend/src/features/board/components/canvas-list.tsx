@@ -393,7 +393,7 @@ export function CanvasListOpener() {
     <button
       type="button"
       aria-label={t("canvasList.open")}
-      className={cn(SCREEN_OPENER, "left-4")}
+      className={cn(SCREEN_OPENER, "top-4 left-4 size-9")}
       onClick={toggleSidebar}
     >
       <PanelLeftIcon aria-hidden className="size-4" />
