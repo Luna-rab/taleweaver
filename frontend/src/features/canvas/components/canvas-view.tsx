@@ -17,7 +17,7 @@ import "@xyflow/react/dist/style.css";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
 import { clearCenterX } from "@/features/canvas/appearance/clear-center";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
@@ -92,10 +92,10 @@ type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonl
 /**
  * 「カードを追加」のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
  */
-const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
+const carried = (print: CardPrint, id = newCanvasObjectId()): Dragged => ({
   kind: "card",
   id,
-  cardId,
+  print,
 });
 
 /** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
@@ -210,10 +210,10 @@ function Flow({
   // 「カードを追加」のパネルからカードを置く
   useProvideCardPlacement({
     // 開いているパネルに隠れていない範囲の中央に、カードの中心が来るように置く
-    place: (cardId) => {
+    place: (print) => {
       const rect = pane.current!.getBoundingClientRect();
       edit.addCard(
-        cardId,
+        print,
         flowPoint({
           clientX: clearCenterX(rect, openPanelRects()),
           clientY: rect.top + rect.height / 2,
@@ -221,12 +221,12 @@ function Flow({
       );
     },
     zoom: getZoom,
-    dragOver: (cardId, pointer) =>
-      overPane(pointer) ? onDragOver(carried(cardId), pointer) : onDragCancel(),
-    drop: (cardId, pointer) => {
+    dragOver: (print, pointer) =>
+      overPane(pointer) ? onDragOver(carried(print), pointer) : onDragCancel(),
+    drop: (print, pointer) => {
       if (!overPane(pointer)) return onDragCancel();
       const id = newCanvasObjectId();
-      onDrop(carried(cardId, id), pointer);
+      onDrop(carried(print, id), pointer);
       // 貼り付けたときと同じく、置いたカードを選ぶ。続けて動かしたり、枚数を変えたりするため
       select([id]);
     },

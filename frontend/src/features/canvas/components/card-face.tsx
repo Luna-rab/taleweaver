@@ -1,6 +1,6 @@
 import { cn } from "cn";
 
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CardSide } from "@/domain/value-objects/card-side";
 import { CardImage } from "@/features/catalog/components/card-image";
 
@@ -15,12 +15,11 @@ const FACE = "size-full rounded-[7px] bg-card ring-1 ring-white/60";
  * 大きさは親が決める。
  */
 export function CardFace({
-  cardId,
   side,
   lifted = false,
   className,
-}: {
-  cardId: CardId;
+  ...print
+}: CardPrint & {
   side: CardSide;
   lifted?: boolean;
   className?: string;
@@ -35,27 +34,23 @@ export function CardFace({
         className,
       )}
     >
-      <CardImage cardId={cardId} side={side} className="size-full rounded-[7px]" />
+      <CardImage {...print} side={side} className="size-full rounded-[7px]" />
     </div>
   );
 }
 
 /** 手前のカードの後ろに重ねたカード。手前の面より影を薄くする。tilt で傾きとずれを渡す。 */
 export function CardFaceBehind({
-  cardId,
   side,
   tilt,
-}: {
-  cardId: CardId;
-  side: CardSide;
-  tilt: string;
-}) {
+  ...print
+}: CardPrint & { side: CardSide; tilt: string }) {
   return (
     <div
       aria-hidden
       className={cn(FACE, "absolute inset-0 shadow-[0_1px_2px_rgb(15_23_42/0.18)]", tilt)}
     >
-      <CardImage cardId={cardId} side={side} className="size-full rounded-[7px]" />
+      <CardImage {...print} side={side} className="size-full rounded-[7px]" />
     </div>
   );
 }

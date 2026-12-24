@@ -32,7 +32,7 @@ export function CardSearchList({
 }
 
 /**
- * 一覧の 1 枚。押すと CardSearch の onSelect にカードの id を渡す。key は使う側が付ける。止まらない。
+ * 一覧の 1 枚。押すと CardSearch の onSelect にカードを渡す。key は使う側が付ける。止まらない。
  * 既定は button。render で差し替えても、押したときに onSelect を呼ぶ。
  */
 export function CardSearchItem({
@@ -50,7 +50,7 @@ export function CardSearchItem({
       {
         // type は既定の button にだけ付ける。差し替えた要素（Autocomplete.Item の div など）には要らない
         ...(render === undefined ? { type: "button" as const } : {}),
-        onClick: () => select(card.id),
+        onClick: () => select(card),
       },
       props,
     ),

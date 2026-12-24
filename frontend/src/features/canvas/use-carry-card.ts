@@ -1,12 +1,12 @@
 import { type PointerEvent, useRef, useState } from "react";
 
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import { useCardPlacement } from "@/features/canvas/use-card-placement";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** ドラッグしているカードと、描く大きさ（キャンバスの拡大率）と、ドラッグとみなした時点のポインターの位置。 */
 export type CarryingCard = {
-  readonly cardId: CardId;
+  readonly print: CardPrint;
   readonly zoom: number;
   readonly pointer: Pointer;
 };
@@ -31,7 +31,7 @@ export function useCarryCard() {
   // 今のドラッグをやめ、window のリスナーを外す。phase を共有するので、ドラッグは同時に 1 つだけにする
   const abandon = useRef<(() => void) | null>(null);
 
-  const start = (cardId: CardId, down: PointerEvent) => {
+  const start = (print: CardPrint, down: PointerEvent) => {
     if (!down.isPrimary || down.button !== 0) return;
     abandon.current?.();
     phase.current = "pressed";
@@ -51,12 +51,12 @@ export function useCarryCard() {
         }
         phase.current = "carrying";
         setCarrying({
-          cardId,
+          print,
           zoom: placement.current?.zoom() ?? 1,
           pointer: { clientX: event.clientX, clientY: event.clientY },
         });
       }
-      placement.current?.dragOver(cardId, event);
+      placement.current?.dragOver(print, event);
     };
     const cancel = () => {
       if (phase.current === "carrying") placement.current?.cancel();
@@ -71,7 +71,7 @@ export function useCarryCard() {
       if (!ours(event)) return;
       stop();
       if (phase.current === "pressed") return;
-      if (phase.current === "carrying") placement.current?.drop(cardId, event);
+      if (phase.current === "carrying") placement.current?.drop(print, event);
       setCarrying(null);
       // タイルの上で離すと、Autocomplete が mouseup か click で選んだとみなし、カードを中央にも置く。
       // どちらも pointerup に続けて届くので、そのときだけ捨てる

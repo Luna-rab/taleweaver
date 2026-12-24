@@ -6,6 +6,7 @@ import { CardButton } from "@/features/canvas/components/card-button";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
 import { useCardControlScale } from "@/features/canvas/use-card-control-scale";
+import { useIsLocked } from "@/features/canvas/use-locked";
 import { useCard } from "@/features/catalog/use-card";
 
 /**
@@ -25,12 +26,16 @@ function TwoSidedFlipButton({ id }: { id: CanvasObjectId }) {
   const { t } = useTranslation();
   const { flipCard } = useCanvasEdit();
   const scale = useCardControlScale();
+  // ロック中のノードはマウスを素通りさせるが、キーボードでは押せるので、ボタンも無効にする
+  const locked = useIsLocked(id);
   return (
     <CardButton
       size="icon-xs"
       aria-label={t("canvas.flipCard")}
+      disabled={locked}
       // 縮小したときは左上へ大きくする。右に広げると、枠の中で右隣のカードの下に隠れるため
-      className="absolute -right-2.5 -bottom-4 origin-bottom-right rounded-full border-white/60 bg-neutral-900 text-white transition-[background-color] hover:bg-neutral-700 active:bg-neutral-600"
+      // ほかの人がカードをドラッグするたびに薄くならないよう、無効の間も濃さを変えない
+      className="absolute -right-2.5 -bottom-4 origin-bottom-right rounded-full border-white/60 bg-neutral-900 text-white transition-[background-color] hover:bg-neutral-700 active:bg-neutral-600 disabled:opacity-100"
       style={{ scale }}
       onClick={() => flipCard(id)}
     >

@@ -144,14 +144,14 @@ test("次のページを読んでいる間は、fallback に替えず前のペ�
   );
 });
 
-test("カードを押すと、そのカードの id を onSelect に渡す", async () => {
+test("カードを押すと、そのカードを onSelect に渡す", async () => {
   stubBackend(30);
   const onSelect = vi.fn();
   renderSearch({ onSelect });
 
   fireEvent.click(await screen.findByText("Card 3"));
 
-  expect(onSelect).toHaveBeenCalledWith("card-3");
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "card-3" }));
 });
 
 test("次へで次のページを読み、前がある間だけ前へを押せる", async () => {
@@ -222,7 +222,7 @@ test("render で検索欄・一覧・1 枚の要素を差し替えても、打�
   fireEvent.click(await screen.findByText("Card 1"));
   fireEvent.change(screen.getByRole("textbox", { name: "名前" }), { target: { value: "champ" } });
 
-  expect(onSelect).toHaveBeenCalledWith("card-1");
+  expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "card-1" }));
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
   await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", name: "champ" }));
 });

@@ -43,7 +43,7 @@
 
 - `name` から `speed` までの条件は、1 つの面がすべて満たすときだけ当たる。表が FIRE の CHAMPION で裏が WIND の ALLY のカードを、`element=fire&type=ally` で返さないため。
 - `set`・`rarity`・`illustrator` も、取り下げていない 1 つのエディションがすべて満たすときだけ当たる。`set=CBL&rarity=5` を「CBL で UR として刷られたカード」と読めるようにするため。
-- 返すカードの `defaultEdition` は、条件に当たったエディションとは限らない。
+- 返すカードの `defaultEditionId` は、条件に当たったエディションとは限らない。
 
 ### コストの範囲に X を含めない
 

@@ -158,10 +158,7 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     }));
   }
 
-  /**
-   * roots の順に、カードを組み立てる。問い合わせはカードの数によらず 5 回で済ませる。
-   * エディションの面は、返す 1 つのエディションの分だけを読む。ほかのエディションは id しか返さないため。
-   */
+  /** roots の順に、カードを組み立てる。問い合わせはカードの数によらず 5 回で済ませる。 */
   async #cardViews(tx: Tx, roots: readonly CardRow[]): Promise<CardView[]> {
     if (roots.length === 0) return [];
     const ids = roots.map((r) => r.id);
@@ -205,21 +202,13 @@ export class DrizzleCatalogQueries implements CatalogQueries {
         .orderBy(asc(cardEditions.id)),
     );
 
-    const cardsWithEditions = roots.map((root) => {
-      const own = editions.filter((e) => e.cardId === root.id);
-      const shown = required(
-        displayEdition(own),
-        "card_editions",
-        `カード ${root.id} のエディション`,
-      );
-      return { root, own, shown };
-    });
     const faceRows = await editionFaces(
       tx,
-      cardsWithEditions.map((c) => c.shown.id),
+      editions.map((e) => e.id),
     );
 
-    return cardsWithEditions.map(({ root, own, shown }) => {
+    return roots.map((root) => {
+      const own = editions.filter((e) => e.cardId === root.id);
       const { front, back } = sides(
         faces.filter((f) => f.cardId === root.id),
         "card_faces",
@@ -234,8 +223,12 @@ export class DrizzleCatalogQueries implements CatalogQueries {
         references: references
           .filter((r) => r.fromCardId === root.id)
           .map(({ kind, targetCardId }) => ({ kind, targetCardId })),
-        defaultEdition: editionView(shown, faceRows),
-        editionIds: own.filter((e) => e.withdrawnAt === null).map((e) => e.id),
+        editions: own.map((e) => editionView(e, faceRows)),
+        defaultEditionId: required(
+          displayEdition(own),
+          "card_editions",
+          `カード ${root.id} のエディション`,
+        ).id,
       };
     });
   }
@@ -342,7 +335,7 @@ function editionView(
     setId: edition.setId,
     collectorNumber: edition.collectorNumber,
     rarity: edition.rarity,
-    isDefault: edition.isDefault,
+    withdrawn: edition.withdrawnAt !== null,
     front: editionFaceView(front),
     back: back === null ? null : editionFaceView(back),
   };

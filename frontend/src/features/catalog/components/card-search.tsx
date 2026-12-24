@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import type { CardId } from "@/domain/value-objects/card-id";
 import {
   CardSearchContext,
   CardSearchFilterContext,
@@ -8,6 +7,7 @@ import {
   useCardSearchState,
 } from "@/features/catalog/use-card-search";
 import type { CardSort } from "@/infrastructure/http/card-filter";
+import type { Card } from "@/infrastructure/http/catalog";
 
 // カードを探して並べる部品の親。結果を描く部品は card-search-*.tsx に、絞り込みの欄は search-filter/ にある。
 // 組み方は frontend/AGENTS.md の「組み合わせて使う部品」。どの部品も見た目を持たない。
@@ -26,7 +26,7 @@ export function CardSearch({
   /** 結果の並べ方。省けば backend の既定の順。名前で探している間は使わず、似ている順に並べる。 */
   sort?: CardSort;
   /** CardSearchItem が押されたときに呼ぶ。 */
-  onSelect: (id: CardId) => void;
+  onSelect: (card: Card) => void;
   children: ReactNode;
 }) {
   const [filter, search] = useCardSearchState({ limit, mode, sort, onSelect });

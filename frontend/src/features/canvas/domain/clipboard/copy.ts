@@ -1,5 +1,5 @@
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasObject, Card } from "@/features/canvas/domain/canvas/canvas";
+import type { Canvas, CanvasObject, PlacedCard } from "@/features/canvas/domain/canvas/canvas";
 import { allObjects, frameContaining, frameMembers } from "@/features/canvas/domain/canvas/queries";
 import { frameSettingsOf } from "@/features/canvas/domain/frame-settings";
 import type { RawCanvasObject, RawCard } from "@/features/canvas/domain/raw/raw-canvas";
@@ -13,7 +13,7 @@ export function copyOf(canvas: Canvas, objects: readonly CanvasObject[]): RawCan
   const ids = new Set(objects.map((o) => o.id));
   const order = new Map(allObjects(canvas).map((o, index) => [o.id, index]));
   const z = (id: CanvasObjectId) => order.get(id) ?? 0;
-  const cardIn = (card: Card, frame: CanvasObjectId | null): RawCard => ({
+  const cardIn = (card: PlacedCard, frame: CanvasObjectId | null): RawCard => ({
     ...card,
     z: z(card.id),
     frame,

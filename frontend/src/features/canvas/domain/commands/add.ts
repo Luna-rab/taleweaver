@@ -1,4 +1,4 @@
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import { type CanvasObjectId, newCanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { allObjects } from "@/features/canvas/domain/canvas/queries";
@@ -18,7 +18,7 @@ import { raise } from "@/features/canvas/domain/raw/stack-order";
 export function addCard(
   raw: RawCanvas,
   catalog: CardCatalog,
-  cardId: CardId,
+  { cardId, editionId }: CardPrint,
   center: Position,
   newId: () => CanvasObjectId = newCanvasObjectId,
 ): CanvasChange {
@@ -27,6 +27,7 @@ export function addCard(
       id: newId(),
       kind: "card",
       cardId,
+      editionId,
       position: { x: center.x - CARD_WIDTH / 2, y: center.y - CARD_HEIGHT / 2 },
       // 重なり順は place がいちばん上に決め直す
       z: 0,

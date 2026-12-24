@@ -1,4 +1,5 @@
 import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import { addCard, addFrame, paste } from "@/features/canvas/domain/commands/add";
@@ -35,7 +36,7 @@ import type { TextSettings } from "@/features/canvas/domain/text-settings";
  * 描いた線は描いた点の列で、テキストは打った中身と選んだ設定で渡す。
  */
 export type Command =
-  | { readonly kind: "add-card"; readonly cardId: CardId; readonly center: Position }
+  | { readonly kind: "add-card"; readonly print: CardPrint; readonly center: Position }
   | { readonly kind: "add-frame"; readonly at: Position; readonly name: string }
   | { readonly kind: "rename-frame"; readonly id: CanvasObjectId; readonly name: string }
   | { readonly kind: "recolor-frame"; readonly id: CanvasObjectId; readonly color: FrameColor }
@@ -87,9 +88,9 @@ export type Command =
 export function cardsAddedBy(command: Command): CardId[] {
   switch (command.kind) {
     case "add-card":
-      return [command.cardId];
+      return [command.print.cardId];
     case "drop":
-      return command.dragged.kind === "card" ? [command.dragged.cardId] : [];
+      return command.dragged.kind === "card" ? [command.dragged.print.cardId] : [];
     default:
       return [];
   }
@@ -99,7 +100,7 @@ export function cardsAddedBy(command: Command): CardId[] {
 export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): CanvasChange {
   switch (command.kind) {
     case "add-card":
-      return addCard(raw, catalog, command.cardId, command.center);
+      return addCard(raw, catalog, command.print, command.center);
     case "add-frame":
       return addFrame(raw, catalog, command.at, command.name);
     case "rename-frame":

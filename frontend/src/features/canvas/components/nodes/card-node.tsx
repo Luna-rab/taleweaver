@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { CardFace, CardFaceBehind } from "@/features/canvas/components/card-face";
 import { CountBadge } from "@/features/canvas/components/count-badge";
 import { FlipButton } from "@/features/canvas/components/flip-button";
-import type { Card } from "@/features/canvas/domain/canvas/canvas";
+import type { PlacedCard } from "@/features/canvas/domain/canvas/canvas";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 
 /**
@@ -17,7 +17,7 @@ const BEHIND = [
 ];
 
 /** 大きさは domain/layout.ts の CARD_WIDTH・CARD_HEIGHT（150×210）とそろえる。 */
-export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<Card>>) {
+export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<PlacedCard>>) {
   return (
     <div
       className={cn(
@@ -30,10 +30,17 @@ export function CardNode({ data, selected, dragging }: NodeProps<ObjectFlowNode<
       {BEHIND.slice(0, data.count - 1)
         .toReversed()
         .map((tilt) => (
-          <CardFaceBehind key={tilt} cardId={data.cardId} side={data.side} tilt={tilt} />
+          <CardFaceBehind
+            key={tilt}
+            cardId={data.cardId}
+            editionId={data.editionId}
+            side={data.side}
+            tilt={tilt}
+          />
         ))}
       <CardFace
         cardId={data.cardId}
+        editionId={data.editionId}
         side={data.side}
         lifted={dragging}
         // カードの縁と同じ色のカードでも線が溶け込まないよう、すき間を 2px 空けて囲む

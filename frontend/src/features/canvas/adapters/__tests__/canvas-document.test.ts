@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import * as Y from "yjs";
 
+import { CardEditionId } from "@/domain/value-objects/card-edition-id";
 import { CardId } from "@/domain/value-objects/card-id";
 import {
   createHistory,
@@ -16,6 +17,7 @@ const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   id: CanvasObjectId(id),
   kind: "card",
   cardId: CardId("card-1"),
+  editionId: CardEditionId("edition-1"),
   position: { x, y },
   z,
   count: 1,

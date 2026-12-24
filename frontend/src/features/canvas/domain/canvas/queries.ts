@@ -1,5 +1,10 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
-import type { Canvas, CanvasObject, Card, Frame } from "@/features/canvas/domain/canvas/canvas";
+import type {
+  Canvas,
+  CanvasObject,
+  Frame,
+  PlacedCard,
+} from "@/features/canvas/domain/canvas/canvas";
 import type { Size } from "@/features/canvas/domain/layout";
 import type { Position } from "@/features/canvas/domain/position";
 
@@ -21,7 +26,7 @@ export const frameContaining = (canvas: Canvas, id: CanvasObjectId): Frame | und
   canvas.frames.find((f) => f.members.includes(id));
 
 /** 枠に入っているカードを、枠の中の並ぶ順に並べたもの。 */
-export const frameMembers = (canvas: Canvas, frame: Frame): Card[] => {
+export const frameMembers = (canvas: Canvas, frame: Frame): PlacedCard[] => {
   const byId = new Map(canvas.cards.map((c) => [c.id, c]));
   return frame.members.flatMap((id) => byId.get(id) ?? []);
 };

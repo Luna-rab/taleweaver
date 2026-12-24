@@ -1,18 +1,18 @@
 import { createContext, type RefObject, use, useEffect } from "react";
 
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
 /** 開いているキャンバスが受け付ける、「カードを追加」のパネルからカードを置く操作。 */
 export type CardPlacement = {
   /** 開いているパネルに隠れていない範囲の中央に置く。 */
-  readonly place: (cardId: CardId) => void;
+  readonly place: (print: CardPrint) => void;
   /** キャンバスの拡大率。ドラッグしているカードを、キャンバスの上と同じ大きさで描くのに使う。 */
   readonly zoom: () => number;
   /** ドラッグしているカードが pointer の位置に来た。枠の上なら、離したときの枠の形を見せる。 */
-  readonly dragOver: (cardId: CardId, pointer: Pointer) => void;
+  readonly dragOver: (print: CardPrint, pointer: Pointer) => void;
   /** pointer の位置で離した。キャンバスの上なら置く。 */
-  readonly drop: (cardId: CardId, pointer: Pointer) => void;
+  readonly drop: (print: CardPrint, pointer: Pointer) => void;
   /** 置かずにやめた。 */
   readonly cancel: () => void;
 };
@@ -45,5 +45,5 @@ export function useProvideCardPlacement(placement: CardPlacement) {
 /** 開いているキャンバスにカードを置く関数。キャンバスを開いていないときは何もしない。 */
 export function usePlaceCard(): CardPlacement["place"] {
   const ref = useCardPlacement();
-  return (cardId) => ref.current?.place(cardId);
+  return (print) => ref.current?.place(print);
 }

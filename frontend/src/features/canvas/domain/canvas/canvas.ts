@@ -1,4 +1,4 @@
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CardSide } from "@/domain/value-objects/card-side";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { compareCards } from "@/features/canvas/domain/card-order";
@@ -19,11 +19,13 @@ import type { TextSettings } from "@/features/canvas/domain/text-settings";
 // RawCanvas を、規則を守った形に読み替えたもの。描くときと、何をするか判断するときはこちらを見る。
 // 上下の順は配列の順で表し、z は持たない。枠と中のカードの関係は、枠が中のカードの id の配列を持つことで表す。
 
-/** 描くカード。position は描いている位置（枠の中のカードも、キャンバスの上の位置）。 */
-export type Card = {
+/**
+ * 描くカード。position は描いている位置（枠の中のカードも、キャンバスの上の位置）。
+ * カードの名前や画像は持たない。backend が返すカード（infrastructure/http/catalog.ts の Card）を cardId で読む。
+ */
+export type PlacedCard = CardPrint & {
   readonly kind: "card";
   readonly id: CanvasObjectId;
-  readonly cardId: CardId;
   readonly count: number;
   readonly side: CardSide;
   readonly position: Position;
@@ -65,7 +67,7 @@ export type Text = TextSettings & {
 export type Drawing = Stroke | Text;
 
 /** 選んだり、消したり、写したりできるもの。 */
-export type CanvasObject = Card | Frame | Drawing;
+export type CanvasObject = PlacedCard | Frame | Drawing;
 
 /**
  * frames・cards・drawings は、それぞれ下から上へ描く順。枠はどのカードよりも下に、線とテキストはどのカードよりも
@@ -73,7 +75,7 @@ export type CanvasObject = Card | Frame | Drawing;
  */
 export type Canvas = {
   readonly frames: readonly Frame[];
-  readonly cards: readonly Card[];
+  readonly cards: readonly PlacedCard[];
   readonly drawings: readonly Drawing[];
 };
 
@@ -110,10 +112,11 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
       members: cells.map(({ member }) => member.id),
       cardCount: cells.reduce((sum, { member }) => sum + member.count, 0),
     })),
-    cards: cards.map(({ kind, id, cardId, count, side, position }) => ({
+    cards: cards.map(({ kind, id, cardId, editionId, count, side, position }) => ({
       kind,
       id,
       cardId,
+      editionId,
       count,
       side,
       position: placed.get(id) ?? position,
