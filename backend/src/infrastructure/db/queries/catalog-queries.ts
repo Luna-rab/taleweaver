@@ -15,6 +15,7 @@ import {
   displayEdition,
 } from "../../../application/queries/catalog-queries.js";
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
+import type { CardCost } from "../../../domain/value-objects/card-cost.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
 import { Illustrator } from "../../../domain/value-objects/illustrator.js";
@@ -242,15 +243,28 @@ export class DrizzleCatalogQueries implements CatalogQueries {
 
 type Page = { readonly limit: number; readonly offset: number };
 
-/** frontend の枠の「整列」（features/canvas/domain/card-order.ts の COST_TYPE_ORDER）と同じ順。変えるときは両方を変える。 */
-const COST_TYPE_ORDER = sql`case ${cardFaces.costType} when 'memory' then 0 when 'aria' then 1 when 'reserve' then 2 else 3 end`;
+/**
+ * コストの種類の並ぶ順。Record にするのは、種類を足したときに型検査で気づくため。
+ * frontend の枠の「整列」（features/canvas/domain/card-order.ts の COST_TYPE_ORDER）と同じ順。変えるときは両方を変える。
+ */
+const COST_TYPE_ORDER = {
+  memory: 0,
+  aria: 1,
+  reserve: 2,
+  none: 3,
+} satisfies Record<CardCost["type"], number>;
+
+const costTypeOrder = sql`case ${cardFaces.costType} ${sql.join(
+  Object.entries(COST_TYPE_ORDER).map(([type, order]) => sql`when ${type} then ${order}::int`),
+  sql` `,
+)} end`;
 
 /** 並べ方ごとの、名前と id の順の前に比べるもの。X コストの値は NULL なので、どちらの向きでも後ろに置く。 */
 const SORT_ORDER: Record<CardSort, readonly SQL[]> = {
   nameAsc: [],
   nameDesc: [desc(cardFaces.name)],
-  costAsc: [COST_TYPE_ORDER, sql`${cardFaces.costValue} asc nulls last`],
-  costDesc: [COST_TYPE_ORDER, sql`${cardFaces.costValue} desc nulls last`],
+  costAsc: [costTypeOrder, sql`${cardFaces.costValue} asc nulls last`],
+  costDesc: [costTypeOrder, sql`${cardFaces.costValue} desc nulls last`],
 };
 
 /**

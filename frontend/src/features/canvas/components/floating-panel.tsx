@@ -5,7 +5,6 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -22,6 +21,7 @@ import {
   type Size,
 } from "@/features/canvas/appearance/panel-box";
 import { PanelAreaContext, usePanelArea, usePanelBox } from "@/features/canvas/use-panel";
+import { useMeasured } from "@/lib/use-measured";
 
 /** 大きさを変えるときにつかむ所。縁の線をまたいで置く。角は縁より後に置き、重なる所では角をつかませる。 */
 const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
@@ -42,11 +42,14 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
 const PANEL_COLORS =
   "[--border:var(--color-neutral-300)] [--input:oklch(0.63_0_0)] [--muted-foreground:var(--color-neutral-700)] [--muted:var(--color-neutral-200)] [--ring:var(--color-neutral-800)] **:placeholder:text-[oklch(0.51_0_0)]!";
 
-/** 押したところがパネルを動かす題名の帯なら、その帯。帯の中のボタンを押したときは動かさない。 */
-const handleOf = (target: EventTarget) =>
-  target instanceof Element && target.closest("button") === null
-    ? target.closest("[data-panel-handle]")
-    : null;
+/** 題名の帯の中の、ボタンを押したか。そのときはパネルを動かさない。 */
+const onButton = (target: EventTarget) =>
+  target instanceof Element && target.closest("button") !== null;
+
+const sizeOf = (element: HTMLElement): Size => ({
+  width: element.offsetWidth,
+  height: element.offsetHeight,
+});
 
 /** つかんでからポインターが動いた分から、次の box を決める。 */
 type Change = (dx: number, dy: number) => PanelBox;
@@ -60,7 +63,7 @@ export function FloatingPanelArea({
   children: ReactNode;
 }) {
   const element = useRef<HTMLDivElement>(null);
-  const size = useSize(element);
+  const size = useMeasured(element, sizeOf, { width: 0, height: 0 });
   const [order, setOrder] = useState<readonly string[]>([]);
   const raise = (id: string) =>
     setOrder((now) => (now.at(-1) === id ? now : [...now.filter((other) => other !== id), id]));
@@ -155,10 +158,6 @@ export function FloatingPanel({
           if (document.activeElement === before) root.focus({ preventScroll: true });
         });
       }}
-      onPointerDown={(event) => {
-        const handle = handleOf(event.target);
-        if (handle !== null) start(event, handle, (dx, dy) => moveBox(box, limits, dx, dy));
-      }}
       onPointerMove={(event) => {
         const next = dragged(event);
         if (next !== null) setBox(next);
@@ -172,9 +171,6 @@ export function FloatingPanel({
       onPointerCancel={() => {
         drag.current = null;
       }}
-      onDoubleClick={(event) => {
-        if (handleOf(event.target) !== null) saveBox(defaultBox);
-      }}
     >
       <div
         className={cn(
@@ -185,8 +181,14 @@ export function FloatingPanel({
       >
         {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}
         <div
-          data-panel-handle
           className="relative flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 border-b border-black/10 bg-neutral-100 pr-2 pl-3 select-none active:cursor-grabbing"
+          onPointerDown={(event) => {
+            if (onButton(event.target)) return;
+            start(event, event.currentTarget, (dx, dy) => moveBox(box, limits, dx, dy));
+          }}
+          onDoubleClick={(event) => {
+            if (!onButton(event.target)) saveBox(defaultBox);
+          }}
         >
           <h2 className="flex-1 truncate text-sm font-medium text-foreground">{label}</h2>
           {/* つかめることを示すつまみ */}
@@ -211,18 +213,4 @@ export function FloatingPanel({
       ))}
     </div>
   );
-}
-
-/** 要素の大きさ。最初の 1 回は 0 を返すが、画面に出る前に測って描き直すので、0 で描いたものは見えない。 */
-function useSize(element: RefObject<HTMLElement | null>): Size {
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 });
-  useLayoutEffect(() => {
-    const measured = element.current!;
-    const measure = () => setSize({ width: measured.offsetWidth, height: measured.offsetHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(measured);
-    return () => observer.disconnect();
-  }, [element]);
-  return size;
 }

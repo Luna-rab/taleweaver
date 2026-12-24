@@ -107,7 +107,7 @@ describe("落とす", () => {
   });
 });
 
-describe("右のパネルから持ってきたカードを落とす", () => {
+describe("「カードを追加」のパネルから持ってきたカードを落とす", () => {
   /** card-new のカードを、id を new にして持ってきている。 */
   const carried: Dragged = { kind: "card", id: id("new"), cardId: CardId("card-new") };
 

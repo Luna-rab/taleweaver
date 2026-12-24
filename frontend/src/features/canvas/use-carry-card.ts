@@ -15,7 +15,7 @@ export type CarryingCard = {
 const DRAG_THRESHOLD = 4;
 
 /**
- * 右のパネルのカードを、キャンバスへドラッグして置く。start をカードの pointerdown で呼ぶ。
+ * 「カードを追加」のパネルのカードを、キャンバスへドラッグして置く。start をカードの pointerdown で呼ぶ。
  * carrying は、ドラッグしている間はそのカード、していなければ null。ドラッグを始めたときと終えたときだけ変わる。
  *
  * ブラウザのドラッグ（draggable）は使わない。検索の結果の項目（Base UI の Autocomplete.Item）は、検索欄から

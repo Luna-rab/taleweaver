@@ -90,7 +90,7 @@ type NewText = { readonly id: CanvasObjectId; readonly at: Position };
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
 /**
- * 右のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
+ * 「カードを追加」のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
  */
 const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
   kind: "card",
@@ -201,13 +201,13 @@ function Flow({
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
 
-  /** 右のパネルから持ってきたカードを、pointer の位置で離せるか。キャンバスの外とパネルの上では離せない。 */
+  /** 「カードを追加」のパネルから持ってきたカードを、pointer の位置で離せるか。キャンバスの外とパネルの上では離せない。 */
   const overPane = (pointer: Pointer) => {
     // カーソルに付けたカード（CarriedCardCursor）はマウスを素通りさせるので、その下にあるものが返る
     const under = document.elementFromPoint(pointer.clientX, pointer.clientY);
     return under !== null && pane.current!.contains(under);
   };
-  // 右のパネルの「カードを追加」からカードを置く
+  // 「カードを追加」のパネルからカードを置く
   useProvideCardPlacement({
     // 開いているパネルに隠れていない範囲の中央に、カードの中心が来るように置く
     place: (cardId) => {
@@ -322,7 +322,7 @@ function Flow({
                   "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
                 }}
                 fitView
-                // 右下は、右のパネルに隠れる
+                // 右下は、「カードを追加」のパネルと、それを開くボタンに隠れる
                 attributionPosition="bottom-left"
               >
                 <Background {...CANVAS_DOTS} />

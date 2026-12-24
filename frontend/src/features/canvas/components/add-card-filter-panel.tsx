@@ -27,6 +27,9 @@ export function AddCardFilterPanel({
   const { t } = useTranslation();
   const retryCatalog = useRetryCatalog();
   const panel = useRef<HTMLDivElement>(null);
+  // 押したボタンが消えるか押せなくなると、フォーカスが body に落ちる。そのまま打った Backspace で、
+  // キャンバスで選んでいるカードが消えないよう、パネルに移す
+  const focusPanel = () => panel.current!.focus({ preventScroll: true });
   return (
     <FloatingPanel
       id={id}
@@ -38,7 +41,13 @@ export function AddCardFilterPanel({
     >
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3">
-          <ErrorBoundary onReset={retryCatalog} FallbackComponent={FilterOptionsError}>
+          <ErrorBoundary
+            onReset={() => {
+              retryCatalog();
+              focusPanel();
+            }}
+            FallbackComponent={FilterOptionsError}
+          >
             <Suspense fallback={<AddCardFilterFieldsSkeleton />}>
               <AddCardFilterFields />
             </Suspense>
@@ -46,12 +55,7 @@ export function AddCardFilterPanel({
         </div>
       </ScrollArea>
       <div className="flex shrink-0 justify-end border-t border-black/10 px-3 py-2">
-        <SearchFilterClear
-          render={<Button variant="outline" size="sm" />}
-          // 押すとこのボタンは押せなくなり、フォーカスが body に落ちる。そのまま打った Backspace で、
-          // キャンバスで選んでいるカードが消えないよう、パネルに移す
-          onClick={() => panel.current!.focus({ preventScroll: true })}
-        >
+        <SearchFilterClear render={<Button variant="outline" size="sm" />} onClick={focusPanel}>
           {t("cardSearch.clearAll")}
         </SearchFilterClear>
       </div>

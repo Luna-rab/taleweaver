@@ -68,6 +68,7 @@ import {
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
 import { CARD_SORTS, type CardSort, PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
+import { useMeasured } from "@/lib/use-measured";
 
 type TileProps = {
   /** 載せたまま待ったとき、大きな画像を出すか。 */
@@ -95,18 +96,12 @@ const RESULTS_INSET = 16;
  * 結果を囲む要素の幅に並べるタイルの列の数。パネルの幅かタイルの大きさを変えると数え直す。
  * 行は JavaScript で組む（矢印キーの上下で移る先が行から決まる）ので、CSS の auto-fill では数えられない。
  */
-function useColumns(element: RefObject<HTMLElement | null>, tileSize: TileSize) {
-  const [columns, setColumns] = useState(2);
-  // 大きさを変えたとき、前の列の数のまま一瞬描かれないよう、画面に出る前に数える
-  useLayoutEffect(() => {
-    const measured = element.current!;
-    const measure = () => setColumns(tileColumns(measured.clientWidth - RESULTS_INSET, tileSize));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(measured);
-    return () => observer.disconnect();
-  }, [element, tileSize]);
-  return columns;
+function useColumns(results: RefObject<HTMLElement | null>, tileSize: TileSize) {
+  return useMeasured(
+    results,
+    ({ clientWidth }) => tileColumns(clientWidth - RESULTS_INSET, tileSize),
+    2,
+  );
 }
 
 /**
@@ -143,6 +138,7 @@ export function AddCardPanel() {
       {open && (
         <SearchPanel
           input={input}
+          focusInput={focusInput}
           sort={sort}
           onSortChange={setSort}
           filterOpen={filterOpen}
@@ -168,6 +164,7 @@ export function AddCardPanel() {
 /** 検索欄と結果のパネル。CardSearch の中に、開いている間だけ置く。 */
 function SearchPanel({
   input,
+  focusInput,
   sort,
   onSortChange,
   filterOpen,
@@ -175,6 +172,7 @@ function SearchPanel({
   onClose,
 }: {
   input: RefObject<HTMLInputElement | null>;
+  focusInput: () => void;
   sort: CardSort;
   onSortChange: (sort: CardSort) => void;
   filterOpen: boolean;
@@ -193,7 +191,6 @@ function SearchPanel({
   const [tileSize, setTileSize] = useSavedTileSize();
   const columns = useColumns(results, tileSize);
   const retryCatalog = useRetryCatalog();
-  const focusInput = () => input.current!.focus({ preventScroll: true });
   return (
     <>
       <SearchAutocomplete>
@@ -271,20 +268,10 @@ function SearchPanel({
               </SearchFilterChips>
             )}
           </div>
-          {/*
-            矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
-            スクロールする要素の scroll-behavior: smooth でなめらかになる。
-            smooth にするのはキーで動かしている間だけにする。scroll-behavior は scrollTop への代入にもかかり、
-            Base UI のスクロールバーはドラッグ中に scrollTop へ代入し続けるので、つまみがポインターに追いつかなくなる。
-            長押しの間も smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
-            スクロールが追いつかず、タイルが見えている範囲の外にはみ出すため。
-            shadcn の ScrollArea はスクロールする要素に className を渡せないので、外から子に当てる
-          */}
           <div
-            data-smooth-scroll={smoothScroll || undefined}
             data-enter-held={enterHeld || undefined}
             ref={results}
-            className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground motion-safe:data-smooth-scroll:**:data-[slot=scroll-area-viewport]:scroll-smooth"
+            className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground"
           >
             {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
             <ErrorBoundary
@@ -310,6 +297,15 @@ function SearchPanel({
                 />
               </div>
               <ScrollArea
+                // 矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
+                // スクロールする要素の scroll-behavior: smooth でなめらかになる。
+                // smooth にするのはキーで動かしている間だけにする。scroll-behavior は scrollTop への代入にもかかり、
+                // Base UI のスクロールバーはドラッグ中に scrollTop へ代入し続けるので、つまみがポインターに追いつかなくなる。
+                // 長押しの間も smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
+                // スクロールが追いつかず、タイルが見えている範囲の外にはみ出すため。
+                // shadcn の ScrollArea はスクロールする要素に className を渡せないので、直接の子に当てる（*:）。
+                // 子孫すべてに当てる **: にすると、切り替えるたびに全部のタイルのスタイルを計算し直し、枚数が多いと止まる
+                data-smooth-scroll={smoothScroll || undefined}
                 // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
                 onPointerDownCapture={() => {
                   setSmoothScroll(false);
@@ -318,7 +314,7 @@ function SearchPanel({
                 }}
                 // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
                 onMouseDown={(event) => event.preventDefault()}
-                className="min-h-0 flex-1"
+                className="min-h-0 flex-1 motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
               >
                 <div className="flex flex-col gap-2 p-3 pt-2">
                   <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>

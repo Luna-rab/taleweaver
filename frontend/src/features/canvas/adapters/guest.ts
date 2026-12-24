@@ -1,6 +1,6 @@
 import { guestSchema } from "@/features/canvas/adapters/presence";
 import { type Guest, PRESENCE_COLORS } from "@/features/canvas/domain/presence";
-import { parseJson } from "@/lib/parse-json";
+import { loadSaved, save } from "@/lib/saved-json";
 
 const KEY = "taleweaver.guest";
 
@@ -10,12 +10,12 @@ const KEY = "taleweaver.guest";
  * nameOf は、振った番号から名前を作る。振ったときの画面の言語で付け、言語を替えても変えない。
  */
 export function loadGuest(nameOf: (number: number) => string): Guest {
-  const saved = guestSchema.safeParse(parseJson(localStorage.getItem(KEY) ?? ""));
-  if (saved.success) return saved.data;
+  const saved = loadSaved(KEY, guestSchema);
+  if (saved !== null) return saved;
   const guest: Guest = {
     name: nameOf(Math.floor(1000 + Math.random() * 9000)),
     color: PRESENCE_COLORS[Math.floor(Math.random() * PRESENCE_COLORS.length)],
   };
-  localStorage.setItem(KEY, JSON.stringify(guest));
+  save(KEY, guest);
   return guest;
 }
