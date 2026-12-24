@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { CardEditionId } from "@/domain/value-objects/card-edition-id";
+import { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
+import { CARD_SIDES, type CardSide } from "@/domain/value-objects/card-side";
 import { TILE_SIZES, type TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox } from "@/features/canvas/appearance/panel-box";
 import { CARD_SORTS, type CardSort } from "@/infrastructure/http/card-filter";
@@ -12,6 +16,7 @@ const openKey = (id: string) => `taleweaver.${id}-open`;
 const boxKey = (id: string) => `taleweaver.${id}-box`;
 const TILE_SIZE_KEY = "taleweaver.card-tile-size";
 const CARD_SORT_KEY = "taleweaver.card-sort";
+const VIEWED_CARDS_KEY = "taleweaver.card-details-trail";
 
 const panelBoxSchema = z.object({
   right: z.number(),
@@ -19,6 +24,17 @@ const panelBoxSchema = z.object({
   width: z.number(),
   height: z.number().nullable(),
 });
+
+const viewedCardsSchema = z.array(
+  z.object({
+    cardId: z.string().transform(CardId),
+    editionId: z.string().transform(CardEditionId),
+    side: z.enum(CARD_SIDES),
+  }),
+);
+
+/** 詳細を見るカードと、見せている面。 */
+export type ViewedCard = CardPrint & { readonly side: CardSide };
 
 /** 開いているか。 */
 export const loadPanelOpen = (id: string): boolean | null => loadSaved(openKey(id), z.boolean());
@@ -35,3 +51,8 @@ export const saveTileSize = (size: TileSize) => save(TILE_SIZE_KEY, size);
 /** 「カードを追加」のパネルのカードの並べ方。 */
 export const loadCardSort = (): CardSort | null => loadSaved(CARD_SORT_KEY, z.enum(CARD_SORTS));
 export const saveCardSort = (sort: CardSort) => save(CARD_SORT_KEY, sort);
+
+/** カードの詳細のパネルが見せているカードと、そこまでにたどった道筋。 */
+export const loadViewedCards = (): readonly ViewedCard[] | null =>
+  loadSaved(VIEWED_CARDS_KEY, viewedCardsSchema);
+export const saveViewedCards = (cards: readonly ViewedCard[]) => save(VIEWED_CARDS_KEY, cards);

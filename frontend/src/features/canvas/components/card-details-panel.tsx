@@ -1,5 +1,5 @@
 import { ArrowLeftIcon } from "lucide-react";
-import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useRef } from "react";
 import { ErrorBoundary, useErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
@@ -32,7 +32,7 @@ export function CardDetailsPanel(details: ReturnType<typeof useCardDetails>) {
   return details.trail.length === 0 ? null : <OpenPanel {...details} />;
 }
 
-function OpenPanel({ trail, follow, back, close }: ReturnType<typeof useCardDetails>) {
+function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCardDetails>) {
   const { t } = useTranslation();
   const { raise } = usePanelArea();
   const retryCards = useRetryCards();
@@ -60,9 +60,10 @@ function OpenPanel({ trail, follow, back, close }: ReturnType<typeof useCardDeta
       onClose={close}
     >
       <Details
-        // 見せるカードを替えたら、スクロールの位置・選んだ面・読めなかった失敗を持ち越さない
-        key={[trail.length, card.cardId, card.side].join(" ")}
+        // 見せるカードを替えたら、スクロールの位置と読めなかった失敗を持ち越さない
+        key={[trail.length, card.cardId].join(" ")}
         card={card}
+        onFlip={flip}
         onOpen={(print) => {
           follow(print);
           focusPanel();
@@ -86,17 +87,18 @@ function OpenPanel({ trail, follow, back, close }: ReturnType<typeof useCardDeta
 
 function Details({
   card,
+  onFlip,
   onOpen,
   onBack,
   onRetry,
 }: {
   card: ViewedCard;
+  onFlip: () => void;
   onOpen: (print: CardPrint) => void;
   /** 戻れるカードがなければ null。 */
   onBack: (() => void) | null;
   onRetry: () => void;
 }) {
-  const [side, setSide] = useState(card.side);
   return (
     <ErrorBoundary
       onReset={onRetry}
@@ -115,15 +117,9 @@ function Details({
       >
         <Layout
           onBack={onBack}
-          heading={
-            <CardDetailsHeading
-              cardId={card.cardId}
-              side={side}
-              onFlip={() => setSide(side === "front" ? "back" : "front")}
-            />
-          }
+          heading={<CardDetailsHeading cardId={card.cardId} side={card.side} onFlip={onFlip} />}
         >
-          <CardDetails {...card} side={side} onOpen={onOpen} />
+          <CardDetails {...card} onOpen={onOpen} />
         </Layout>
       </Suspense>
     </ErrorBoundary>

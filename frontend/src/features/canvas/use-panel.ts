@@ -65,7 +65,7 @@ export const useSavedCardSort = () =>
   useSaved<CardSort>(() => loadCardSort() ?? "nameAsc", saveCardSort);
 
 /** 変えるたびに save でブラウザに覚える状態。 */
-function useSaved<T>(
+export function useSaved<T>(
   initial: () => T,
   save: (value: T) => void,
 ): [value: T, setValue: (value: T) => void] {
