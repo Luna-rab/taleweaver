@@ -86,22 +86,22 @@ export function CardDetails({
   );
 }
 
-/** ルールテキストのほかの特性。 */
+/** ルールテキストのほかの特性。画像の横に並べるときは、画像の高さまで場所が余るので、大きくゆったり並べる。 */
 function Characteristics(characteristics: CardCharacteristics) {
   const { name, elements, types } = characteristics;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-1.5 text-base leading-snug font-semibold">
-        <h3 className="text-xl leading-snug">{name}</h3>
-        <p className="flex items-center gap-1.5">
+    <div className="flex min-w-0 flex-col gap-4 @xl:gap-7 @xl:pt-2">
+      <div className="flex flex-col gap-1.5 text-base leading-snug font-semibold @xl:gap-3.5">
+        <h3 className="text-xl leading-snug @xl:text-2xl @xl:leading-snug">{name}</h3>
+        <p className="flex items-center gap-1.5 @xl:gap-2">
           {types.map((type) => (
             <Icon key={type} src={typeIcon(type)} />
           ))}
           {typeline(characteristics)}
         </p>
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 @xl:gap-x-5">
           {elements.map((element) => (
-            <li key={element} className="flex items-center gap-1.5">
+            <li key={element} className="flex items-center gap-1.5 @xl:gap-2">
               <Icon src={elementIcon(element)} />
               {titleCase(element)}
             </li>
@@ -116,14 +116,20 @@ function Characteristics(characteristics: CardCharacteristics) {
 /** 横に添えた名前の飾り。アイコンがなければ何も出さない。 */
 function Icon({ src, className }: { src: string | null; className?: string }) {
   if (src === null) return null;
-  return <img src={src} alt="" className={cn("size-6.5 shrink-0 object-contain", className)} />;
+  return (
+    <img
+      src={src}
+      alt=""
+      className={cn("size-6.5 shrink-0 object-contain @xl:size-8", className)}
+    />
+  );
 }
 
 /** カードの数値を、何の数字か分かるようアイコンと名前を付けて並べる。値のないものは出さない。 */
 function Stats({ cost, level, power, life, durability, speed }: CardCharacteristics) {
   return (
-    // 縦に積むときは、すぐ下にルールテキストの区切り線が来るので、下の線を引かない
-    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-t border-border pt-3 empty:hidden @xl:border-b @xl:pb-3">
+    // 4 つあるときは、1 行に収まるよう間を詰める
+    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-t border-border pt-3 empty:hidden @xl:pt-7 @xl:not-has-[>:nth-child(4)]:gap-x-7">
       {cost.type !== "none" && (
         // 種類は、カードと同じく玉の色で示す
         <Stat name={FIELD_NAMES.cost} value={cost.value}>
@@ -164,13 +170,13 @@ function Stat({
 }) {
   if (value === null) return null;
   return (
-    <li className="flex items-center gap-1.5">
+    <li className="flex items-center gap-1.5 @xl:gap-2">
       <span aria-hidden>{children}</span>
       {/* 数字の上端と名前の下端を、アイコンの上下にそろえる。0.71 は Geist の大文字の高さで、行の余白がなくなる。数字は
           大文字より少し高いので、1px 下げる */}
-      <span className="flex h-6.5 flex-col justify-between pt-px leading-[0.71]">
-        <span className="text-[19px] font-semibold tabular-nums">{value}</span>{" "}
-        <span className="text-[11px] text-neutral-500">{name}</span>
+      <span className="flex h-6.5 flex-col justify-between pt-px leading-[0.71] @xl:h-8">
+        <span className="text-[19px] font-semibold tabular-nums @xl:text-[24px]">{value}</span>{" "}
+        <span className="text-[11px] text-neutral-500 @xl:text-[13px]">{name}</span>
       </span>
     </li>
   );
@@ -179,7 +185,7 @@ function Stat({
 /** 数値のアイコンの地。カードに印刷された数値と同じく、黒い地に淡い黄色で描く。 */
 function StatBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="flex size-6.5 items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-amber-200">
+    <span className="flex size-6.5 items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-amber-200 @xl:size-8 @xl:text-[17px]">
       {children}
     </span>
   );
@@ -189,7 +195,7 @@ function StatIcon({ src }: { src: string }) {
   return (
     <StatBadge>
       <span
-        className="size-3.75 bg-current mask-contain mask-center mask-no-repeat"
+        className="size-3.75 bg-current mask-contain mask-center mask-no-repeat @xl:size-4.5"
         style={{ maskImage: `url("${src}")` }}
       />
     </StatBadge>
