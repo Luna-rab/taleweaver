@@ -3,7 +3,7 @@ import { startTransition, useEffect, useState } from "react";
 import * as Y from "yjs";
 
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import {
   createHistory,
   readRawCanvas,
@@ -124,7 +124,8 @@ export function useCanvas(canvasId: CanvasId) {
       return dropPreview(raw, cachedCardCatalog(client, needed) ?? catalog, dragged, point, locked);
     },
     edit: {
-      addCard: (cardId: CardId, center: Position) => dispatch({ kind: "add-card", cardId, center }),
+      addCard: (print: CardPrint, center: Position) =>
+        dispatch({ kind: "add-card", print, center }),
       addFrame: (at: Position, name: string) => dispatch({ kind: "add-frame", at, name }),
       renameFrame: (frame: Frame, name: string) =>
         dispatch({ kind: "rename-frame", id: frame.id, name }),

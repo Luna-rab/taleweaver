@@ -1,4 +1,4 @@
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { type Canvas, interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import { frameAt, frameById, frameContaining } from "@/features/canvas/domain/canvas/queries";
@@ -49,7 +49,7 @@ export function move(raw: RawCanvas, catalog: CardCatalog, moves: readonly Move[
  */
 export type Dragged =
   | { readonly kind: "objects"; readonly moves: readonly Move[] }
-  | { readonly kind: "card"; readonly id: CanvasObjectId; readonly cardId: CardId };
+  | { readonly kind: "card"; readonly id: CanvasObjectId; readonly print: CardPrint };
 
 /**
  * ドラッグしたものを point で離す。持ってきたカードは、中心が point に来るよう置いてから、キャンバスにあるものと
@@ -69,7 +69,7 @@ export function drop(
     case "objects":
       return dropObjects(raw, catalog, dragged.moves, point, locked);
     case "card": {
-      const added = addCard(raw, catalog, dragged.cardId, point, () => dragged.id);
+      const added = addCard(raw, catalog, dragged.print, point, () => dragged.id);
       const moves = added.add.map((o) => ({ id: o.id, to: o.position }));
       return combine(added, dropObjects(applyChange(raw, added), catalog, moves, point, locked));
     }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { CardEditionId } from "@/domain/value-objects/card-edition-id";
 import { CardId } from "@/domain/value-objects/card-id";
 import {
   card,
@@ -109,7 +110,11 @@ describe("落とす", () => {
 
 describe("「カードを追加」のパネルから持ってきたカードを落とす", () => {
   /** card-new のカードを、id を new にして持ってきている。 */
-  const carried: Dragged = { kind: "card", id: id("new"), cardId: CardId("card-new") };
+  const carried: Dragged = {
+    kind: "card",
+    id: id("new"),
+    print: { cardId: CardId("card-new"), editionId: CardEditionId("edition-new") },
+  };
 
   test("枠の外では、中心が離した位置に来るよう、いちばん上に置く", () => {
     const before = raw(card("a", { x: 2000, z: 5 }));
@@ -119,6 +124,7 @@ describe("「カードを追加」のパネルから持ってきたカードを�
     expect(drawn(before, change)).toEqual(["a", "new"]);
     expect(applyChange(before, change).objects.find((o) => o.id === "new")).toMatchObject({
       cardId: "card-new",
+      editionId: "edition-new",
       position: { x: 500 - CARD_WIDTH / 2, y: 300 - CARD_HEIGHT / 2 },
       count: 1,
       frame: null,

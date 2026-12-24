@@ -1,4 +1,4 @@
-import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CardSide } from "@/domain/value-objects/card-side";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { FrameSettings } from "@/features/canvas/domain/frame-settings";
@@ -20,15 +20,15 @@ type RawObjectBase<K extends string> = {
 };
 
 /** 置いたカード。同じカードを何枚も使うときは、並べて置くほかに、1 つのカードの count を増やせる。 */
-export type RawCard = RawObjectBase<"card"> & {
-  readonly cardId: CardId;
-  /** 枚数。1 以上の整数。 */
-  readonly count: number;
-  /** 上に向けている面。片面のカードが back でも、描くときは表を見せる（CardImage）。 */
-  readonly side: CardSide;
-  /** 入っている枠。枠がなくなっていれば、枠に入っていないとみなす。 */
-  readonly frame: CanvasObjectId | null;
-};
+export type RawCard = RawObjectBase<"card"> &
+  CardPrint & {
+    /** 枚数。1 以上の整数。 */
+    readonly count: number;
+    /** 上に向けている面。片面のカードが back でも、描くときは表を見せる（CardImage）。 */
+    readonly side: CardSide;
+    /** 入っている枠。枠がなくなっていれば、枠に入っていないとみなす。 */
+    readonly frame: CanvasObjectId | null;
+  };
 
 /**
  * カードをまとめて並べる枠。中のカードの一覧は持たず、カードの側が frame で枠を指す。

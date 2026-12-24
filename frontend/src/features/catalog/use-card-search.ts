@@ -1,6 +1,5 @@
 import { createContext, use, useDeferredValue, useState } from "react";
 
-import type { CardId } from "@/domain/value-objects/card-id";
 import { nextOffset, useCards } from "@/features/catalog/use-card";
 import {
   type CardFilter,
@@ -46,7 +45,7 @@ export type CardSearchState = {
   readonly prev: () => void;
   readonly next: () => void;
   /** カードが選ばれたことを、CardSearch の onSelect に伝える。 */
-  readonly select: (id: CardId) => void;
+  readonly select: (card: Card) => void;
 };
 
 /** CardSearch（components/card-search.tsx）が値を入れる。 */
@@ -66,7 +65,7 @@ export function useCardSearchState({
   limit: number;
   mode: CardSearchMode;
   sort: CardSort | undefined;
-  onSelect: (id: CardId) => void;
+  onSelect: (card: Card) => void;
 }): [CardSearchFilterState, CardSearchState] {
   const [filter, setFilter] = useState<CardFilter>({});
   const listKey = toListKey(useFilterQuery(filter), sort);
@@ -165,7 +164,7 @@ export function useCardSearchIn(mode: CardSearchMode, part: string): CardSearchS
   return search;
 }
 
-export type CardSearchResult = {
+type CardSearchResult = {
   /** 並べるカード。pages では今のページの分、infinite では読み足した分も含めた全部。 */
   readonly items: readonly Card[];
   /** 名前と条件に合うカードの数。 */

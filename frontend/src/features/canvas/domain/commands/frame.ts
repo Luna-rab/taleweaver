@@ -1,9 +1,9 @@
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   type Canvas,
-  type Card,
   type Frame,
   interpretCanvas,
+  type PlacedCard,
 } from "@/features/canvas/domain/canvas/canvas";
 import { contains, frameById, frameMembers } from "@/features/canvas/domain/canvas/queries";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
@@ -111,7 +111,7 @@ export function enterFrame(
 }
 
 /** 枠の中のカードに、order の並びのまま、いちばん上に重なる z を振る変更。枠の中の並ぶ順は z で決めるため。 */
-const restack = (order: readonly Card[], raw: RawCanvas) =>
+const restack = (order: readonly PlacedCard[], raw: RawCanvas) =>
   raise(
     order.map(({ id, kind }, index) => ({ id, kind, z: index })),
     raw.objects,
@@ -127,7 +127,7 @@ const restack = (order: readonly Card[], raw: RawCanvas) =>
  * - 枠の外から入れるときは、held の中心がマスの中心より右にあるものを前とみなす。
  * 行は held の中心の高さで決め、行の間やいちばん下より下にあれば、その上の行に入れる。
  */
-function before(cells: readonly Card[], held: Position, heldIndex: number): Card[] {
+function before(cells: readonly PlacedCard[], held: Position, heldIndex: number): PlacedCard[] {
   const left = held.x;
   const right = held.x + CARD_WIDTH;
   const center = { x: (left + right) / 2, y: held.y + CARD_HEIGHT / 2 };

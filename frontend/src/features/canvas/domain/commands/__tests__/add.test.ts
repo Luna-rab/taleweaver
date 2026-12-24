@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { CardEditionId } from "@/domain/value-objects/card-edition-id";
 import { CardId } from "@/domain/value-objects/card-id";
 import { card, frame, id, raw, emptyCatalog } from "@/features/canvas/domain/__tests__/fixtures";
 import { addCard, addFrame, paste } from "@/features/canvas/domain/commands/add";
@@ -9,15 +10,14 @@ test("カードを足すと、中心を指定した位置に合わせ、書く�
   // 画面が描いた後に、他人が同じ位置にカードを置いていた
   const before = raw(card("a", { x: 100 - CARD_WIDTH / 2, y: 100 - CARD_HEIGHT / 2, z: 3 }));
 
-  const change = addCard(before, emptyCatalog, CardId("card-new"), { x: 100, y: 100 }, () =>
-    id("n"),
-  );
+  const print = { cardId: CardId("card-new"), editionId: CardEditionId("edition-new") };
+  const change = addCard(before, emptyCatalog, print, { x: 100, y: 100 }, () => id("n"));
 
   expect(change.add).toEqual([
     {
       id: id("n"),
       kind: "card",
-      cardId: CardId("card-new"),
+      ...print,
       position: { x: 100 - CARD_WIDTH / 2 + 24, y: 100 - CARD_HEIGHT / 2 + 24 },
       z: 4,
       count: 1,

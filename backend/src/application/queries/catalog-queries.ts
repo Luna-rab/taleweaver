@@ -34,10 +34,13 @@ export type CardView = {
   readonly legality: Legality;
   readonly rulings: readonly Ruling[];
   readonly references: readonly CardReferenceView[];
-  /** 既定のエディション。既定がなければ displayEdition が選んだもの。 */
-  readonly defaultEdition: CardEditionView;
-  /** 取り下げていないエディションの id を、id の順に並べる。 */
-  readonly editionIds: readonly CardEditionId[];
+  /** すべてのエディションを、id の順に並べる。ボードなどが id で参照し続けるので、取り下げたものも入れる。 */
+  readonly editions: readonly CardEditionView[];
+  /**
+   * エディションを選んでいないときに見せるもの。取得元が既定の印を付けたエディションの id で、
+   * 印のないカードもあるので、そのときは displayEdition が代わりを選ぶ。
+   */
+  readonly defaultEditionId: CardEditionId;
 };
 
 /**
@@ -60,7 +63,8 @@ export type CardEditionView = {
   readonly setId: CardSetId;
   readonly collectorNumber: CollectorNumber;
   readonly rarity: Rarity;
-  readonly isDefault: boolean;
+  /** 取得元から消えたか。 */
+  readonly withdrawn: boolean;
   readonly front: CardEditionFaceView;
   readonly back: CardEditionFaceView | null;
 };
@@ -154,7 +158,7 @@ type EditionToShow = {
 };
 
 /**
- * カードの defaultEdition に返すエディションを選ぶ。既定のないカードが取得元に実在するので、そのときは
+ * カードの defaultEditionId に返すエディションを選ぶ。既定のないカードが取得元に実在するので、そのときは
  * 取り下げていないエディションのうち id の最も小さいものを選ぶ。すべて取り下げていれば、取り下げたものから選ぶ。
  * id の順は登録した順とは限らない（同じ同期で作ったエディションは同じミリ秒の UUID v7 になる）が、毎回同じものを選べる。
  * エディションのないカードには undefined を返す。

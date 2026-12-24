@@ -35,5 +35,6 @@ export type AppType = ReturnType<typeof createApp>;
 export type { BoardId } from "../../domain/value-objects/board-id.js";
 export type { CanvasId } from "../../domain/value-objects/canvas-id.js";
 export type { CardCharacteristics } from "../../domain/value-objects/card-characteristics.js";
+export type { CardEditionId } from "../../domain/value-objects/card-edition-id.js";
 export type { CardId } from "../../domain/value-objects/card-id.js";
 export type { Brand } from "../../domain/value-objects/utils/brand.js";

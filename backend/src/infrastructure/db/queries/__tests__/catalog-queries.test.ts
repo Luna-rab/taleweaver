@@ -194,8 +194,8 @@ function view(c: Card, defaultEdition: CardEdition): CardView {
             { kind: ReferenceKind("TOKEN"), targetCardId: null },
           ]
         : [],
-    defaultEdition: editionView(defaultEdition),
-    editionIds: byId(c.editions.filter((e) => e.withdrawnAt === null)).map((e) => e.id),
+    editions: byId(c.editions).map(editionView),
+    defaultEditionId: defaultEdition.id,
   };
 }
 
@@ -226,7 +226,7 @@ function editionView(e: CardEdition) {
     setId: e.setId,
     collectorNumber: e.collectorNumber,
     rarity: e.rarity,
-    isDefault: e.isDefault,
+    withdrawn: e.withdrawnAt !== null,
     front: editionFaceView(e.front),
     back: e.back === null ? null : editionFaceView(e.back),
   };
@@ -314,17 +314,14 @@ describe("DrizzleCatalogQueries", () => {
       expect(await queries.findCard(aardvark.id)).toEqual(view(aardvark, aardvark.editions[0]!));
     });
 
-    it("既定がなければ、取り下げていないエディションのうち id の最も小さいものを返す", async () => {
+    it("既定がなければ、取り下げていないエディションのうち id の最も小さいものを既定として返す", async () => {
       const [first] = byId(gamma.editions.filter((e) => e.withdrawnAt === null));
 
       expect(await queries.findCard(gamma.id)).toEqual(view(gamma, first!));
     });
 
-    it("既定がなく、すべて取り下げていれば、id の最も小さいものを返し、editionIds は空にする", async () => {
-      const found = await queries.findCard(delta.id);
-
-      expect(found?.defaultEdition.id).toBe(byId(delta.editions)[0]!.id);
-      expect(found?.editionIds).toEqual([]);
+    it("既定がなく、すべて取り下げていれば、id の最も小さいものを既定として返す", async () => {
+      expect(await queries.findCard(delta.id)).toEqual(view(delta, byId(delta.editions)[0]!));
     });
 
     it("無いカードは null を返す", async () => {

@@ -39,6 +39,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { CardPrint } from "@/domain/value-objects/card-print";
 import {
   TILE_NAME_TEXT,
   TILE_SIZES,
@@ -62,12 +63,12 @@ import { SearchFilterChips } from "@/features/catalog/components/search-filter/c
 import { SearchFilterCount } from "@/features/catalog/components/search-filter/clear";
 import { useRetryCatalog } from "@/features/catalog/use-card";
 import {
-  type CardSearchResult,
   useCardSearch,
   useCardSearchFilter,
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
 import { CARD_SORTS, type CardSort, PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
+import type { Card } from "@/infrastructure/http/catalog";
 import { useMeasured } from "@/lib/use-measured";
 
 type TileProps = {
@@ -88,6 +89,12 @@ const PANEL_BOX = { right: 16, top: 16, width: 336, height: null };
 const PANEL_MIN_SIZE = { ...DEFAULT_MIN_SIZE, width: PANEL_BOX.width };
 /** 絞り込みのパネルは、このパネルの左隣に 8px 空けて並べる。 */
 const FILTER_BOX = { ...PANEL_BOX, right: PANEL_BOX.right + PANEL_BOX.width + 8 };
+
+/** パネルのカードは、既定のエディションで見せて置く。 */
+const defaultPrint = (card: Card): CardPrint => ({
+  cardId: card.id,
+  editionId: card.defaultEditionId,
+});
 
 /** 結果を囲む要素の幅のうち、タイルを並べない左右の余白（p-3 から、タイルの列の -mx-1 を引いた分）。 */
 const RESULTS_INSET = 16;
@@ -125,7 +132,12 @@ export function AddCardPanel() {
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
   const focusInput = () => input.current!.focus({ preventScroll: true });
   return (
-    <CardSearch limit={24} mode="infinite" sort={sort} onSelect={placeCard}>
+    <CardSearch
+      limit={24}
+      mode="infinite"
+      sort={sort}
+      onSelect={(card) => placeCard(defaultPrint(card))}
+    >
       {!open && (
         <AddCardOpener
           onClick={() => {
@@ -599,9 +611,10 @@ function Tile({
   previewable,
   onCarryStart,
   panel,
-}: { card: CardSearchResult["items"][number]; size: TileSize } & TileProps) {
+}: { card: Card; size: TileSize } & TileProps) {
   const trigger = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
+  const print = defaultPrint(card);
   // 大きな画像は、横はパネルの外に、縦はこのタイルにそろえる。タイルの横に出すと、ほかの列を覆うため
   const anchor = {
     getBoundingClientRect: () => {
@@ -617,7 +630,7 @@ function Tile({
       // 矢印キーで選ぶと、Base UI は scrollIntoView({ block: "nearest" }) でタイルがぎりぎり見えるまでしか
       // スクロールしない。下に scroll-margin を取り、最後の行を選んだときに下の読み足しの目印まで見せる
       className="group/tile flex min-w-0 scroll-mt-3 scroll-mb-16 cursor-pointer rounded-lg p-1 outline-none"
-      onPointerDown={(event) => onCarryStart(card.id, event)}
+      onPointerDown={(event) => onCarryStart(print, event)}
     >
       {/* マウスのボタンか Enter を押している間は中身を縮め、離すと戻す */}
       <div className="flex w-full flex-col items-center gap-1 transition-transform duration-100 ease-out group-active/tile:scale-95 in-data-enter-held:group-data-highlighted/tile:scale-95 motion-reduce:transition-none">
@@ -629,7 +642,7 @@ function Tile({
             render={<div ref={trigger} className="w-full" />}
           >
             <CardImage
-              cardId={card.id}
+              {...print}
               // 選んでいるカードは、キャンバスで選んだものと同じ青の縁と、白いすき間で囲む
               className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-selection group-data-highlighted/tile:ring-offset-2"
             />
@@ -642,7 +655,7 @@ function Tile({
             // 大きな画像だけを出す。押せるものはないので、ポインターを通してキャンバスの操作を妨げない
             className="pointer-events-none w-90 bg-transparent p-0 shadow-none ring-0"
           >
-            <CardImage cardId={card.id} className="aspect-5/7 w-full rounded-xl shadow-xl" />
+            <CardImage {...print} className="aspect-5/7 w-full rounded-xl shadow-xl" />
           </HoverCardContent>
         </HoverCard>
         {/* 太さは変えない。字の幅が変わり、文字が揺れるため */}

@@ -1,3 +1,4 @@
+import { CardEditionId } from "@/domain/value-objects/card-edition-id";
 import { CardId } from "@/domain/value-objects/card-id";
 import type { CardSide } from "@/domain/value-objects/card-side";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
@@ -41,6 +42,7 @@ export const card = (
   id: id(name),
   kind: "card",
   cardId: CardId(`card-${name}`),
+  editionId: CardEditionId(`edition-${name}`),
   position: { x, y },
   z,
   count,
