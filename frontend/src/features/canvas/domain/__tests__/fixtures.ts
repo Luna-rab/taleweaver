@@ -1,4 +1,5 @@
 import { CardId } from "@/domain/value-objects/card-id";
+import type { CardSide } from "@/domain/value-objects/card-side";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { interpretCanvas } from "@/features/canvas/domain/canvas/canvas";
 import type { CardCatalog, CatalogCard } from "@/features/canvas/domain/catalog-card";
@@ -26,8 +27,16 @@ export const card = (
     y = 0,
     z = 0,
     count = 1,
+    side = "front",
     frame = null,
-  }: { x?: number; y?: number; z?: number; count?: number; frame?: string | null } = {},
+  }: {
+    x?: number;
+    y?: number;
+    z?: number;
+    count?: number;
+    side?: CardSide;
+    frame?: string | null;
+  } = {},
 ): RawCard => ({
   id: id(name),
   kind: "card",
@@ -35,6 +44,7 @@ export const card = (
   position: { x, y },
   z,
   count,
+  side,
   frame: frame === null ? null : id(frame),
 });
 

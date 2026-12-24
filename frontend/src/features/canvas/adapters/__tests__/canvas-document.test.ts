@@ -19,6 +19,7 @@ const card = (id: string, x = 0, y = 0, z = 0): RawCard => ({
   position: { x, y },
   z,
   count: 1,
+  side: "front",
   frame: null,
 });
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { CardId } from "@/domain/value-objects/card-id";
+import { CARD_SIDES } from "@/domain/value-objects/card-side";
 import { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import {
   DEFAULT_FRAME_SETTINGS,
@@ -29,6 +30,7 @@ const objectFields = z.discriminatedUnion("kind", [
     z: stackOrder,
     cardId: z.string().transform(CardId),
     count: z.number().int().min(1),
+    side: z.enum(CARD_SIDES),
     frame: objectId.nullable(),
   }),
   z.object({

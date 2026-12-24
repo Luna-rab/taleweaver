@@ -79,7 +79,8 @@
     "copy": "コピー",
     "paste": "貼り付け",
     "removeCard": "1 枚減らす",
-    "addCard": "1 枚増やす"
+    "addCard": "1 枚増やす",
+    "flipCard": "裏返す"
   },
   "frame": {
     "defaultName": "フレーム",

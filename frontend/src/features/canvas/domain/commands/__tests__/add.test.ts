@@ -21,6 +21,7 @@ test("カードを足すと、中心を指定した位置に合わせ、書く�
       position: { x: 100 - CARD_WIDTH / 2 + 24, y: 100 - CARD_HEIGHT / 2 + 24 },
       z: 4,
       count: 1,
+      side: "front",
       frame: null,
     },
   ]);

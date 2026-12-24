@@ -31,6 +31,7 @@ export function addCard(
       // 重なり順は place がいちばん上に決め直す
       z: 0,
       count: 1,
+      side: "front",
       frame: null,
     },
   ]);

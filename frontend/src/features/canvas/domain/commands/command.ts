@@ -4,6 +4,7 @@ import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
 import { addCard, addFrame, paste } from "@/features/canvas/domain/commands/add";
 import { changeCount } from "@/features/canvas/domain/commands/count";
 import { addStroke, addText, editText } from "@/features/canvas/domain/commands/drawing";
+import { flipCard } from "@/features/canvas/domain/commands/flip";
 import {
   recolorFrame,
   renameFrame,
@@ -58,6 +59,7 @@ export type Command =
       readonly locked: ReadonlySet<CanvasObjectId>;
     }
   | { readonly kind: "change-count"; readonly id: CanvasObjectId; readonly by: 1 | -1 }
+  | { readonly kind: "flip-card"; readonly id: CanvasObjectId }
   | { readonly kind: "remove"; readonly ids: readonly CanvasObjectId[] }
   | {
       readonly kind: "add-stroke";
@@ -116,6 +118,8 @@ export function decide(raw: RawCanvas, catalog: CardCatalog, command: Command): 
       return drop(raw, catalog, command.dragged, command.point, command.locked);
     case "change-count":
       return changeCount(raw, command.id, command.by);
+    case "flip-card":
+      return flipCard(raw, command.id);
     case "remove":
       return remove(raw, catalog, command.ids);
     case "add-stroke":
