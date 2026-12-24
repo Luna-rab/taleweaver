@@ -39,10 +39,11 @@ export function CardDetails({
   const [selected, setSelected] = useState(side);
   if (card === null) return <p className="text-sm">{t("cardSearch.missingCard")}</p>;
   const { characteristics } = card[selected] ?? card.front;
+  const { name, effect } = characteristics;
 
   return (
-    <div className="@container text-sm text-foreground">
-      {/* タブ・画像・文を上から積む。文が読める幅が残るまで広げたら、画像を左に固定し、右でタブと文を読ませる */}
+    <div className="@container flex flex-col gap-4 text-sm text-foreground">
+      {/* 幅があれば、画像の右にタブと数値を並べる。文は長いので、幅によらず画像の下に全幅で出す */}
       <Tabs
         value={selected}
         onValueChange={setSelected}
@@ -61,31 +62,37 @@ export function CardDetails({
         <CardImage
           {...print}
           side={selected}
-          className="mb-4 aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10 @xl:sticky @xl:top-3 @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:mb-0 @xl:self-start"
+          className="mb-4 aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10 @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:mb-0"
         />
-        <div className="flex min-w-0 flex-col gap-4 @xl:col-start-2">
-          {card.back === null ? (
+        {card.back === null ? (
+          <Characteristics {...characteristics} />
+        ) : (
+          <TabsContent value={selected} className="min-w-0 @xl:col-start-2">
             <Characteristics {...characteristics} />
-          ) : (
-            <TabsContent value={selected}>
-              <Characteristics {...characteristics} />
-            </TabsContent>
-          )}
-          <Restrictions legality={card.legality} />
-          <References references={card.references} onOpen={onOpen} />
-          <Rulings rulings={card.rulings} name={card.front.characteristics.name} />
-        </div>
+          </TabsContent>
+        )}
       </Tabs>
+      <div className="flex flex-col gap-4 empty:hidden @xl:mx-3">
+        {effect !== null && (
+          <div className="border-t border-border pt-4">
+            <RulesText text={effect} name={name} />
+          </div>
+        )}
+        <Restrictions legality={card.legality} />
+        <References references={card.references} onOpen={onOpen} />
+        <Rulings rulings={card.rulings} name={card.front.characteristics.name} />
+      </div>
     </div>
   );
 }
 
+/** ルールテキストのほかの特性。 */
 function Characteristics(characteristics: CardCharacteristics) {
-  const { name, elements, types, effect } = characteristics;
+  const { name, elements, types } = characteristics;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <h3 className="text-lg leading-snug font-semibold">{name}</h3>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-col gap-1.5 text-base leading-snug font-semibold">
+        <h3 className="text-xl leading-snug">{name}</h3>
         <p className="flex items-center gap-1.5">
           {types.map((type) => (
             <Icon key={type} src={typeIcon(type)} />
@@ -102,7 +109,6 @@ function Characteristics(characteristics: CardCharacteristics) {
         </ul>
       </div>
       <Stats {...characteristics} />
-      {effect !== null && <RulesText text={effect} name={name} />}
     </div>
   );
 }
@@ -116,7 +122,8 @@ function Icon({ src, className }: { src: string | null; className?: string }) {
 /** カードの数値を、何の数字か分かるようアイコンと名前を付けて並べる。値のないものは出さない。 */
 function Stats({ cost, level, power, life, durability, speed }: CardCharacteristics) {
   return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-y border-border py-3 empty:hidden">
+    // 縦に積むときは、すぐ下にルールテキストの区切り線が来るので、下の線を引かない
+    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-t border-border pt-3 empty:hidden @xl:border-b @xl:pb-3">
       {cost.type !== "none" && (
         // 種類は、カードと同じく玉の色で示す
         <Stat name={FIELD_NAMES.cost} value={cost.value}>

@@ -19,9 +19,9 @@ const PANEL_ID = "card-details";
 /**
  * 初めは左上に置く。右には「カードを追加」と絞り込みのパネルが並ぶため。right は右端からの距離なので、
  * 画面より大きい値にして左端まで寄せる。上は左の一覧を開くボタンを、下は拡大縮小のボタンを避ける。
- * 画像の右に文が並ぶ幅と、画像の全体が収まる高さにする。画面が狭ければ幅が縮み、画像の下に文が並ぶ。
+ * 画像の右に数値が並ぶ幅と、画像の下にルールテキストが見える高さにする。画面が狭ければ幅が縮み、すべて縦に並ぶ。
  */
-const PANEL_BOX: PanelBox = { right: 10_000, top: 64, width: 688, height: 490 };
+const PANEL_BOX: PanelBox = { right: 10_000, top: 64, width: 688, height: 608 };
 
 /** カードの画像がちょうど収まる幅。 */
 const PANEL_MIN_SIZE: Size = { ...DEFAULT_MIN_SIZE, width: 336 };
