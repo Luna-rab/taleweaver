@@ -89,7 +89,7 @@ export type CardFilter = {
   readonly class?: Choice<CardClass>;
   readonly type?: Choice<CardType>;
   readonly subtype?: Choice<string>;
-  readonly costType?: readonly CostType[];
+  readonly costType?: CostType;
   readonly cost?: Range;
   /** コストが X のカードに絞る。cost の範囲より優先する。 */
   readonly costX?: boolean;
@@ -97,7 +97,7 @@ export type CardFilter = {
   readonly life?: Range;
   readonly power?: Range;
   readonly durability?: Range;
-  readonly speed?: readonly CardSpeed[];
+  readonly speed?: CardSpeed;
   /** セットの略号。 */
   readonly set?: readonly string[];
   readonly rarity?: readonly number[];
@@ -112,8 +112,25 @@ export const PHRASE_LENGTH = 100;
 
 type CardListQuery = InferRequestType<typeof backend.cards.$get>["query"];
 
-/** ページのほかの、カードの一覧の問い合わせ。 */
-export type CardFilterQuery = Omit<CardListQuery, "limit" | "offset">;
+/** 条件だけの、カードの一覧の問い合わせ。 */
+export type CardFilterQuery = Omit<CardListQuery, "limit" | "offset" | "sort">;
+
+/**
+ * カードの一覧の並べ方。似ている順に並べる問い合わせ（isSortedByMatch）では使われない。
+ * コストの順は、コストの種類ごとにまとめた中を値の順に並べる。
+ */
+export type CardSort = NonNullable<CardListQuery["sort"]>;
+
+/** 選べる並べ方。画面に出す順に並べる。 */
+export const CARD_SORTS = keysOf({
+  nameAsc: true,
+  nameDesc: true,
+  costAsc: true,
+  costDesc: true,
+} satisfies Record<CardSort, true>);
+
+/** backend が、並べ方によらず似ている順に並べる問い合わせか。 */
+export const isSortedByMatch = ({ name }: CardFilterQuery): boolean => name !== undefined;
 
 /** 条件を一覧の問い合わせにする。空の条件は載せない。 */
 export function toFilterQuery(filter: CardFilter): CardFilterQuery {
@@ -124,13 +141,13 @@ export function toFilterQuery(filter: CardFilter): CardFilterQuery {
     ["class", choice(filter.class)],
     ["type", choice(filter.type)],
     ["subtype", choice(filter.subtype)],
-    ["costType", anyOf(filter.costType)],
+    ["costType", filter.costType],
     ["cost", filter.costX ? "X" : range(filter.cost)],
     ["level", range(filter.level)],
     ["life", range(filter.life)],
     ["power", range(filter.power)],
     ["durability", range(filter.durability)],
-    ["speed", anyOf(filter.speed)],
+    ["speed", filter.speed],
     ["set", anyOf(filter.set)],
     ["rarity", anyOf(filter.rarity?.map(String))],
     ["illustrator", phrase(filter.illustrator)],

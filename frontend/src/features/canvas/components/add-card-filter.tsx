@@ -1,10 +1,11 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { SearchIcon } from "lucide-react";
-import { Fragment, type ReactNode, useId } from "react";
+import { cn } from "cn";
+import { ChevronDownIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LoadingRegion } from "@/components/loading";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
 import {
   Combobox,
   ComboboxChip,
@@ -21,12 +22,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { elementIcon, typeIcon } from "@/features/catalog/appearance/card-filter-icons";
+import { COST_X_NAME, FIELD_NAMES } from "@/features/catalog/appearance/card-filter-names";
 import {
   type MatchField,
   SearchFilterChoice,
   type SearchFilterChoiceProps,
   SearchFilterMatch,
+  SearchFilterPick,
+  type SearchFilterPickProps,
 } from "@/features/catalog/components/search-filter/choice";
 import { SearchFilterIllustrator } from "@/features/catalog/components/search-filter/illustrator";
 import {
@@ -35,6 +42,22 @@ import {
   type SearchFilterRangeField,
 } from "@/features/catalog/components/search-filter/range";
 import { SearchFilterText } from "@/features/catalog/components/search-filter/text";
+
+/** 見出しと入力の 1 行。見出しの列は、いちばん長い見出し（Rules text など）が 1 行に収まる幅にする。 */
+const ROW = "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2";
+
+/** 押して選ぶボタン。選ぶと黒く塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
+const PICK =
+  "px-1.5 text-xs text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background";
+
+/** 候補の値から、アイコンの URL を引く。アイコンのない候補は null。 */
+type ItemToIcon = (item: string) => string | null;
+
+/** 候補の前にアイコンを出す欄。 */
+const ITEM_ICONS: Partial<Record<MatchField, ItemToIcon>> = {
+  element: elementIcon,
+  type: typeIcon,
+};
 
 /**
  * 「カードを追加」の、名前のほかの条件の欄。カードの効果に関わる欄（効果文・特徴・数・コストの種類と速さ）を先に、
@@ -45,7 +68,7 @@ export function AddCardFilterFields() {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col divide-y divide-border text-sm *:py-4 *:first:pt-0 *:last:pb-0">
-      <Field label={t("cardFilter.field.text")}>
+      <Field label={FIELD_NAMES.text}>
         {(id) => (
           <SearchFilterText id={id} placeholder={t("cardFilter.textExample")} render={<Input />} />
         )}
@@ -53,35 +76,43 @@ export function AddCardFilterFields() {
       <Section>
         {(["element", "class", "type", "subtype"] as const).map((field) => (
           <SearchFilterChoice key={field} field={field}>
-            {(choice) => <ChoiceField {...choice} aside={<MatchToggle field={field} />} />}
+            {(choice) => (
+              <ChoiceField
+                {...choice}
+                itemToIcon={ITEM_ICONS[field]}
+                end={<MatchToggle field={field} />}
+              />
+            )}
           </SearchFilterChoice>
         ))}
       </Section>
-      {/* 見出し・下限・区切り・上限の 4 列を、左右に 2 組。見出しの列は、言語ごとにいちばん長い見出しの幅になる */}
-      <div className="grid grid-cols-[repeat(2,auto_1fr_auto_1fr)] gap-x-1 gap-y-2 *:even:pl-3">
-        <RangeField field="cost" />
-        <label className="col-span-4 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <SearchFilterCostX>{(check) => <Checkbox {...check} />}</SearchFilterCostX>
-          {t("cardFilter.costX")}
-        </label>
+      <Section>
+        <RangeField field="cost">
+          <SearchFilterCostX>
+            {(toggle) => (
+              <Toggle {...toggle} variant="outline" size="sm" className={cn(PICK, "w-full")}>
+                {COST_X_NAME}
+              </Toggle>
+            )}
+          </SearchFilterCostX>
+        </RangeField>
         {(["level", "life", "power", "durability"] as const).map((field) => (
           <RangeField key={field} field={field} />
         ))}
-      </div>
+      </Section>
       <Section>
         {(["costType", "speed"] as const).map((field) => (
-          <SearchFilterChoice key={field} field={field}>
-            {(choice) => <PickField {...choice} />}
-          </SearchFilterChoice>
+          <SearchFilterPick key={field} field={field}>
+            {(pick) => <PickField {...pick} />}
+          </SearchFilterPick>
         ))}
       </Section>
       <Section>
-        <SearchFilterChoice field="set">
-          {(choice) => <ChoiceField {...choice} />}
-        </SearchFilterChoice>
-        <SearchFilterChoice field="rarity">
-          {(choice) => <PickField {...choice} />}
-        </SearchFilterChoice>
+        {(["set", "rarity"] as const).map((field) => (
+          <SearchFilterChoice key={field} field={field}>
+            {(choice) => <ChoiceField {...choice} />}
+          </SearchFilterChoice>
+        ))}
         <IllustratorField />
       </Section>
     </div>
@@ -91,10 +122,10 @@ export function AddCardFilterFields() {
 /** 選択肢を読み終えるまで、AddCardFilterFields と同じ並びで、見出しと欄の代わりに出す。 */
 export function AddCardFilterFieldsSkeleton() {
   return (
-    <LoadingRegion className="flex flex-col gap-4">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="flex flex-col gap-1.5">
-          <Skeleton className="h-4 w-20" />
+    <LoadingRegion className="flex flex-col gap-3.5">
+      {Array.from({ length: 10 }, (_, i) => (
+        <div key={i} className={cn(ROW, "items-center")}>
+          <Skeleton className="h-4 w-16" />
           <Skeleton className="h-8 w-full" />
         </div>
       ))}
@@ -103,13 +134,12 @@ export function AddCardFilterFieldsSkeleton() {
 }
 
 function Section({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3">{children}</div>;
+  return <div className="flex flex-col gap-3.5">{children}</div>;
 }
 
 function IllustratorField() {
-  const { t } = useTranslation();
   return (
-    <Field label={t("cardFilter.field.illustrator")}>
+    <Field label={FIELD_NAMES.illustrator}>
       {(id) => (
         <SearchFilterIllustrator>
           {(suggest) => (
@@ -140,105 +170,115 @@ function IllustratorField() {
   );
 }
 
-/** 見出しと、その欄の入力。children には、見出しと結び付ける id を渡す。 */
-function Field({
-  label,
-  aside,
-  children,
-}: {
-  label: string;
-  /** 見出しの右に置くもの（AND と OR の切り替えなど）。 */
-  aside?: ReactNode;
-  children: (id: string) => ReactNode;
-}) {
+/** 見出しを左、入力を右に置いた 1 行。children には、見出しと結び付ける id を渡す。 */
+function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-          {label}
-        </Label>
-        {aside}
-      </div>
+    // 値が折り返して入力が高くなっても、見出しは 1 行目の文字にそろえる
+    <div className={cn(ROW, "items-baseline")}>
+      <Label htmlFor={id} className="text-xs font-medium text-neutral-800">
+        {label}
+      </Label>
       {children(id)}
     </div>
   );
 }
 
-/** 選んだ値をすべて持つ（AND）か、どれかを持つ（OR）かの切り替え。見出しより目立たない形にする。 */
+/**
+ * 選んだ値をすべて持つ（AND）か、どれかを持つ（OR）か。今の方だけを出し、押すと入れ替わる。
+ * 入れ替えても大きさが変わらないよう、幅を AND に合わせて決める。
+ */
 function MatchToggle({ field }: { field: MatchField }) {
+  const { t } = useTranslation();
   return (
     <SearchFilterMatch field={field}>
-      {(root) => (
-        <ToggleGroup className="gap-0 rounded-md bg-muted p-0.5" {...root}>
-          {(
-            [
-              ["all", "AND"],
-              ["any", "OR"],
-            ] as const
-          ).map(([value, label]) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              // 薄い溝の中で、選んでいる方だけを白く浮かせる
-              className="h-5 min-w-9 rounded-[5px] px-1.5 text-[0.6875rem] text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
-            >
-              {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+      {({ all, toggle }) => (
+        <Tooltip>
+          <TooltipTrigger
+            // 同じボタンが 4 つ並ぶので、読み上げではどの欄のものかと今の方も伝える
+            aria-label={t("cardFilter.matchOf", {
+              field: FIELD_NAMES[field],
+              match: all ? "AND" : "OR",
+            })}
+            render={
+              <Button
+                variant="outline"
+                size="xs"
+                className="w-10 px-0 text-[0.6875rem] shadow-xs"
+                onClick={toggle}
+              />
+            }
+          >
+            {all ? "AND" : "OR"}
+          </TooltipTrigger>
+          <TooltipContent>{t("cardFilter.match")}</TooltipContent>
+        </Tooltip>
       )}
     </SearchFilterMatch>
   );
 }
 
-/**
- * 打って絞った候補から選ぶ欄。選んだ値は欄の中にチップで並べ、右端の × で全部外す。
- * AND と OR を切り替えられる欄は、チップのあいだに今の当て方を書き、切り替えた結果を値の並びで読めるようにする。
- */
+/** 打って絞った候補から選ぶ欄。選んだ値は欄の中にチップで並べ、右端の × で全部外す。end は、さらに右に置く。 */
 function ChoiceField({
   label,
   valueToLabel,
-  all,
-  aside,
+  itemToIcon,
+  end,
   ...root
-}: SearchFilterChoiceProps & { aside?: ReactNode }) {
+}: SearchFilterChoiceProps & { itemToIcon?: ItemToIcon; end?: ReactNode }) {
   const { t } = useTranslation();
   const anchor = useComboboxAnchor();
+  const empty = root.value.length === 0;
   return (
-    <Field label={label} aside={aside}>
+    <Field label={label}>
       {(id) => (
         <Combobox multiple autoHighlight {...root}>
-          <ComboboxChips ref={anchor}>
-            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <ComboboxValue>
-              {(values: string[]) => (
-                <>
-                  {values.map((v, i) => (
-                    <Fragment key={v}>
-                      {all !== undefined && i > 0 && (
-                        <span className="text-[0.625rem] font-medium text-muted-foreground">
-                          {all ? "AND" : "OR"}
-                        </span>
-                      )}
-                      <ComboboxChip>{valueToLabel(v)}</ComboboxChip>
-                    </Fragment>
-                  ))}
-                  <ComboboxChipsInput id={id} aria-label={label} />
-                </>
+          {/* 上下は、既定の余白（4px）では高さ 24px のボタンが入ると欄が 32px を超える。
+              右は、値を選ぶと既定の余白が変わり、右端のボタンが動くので固定する */}
+          <ComboboxChips ref={anchor} className="flex-nowrap items-start py-[3px] pr-1">
+            {/* 値だけを折り返し、右のボタンは 1 行目に留める */}
+            <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-1">
+              <ComboboxValue>
+                {(values: string[]) =>
+                  values.map((v) => <ComboboxChip key={v}>{valueToLabel(v)}</ComboboxChip>)
+                }
+              </ComboboxValue>
+              <ComboboxChipsInput
+                id={id}
+                aria-label={label}
+                // 空白 1 つは、打っていないことを :placeholder-shown で見分けるため
+                placeholder={empty ? t("cardFilter.any") : " "}
+                // 選んだ後は、打つまで場所を取らない（-ml-1 は gap の分）。取ると、値で埋まった行の下に空の行ができる
+                className={
+                  empty
+                    ? undefined
+                    : "-ml-1 min-w-0 indent-1 not-placeholder-shown:ml-0 not-placeholder-shown:min-w-16"
+                }
+              />
+            </div>
+            <div className="flex h-6 shrink-0 items-center gap-0.5">
+              {empty ? (
+                <ChevronDownIcon
+                  aria-hidden
+                  className="pointer-events-none mx-1 size-4 text-muted-foreground"
+                />
+              ) : (
+                <ComboboxClear
+                  aria-label={t("cardFilter.clear", { field: label })}
+                  className="text-muted-foreground"
+                />
               )}
-            </ComboboxValue>
-            <ComboboxClear
-              aria-label={t("cardFilter.clear", { field: label })}
-              className="ml-auto text-muted-foreground"
-            />
+              {end}
+            </div>
           </ComboboxChips>
-          <ComboboxContent anchor={anchor}>
+          {/* 長い候補（セットの名前）も 1 行で出すよう、欄より広がるのを許す。画面に入りきらない分は省く */}
+          <ComboboxContent anchor={anchor} className="w-auto">
             <ComboboxEmpty>{t("cardSearch.notFound")}</ComboboxEmpty>
             <ComboboxList>
               {(v: string) => (
                 <ComboboxItem key={v} value={v}>
-                  {root.itemToStringLabel(v)}
+                  {itemToIcon && <ItemIcon src={itemToIcon(v)} />}
+                  <span className="truncate">{root.itemToStringLabel(v)}</span>
                 </ComboboxItem>
               )}
             </ComboboxList>
@@ -249,19 +289,27 @@ function ChoiceField({
   );
 }
 
-/** 選択肢が少ない欄（コストの種類・速さ・レアリティ）を、全部並べて押して選ぶ。選んだ項目は濃い枠と薄い地で示す。 */
+/** 候補の前のアイコン。ない候補も同じ幅を空け、名前の左端をそろえる。名前が隣にあるので読み上げない。 */
+function ItemIcon({ src }: { src: string | null }) {
+  return (
+    <span className="size-5 shrink-0">
+      {src !== null && <img src={src} alt="" className="size-full object-contain" />}
+    </span>
+  );
+}
+
+/** 1 つだけ選ぶ欄。選択肢を全部並べ、押して選ぶ。選んだ項目は黒く塗り、もう一度押すと外れる。 */
 function PickField({
   label,
   items,
   value,
   onValueChange,
   itemToStringLabel,
-}: SearchFilterChoiceProps) {
+}: SearchFilterPickProps) {
   return (
     <Field label={label}>
       {() => (
         <ToggleGroup
-          multiple
           variant="outline"
           size="sm"
           spacing={1}
@@ -271,11 +319,7 @@ function PickField({
           onValueChange={onValueChange}
         >
           {items.map((item) => (
-            <ToggleGroupItem
-              key={item}
-              value={item}
-              className="min-w-10 text-muted-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
-            >
+            <ToggleGroupItem key={item} value={item} className={cn(PICK, "min-w-10")}>
               {itemToStringLabel(item)}
             </ToggleGroupItem>
           ))}
@@ -285,30 +329,20 @@ function PickField({
   );
 }
 
-/** 下限と上限を打つ欄。縦を詰めるため、見出しは左に置く。2 列に並べても欄の縦がそろうよう、親の格子の 4 列に載せる。 */
-function RangeField({ field }: { field: SearchFilterRangeField }) {
+/** 下限と上限を打つ欄。children は右端に置く。ない行も同じ幅を空け、欄の縦をそろえる。 */
+function RangeField({ field, children }: { field: SearchFilterRangeField; children?: ReactNode }) {
   const { t } = useTranslation();
-  const id = useId();
-  const input = <Input className="h-7 min-w-0 px-1 text-center text-sm tabular-nums" />;
+  const input = <Input className="h-7 px-1 text-center text-sm tabular-nums" />;
   return (
-    <div className="col-span-4 grid grid-cols-subgrid items-center">
-      <Label htmlFor={id} className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-        {t(`cardFilter.field.${field}`)}
-      </Label>
-      <SearchFilterRange
-        field={field}
-        side="min"
-        id={id}
-        placeholder={t("cardFilter.min")}
-        render={input}
-      />
-      <span className="text-xs text-muted-foreground">{t("cardFilter.rangeSeparator")}</span>
-      <SearchFilterRange
-        field={field}
-        side="max"
-        placeholder={t("cardFilter.max")}
-        render={input}
-      />
-    </div>
+    <Field label={FIELD_NAMES[field]}>
+      {(id) => (
+        <div className="flex items-center gap-1.5">
+          <SearchFilterRange field={field} side="min" id={id} render={input} />
+          <span className="text-xs text-muted-foreground">{t("cardFilter.rangeSeparator")}</span>
+          <SearchFilterRange field={field} side="max" render={input} />
+          <div className="w-14 shrink-0">{children}</div>
+        </div>
+      )}
+    </Field>
   );
 }

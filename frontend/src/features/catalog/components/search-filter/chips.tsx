@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  type CardFilterField,
   costTypeName,
+  FIELD_NAMES,
   rarityName,
   titleCase,
 } from "@/features/catalog/appearance/card-filter-names";
@@ -21,7 +23,7 @@ import {
 export type SearchFilterChip = {
   /** 条件の欄の名前。key に使える。 */
   field: string;
-  /** 欄の見出し（例: 属性）。 */
+  /** 欄の見出し（例: Element）。 */
   label: string;
   /** 値の短い文（例: Fire OR Water）。AND と OR を切り替えられる欄はそのどちらかで、ほかは / で区切る。 */
   text: string;
@@ -45,7 +47,7 @@ export function SearchFilterChips({
   const { filter, change } = useCardSearchFilter();
   const chips = describeFilter(filter, t).map(({ field, text }) => ({
     field,
-    label: t(`cardFilter.field.${field}`),
+    label: FIELD_NAMES[field],
     text,
     remove: () => change({ [field]: undefined, ...(field === "cost" ? { costX: undefined } : {}) }),
   }));
@@ -56,8 +58,6 @@ export function SearchFilterChips({
     props: mergeProps<"div">({ children: chips.map((chip) => children(chip)) }, props),
   });
 }
-
-type Field = Exclude<keyof CardFilter, "costX">;
 
 const describeChoice = <T extends string>(c: Choice<T> | undefined, name: (v: T) => string) =>
   c!.values.map(name).join(c!.all ? " AND " : " OR ");
@@ -77,20 +77,20 @@ function describeRange(r: Range | undefined, t: TFunction): string {
 }
 
 // 付いている条件だけを呼ぶので、値は空でない
-const DESCRIBE: Record<Field, (filter: CardFilter, t: TFunction) => string> = {
+const DESCRIBE: Record<CardFilterField, (filter: CardFilter, t: TFunction) => string> = {
   name: (f) => f.name!.trim(),
   text: (f) => f.text!.trim(),
   element: (f) => describeChoice(f.element, titleCase),
   class: (f) => describeChoice(f.class, titleCase),
   type: (f) => describeChoice(f.type, titleCase),
   subtype: (f) => describeChoice(f.subtype, titleCase),
-  costType: (f, t) => describeList(f.costType, (v) => costTypeName(v, t)),
+  costType: (f) => costTypeName(f.costType!),
   cost: (f, t) => (f.costX ? "X" : describeRange(f.cost, t)),
   level: (f, t) => describeRange(f.level, t),
   life: (f, t) => describeRange(f.life, t),
   power: (f, t) => describeRange(f.power, t),
   durability: (f, t) => describeRange(f.durability, t),
-  speed: (f) => describeList(f.speed, titleCase),
+  speed: (f) => titleCase(f.speed!),
   set: (f) => describeList(f.set, String),
   rarity: (f) => describeList(f.rarity, rarityName),
   illustrator: (f) => f.illustrator!.trim(),
@@ -101,7 +101,7 @@ const DESCRIBE: Record<Field, (filter: CardFilter, t: TFunction) => string> = {
  * チップと条件の数と問い合わせがずれないようにする。
  */
 function describeFilter(filter: CardFilter, t: TFunction) {
-  // toFilterQuery が載せる欄は、条件の欄（Field）だけ
-  const fields = Object.keys(toFilterQuery(filter)) as Field[];
+  // toFilterQuery が載せる欄は、条件の欄（CardFilterField）だけ
+  const fields = Object.keys(toFilterQuery(filter)) as CardFilterField[];
   return fields.map((field) => ({ field, text: DESCRIBE[field](filter, t) }));
 }

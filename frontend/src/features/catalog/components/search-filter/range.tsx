@@ -3,6 +3,7 @@ import { useRender } from "@base-ui/react/use-render";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FIELD_NAMES } from "@/features/catalog/appearance/card-filter-names";
 import { useCardSearchFilter } from "@/features/catalog/use-card-search";
 import { RANGE_DIGITS, type Range } from "@/infrastructure/http/card-filter";
 
@@ -36,7 +37,7 @@ export function SearchFilterRange({
     props: mergeProps<"input">(
       {
         "aria-label": t(side === "min" ? "cardFilter.minOf" : "cardFilter.maxOf", {
-          field: t(`cardFilter.field.${field}`),
+          field: FIELD_NAMES[field],
         }),
         inputMode: "numeric",
         value: range[side],
@@ -55,14 +56,14 @@ export function SearchFilterRange({
   });
 }
 
-/** SearchFilterCostX が children に渡す、Checkbox の Root の props。 */
+/** SearchFilterCostX が children に渡す、Toggle の props。 */
 export type SearchFilterCostXProps = {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
+  pressed: boolean;
+  onPressedChange: (pressed: boolean) => void;
 };
 
 /**
- * コストを X に絞る Checkbox の props を children に渡す。Checkbox の根は要素でないので、render ではなく props を渡す。
+ * コストを X に絞る Toggle の props を children に渡す。onPressedChange は素の要素が受けないので、render では差し替えない。
  * 絞っている間は、コストの範囲を使わない。止まらない。
  */
 export function SearchFilterCostX({
@@ -72,7 +73,7 @@ export function SearchFilterCostX({
 }) {
   const { filter, change } = useCardSearchFilter();
   return children({
-    checked: filter.costX ?? false,
-    onCheckedChange: (costX) => change({ costX }),
+    pressed: filter.costX ?? false,
+    onPressedChange: (costX) => change({ costX }),
   });
 }

@@ -18,8 +18,8 @@ test("値を選ぶと、待たずにどれかを持つ条件を付けて 1 ペ�
   fireEvent.click(await screen.findByRole("button", { name: "次へ" }));
   await screen.findByText("11〜20");
 
-  toggle("属性", "Fire");
-  toggle("属性", "Water");
+  toggle("Element", "Fire");
+  toggle("Element", "Water");
 
   await waitFor(() =>
     expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", element: "FIRE,WATER" }),
@@ -30,52 +30,61 @@ test("AND にすると、選んだ値ごとにキーを繰り返す。値を選�
   const sent = stubBackend();
   render(<FilterScreen />);
 
-  fireEvent.click(screen.getByRole("button", { name: "AND" }));
-  toggle("タイプ", "Ally");
-  toggle("タイプ", "Greater Boon");
+  fireEvent.click(screen.getByRole("button", { name: "OR" }));
+  toggle("Type", "Ally");
+  toggle("Type", "Greater Boon");
 
   await waitFor(() =>
     expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", type: ["ALLY", "GREATER BOON"] }),
   );
-  expect(screen.getByRole("group", { name: "タイプの当て方" })).toBeInTheDocument();
 });
 
-test("押している方をもう一度押しても、切り替わらない", () => {
-  stubBackend();
+test("AND からもう一度切り替えると、選んだ値を保って OR に戻る", async () => {
+  const sent = stubBackend();
   render(<FilterScreen />);
-
   fireEvent.click(screen.getByRole("button", { name: "OR" }));
+  toggle("Type", "Ally");
+  toggle("Type", "Greater Boon");
 
-  expect(screen.getByRole("button", { name: "OR" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "AND" }));
+
+  await waitFor(() =>
+    expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", type: "ALLY,GREATER BOON" }),
+  );
 });
 
 test("レアリティは略号で並べ、選んだ値を、押した順ではなく並べた順に数で探す", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  await screen.findByRole("group", { name: "レアリティ" });
+  await screen.findByRole("group", { name: "Rarity" });
 
-  toggle("レアリティ", "U");
-  toggle("レアリティ", "C");
+  toggle("Rarity", "U");
+  toggle("Rarity", "C");
 
   await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", rarity: "1,2" }));
 });
 
-test("速さは、選んだどれかで探す", async () => {
+test("速さは 1 つだけ選べ、別の値を選ぶと入れ替わり、もう一度押すと外れる", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
 
-  toggle("速さ", "Fast");
+  toggle("Speed", "Fast");
+  toggle("Speed", "Slow");
 
-  await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", speed: "fast" }));
+  await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", speed: "slow" }));
+
+  toggle("Speed", "Slow");
+
+  expect(screen.queryByLabelText("条件の数")).not.toBeInTheDocument();
 });
 
 test("サブタイプとセットは、読んだ選択肢を候補にし、セットは名前も添える", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  await screen.findByRole("group", { name: "サブタイプ" });
+  await screen.findByRole("group", { name: "Subtype" });
 
-  toggle("サブタイプ", "Dragon");
-  toggle("セット", "CBL — Cobalt");
+  toggle("Subtype", "Dragon");
+  toggle("Set", "CBL — Cobalt");
 
   await waitFor(() =>
     expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", subtype: "DRAGON", set: "CBL" }),
@@ -85,7 +94,7 @@ test("サブタイプとセットは、読んだ選択肢を候補にし、セ�
 test("セットは発売の新しい順に並べ、発売日のないセットは最後に置く", async () => {
   stubBackend();
   render(<FilterScreen />);
-  const sets = await screen.findByRole("group", { name: "セット" });
+  const sets = await screen.findByRole("group", { name: "Set" });
 
   expect(
     within(sets)

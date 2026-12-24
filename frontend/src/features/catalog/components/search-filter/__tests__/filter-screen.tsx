@@ -9,9 +9,10 @@ import { CardSearchNext, CardSearchRange } from "@/features/catalog/components/c
 import { SearchFilterChips } from "@/features/catalog/components/search-filter/chips";
 import {
   SearchFilterChoice,
-  type SearchFilterChoiceProps,
   SearchFilterMatch,
   type SearchFilterMatchProps,
+  SearchFilterPick,
+  type SearchFilterPickProps,
 } from "@/features/catalog/components/search-filter/choice";
 import {
   SearchFilterClear,
@@ -28,14 +29,18 @@ import { SearchFilterText } from "@/features/catalog/components/search-filter/te
 
 // search-filter/ の部品のテストが共有する画面。部品をすべて素の要素で組む。
 
-/** 値の並びを、押すと選び直すボタンで組む。Combobox の代わりに、部品が渡す props の約束だけを使う。 */
+/**
+ * 値の並びを、押すと選び直すボタンで組む。Combobox と ToggleGroup の代わりに、部品が渡す props の約束だけを使う。
+ * single なら 1 つだけ選ぶ。
+ */
 function ChoiceButtons({
   label,
   items,
   value,
   onValueChange,
   itemToStringLabel,
-}: SearchFilterChoiceProps) {
+  single = false,
+}: SearchFilterPickProps & { single?: boolean }) {
   return (
     <div role="group" aria-label={label}>
       {items.map((v) => (
@@ -44,7 +49,9 @@ function ChoiceButtons({
           type="button"
           aria-pressed={value.includes(v)}
           onClick={() =>
-            onValueChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])
+            onValueChange(
+              value.includes(v) ? value.filter((x) => x !== v) : [...(single ? [] : value), v],
+            )
           }
         >
           {itemToStringLabel(v)}
@@ -54,35 +61,20 @@ function ChoiceButtons({
   );
 }
 
-/** AND と OR を、押すと切り替わるボタンで組む。ToggleGroup の代わりに、部品が渡す props の約束だけを使う。 */
-function MatchButtons({ value, onValueChange, ...props }: SearchFilterMatchProps) {
+/** 今の方（AND か OR）を出し、押すと入れ替わるボタン。 */
+function MatchButton({ all, toggle }: SearchFilterMatchProps) {
   return (
-    <div role="group" {...props}>
-      {[
-        ["all", "AND"],
-        ["any", "OR"],
-      ].map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value.includes(v)}
-          onClick={() => onValueChange(value.includes(v) ? [] : [v])}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <button type="button" onClick={toggle}>
+      {all ? "AND" : "OR"}
+    </button>
   );
 }
 
-function Check({ label, checked, onCheckedChange }: { label: string } & SearchFilterCostXProps) {
+function CostXButton({ pressed, onPressedChange }: SearchFilterCostXProps) {
   return (
-    <input
-      type="checkbox"
-      aria-label={label}
-      checked={checked}
-      onChange={(e) => onCheckedChange(e.target.checked)}
-    />
+    <button type="button" aria-pressed={pressed} onClick={() => onPressedChange(!pressed)}>
+      X
+    </button>
   );
 }
 
@@ -95,11 +87,11 @@ export function FilterScreen() {
         <SearchFilterName />
         <SearchFilterText />
         <SearchFilterRange field="cost" side="min" />
-        <SearchFilterCostX>{(check) => <Check label="X" {...check} />}</SearchFilterCostX>
+        <SearchFilterCostX>{(x) => <CostXButton {...x} />}</SearchFilterCostX>
         <SearchFilterChoice field="element">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>
         <SearchFilterChoice field="type">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>
-        <SearchFilterMatch field="type">{(m) => <MatchButtons {...m} />}</SearchFilterMatch>
-        <SearchFilterChoice field="speed">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>
+        <SearchFilterMatch field="type">{(m) => <MatchButton {...m} />}</SearchFilterMatch>
+        <SearchFilterPick field="speed">{(p) => <ChoiceButtons {...p} single />}</SearchFilterPick>
         <SearchFilterCount aria-label="条件の数" />
         <Suspense fallback="条件を読み込み中">
           <SearchFilterChoice field="subtype">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>

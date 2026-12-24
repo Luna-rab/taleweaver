@@ -33,10 +33,6 @@
   "confirmDelete": {
     "title": "Delete “{{name}}”?"
   },
-  "sidePanel": {
-    "open": "Open panel",
-    "close": "Close panel"
-  },
   "board": {
     "empty": {
       "title": "No boards yet",
@@ -121,11 +117,27 @@
   },
   "cardSearch": {
     "addCard": "Add cards",
+    "close": "Close",
+    "closeFilter": "Close filters",
     "name": "Card name",
     "clearName": "Clear name",
     "filter": "Filters",
     "filterLabel": "Filters for cards",
     "clearAll": "Clear all",
+    "sort": "Sort by: {{sort}}",
+    "sorts": {
+      "nameAsc": "Name (A–Z)",
+      "nameDesc": "Name (Z–A)",
+      "costAsc": "Cost (low to high)",
+      "costDesc": "Cost (high to low)"
+    },
+    "sortByMatch": "Best match",
+    "tileSize": "Card size",
+    "tileSizes": {
+      "large": "Large cards",
+      "medium": "Medium cards",
+      "small": "Small cards"
+    },
     "notFound": "No results",
     "noResults": {
       "title": "No cards found",
@@ -136,35 +148,15 @@
     "missingCard": "Card not found"
   },
   "cardFilter": {
-    "field": {
-      "name": "Name",
-      "text": "Effect text",
-      "element": "Element",
-      "class": "Class",
-      "type": "Type",
-      "subtype": "Subtype",
-      "costType": "Cost type",
-      "cost": "Cost",
-      "level": "Level",
-      "life": "Life",
-      "power": "Power",
-      "durability": "Durability",
-      "speed": "Speed",
-      "set": "Set",
-      "rarity": "Rarity",
-      "illustrator": "Illustrator"
-    },
     "textExample": "e.g. can't attack",
-    "costX": "Cost is X",
-    "noCost": "None",
-    "min": "Min",
-    "max": "Max",
+    "any": "Any",
     "rangeSeparator": "–",
     "atLeast": "{{min}} or more",
     "atMost": "{{max}} or less",
     "minOf": "{{field}}: minimum",
     "maxOf": "{{field}}: maximum",
-    "matchOf": "{{field}}: match all or any",
+    "match": "Switch match type",
+    "matchOf": "{{field}} match type: {{match}}",
     "remove": "Remove filter: {{field}}",
     "clear": "Clear: {{field}}"
   }

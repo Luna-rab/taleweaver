@@ -18,6 +18,7 @@ import {
 } from "@/features/catalog/components/card-search-pages";
 import { SearchFilterName } from "@/features/catalog/components/search-filter/name";
 import { type CardSearchMode, useCardSearch } from "@/features/catalog/use-card-search";
+import type { CardSort } from "@/infrastructure/http/card-filter";
 
 /** backend の代わりに、総数 total 枚のうち、問い合わせのページの分のカードを返す。送られた問い合わせを記録する。 */
 function stubBackend(total: number) {
@@ -224,6 +225,62 @@ test("render で検索欄・一覧・1 枚の要素を差し替えても、打�
   expect(onSelect).toHaveBeenCalledWith("card-1");
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
   await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", name: "champ" }));
+});
+
+/** 今出している結果の並べ方。 */
+function ShownSort() {
+  return <output>{useCardSearch().query.sort}</output>;
+}
+
+/** 並べ方を変えられるように描く。返す関数で、sort を渡して描き直す。 */
+function renderSorted(sort: CardSort) {
+  const client = createQueryClient();
+  const search = (current: CardSort) => (
+    <QueryClientProvider client={client}>
+      <CardSearch limit={10} sort={current} onSelect={vi.fn()}>
+        <SearchFilterName aria-label="名前" />
+        <Suspense>
+          <CardSearchList>{(card) => <span key={card.id}>{card.id}</span>}</CardSearchList>
+          <CardSearchNext>次へ</CardSearchNext>
+        </Suspense>
+        <ShownSort />
+      </CardSearch>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(search(sort));
+  return (next: CardSort) => rerender(search(next));
+}
+
+test("sort を変えると、その並べ方で 1 ページ目から読み直す", async () => {
+  const sent = stubBackend(25);
+  const sortBy = renderSorted("nameAsc");
+  fireEvent.click(await screen.findByRole("button", { name: "次へ" }));
+  await screen.findByText("card-10");
+
+  sortBy("costDesc");
+
+  await screen.findByText("card-0");
+  expect(sent()).toEqual([
+    { limit: "10", offset: "0", sort: "nameAsc" },
+    { limit: "10", offset: "10", sort: "nameAsc" },
+    { limit: "10", offset: "0", sort: "costDesc" },
+  ]);
+});
+
+test("名前で探している間は sort を送らず、名前を消すと元の並べ方に戻す", async () => {
+  const sent = stubBackend(3);
+  renderSorted("costAsc");
+  await screen.findByText("card-0");
+  const name = screen.getByRole("textbox", { name: "名前" });
+
+  fireEvent.change(name, { target: { value: "fire" } });
+  await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", name: "fire" }));
+  await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+  fireEvent.change(name, { target: { value: "" } });
+
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("costAsc"));
+  // 元の並べ方の結果は読み終えているので、もう一度は送らない
+  expect(sent()).toHaveLength(2);
 });
 
 test("infinite では、目印が見えるまでは最初のページだけを並べる", async () => {

@@ -1,10 +1,8 @@
-import { PlayingCardsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 import { Navigate, useParams } from "react-router";
 
-import { SidePanelLayout } from "@/components/side-panel";
 import { LoadError } from "@/components/status-message";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { type BoardId, parseBoardId } from "@/domain/value-objects/board-id";
@@ -21,6 +19,7 @@ import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
 import { CanvasBackdrop, CanvasLoading } from "@/features/canvas/components/canvas-loading";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
 import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
+import { FloatingPanelArea } from "@/features/canvas/components/floating-panel";
 import { useRetryCards } from "@/features/catalog/use-card";
 import type { Board } from "@/infrastructure/http/boards";
 import { BoardNotFoundPage } from "@/routes/not-found";
@@ -34,16 +33,15 @@ export function BoardPage() {
 
 /**
  * ボードの名前とキャンバスの一覧は backend から、キャンバスの中身は collab から読む。backend にないボードは collab につながない。
- * 画面の枠（左の一覧・右のパネル）は読む前から描き、ボードを読む間は一覧とキャンバスの場所だけを読み込み中の形にする。
- * 読み終えても画面の形が変わらず、読む間に右のパネルで打った言葉も消えないため。
+ * 画面の枠（左の一覧・「カードを追加」のパネル）は読む前から描き、ボードを読む間は一覧とキャンバスの場所だけを読み込み中の形にする。
+ * 読み終えても画面の形が変わらず、読む間に「カードを追加」のパネルで打った言葉も消えないため。
  * ボードがないと分かったら、枠ごと替える。ID の形が違うときと同じ画面にするため。
  */
 function BoardScreen({ id: boardId }: { id: BoardId }) {
-  const { t } = useTranslation();
   if (useBoardMissing(boardId)) return <BoardNotFoundPage />;
 
   return (
-    // 高さを画面に合わせて決める。レイアウトの main は中身に合わせて伸びるので、決めないと右のパネルの中身
+    // 高さを画面に合わせて決める。レイアウトの main は中身に合わせて伸びるので、決めないと「カードを追加」のパネルの中身
     // （カードを探す結果）の高さまで伸び、パネルの中ではなくページ全体がスクロールする
     <SidebarProvider className="h-[calc(100svh-var(--header-height))] min-h-0">
       <CanvasListSidebar>
@@ -52,28 +50,15 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
         </Suspense>
       </CanvasListSidebar>
       <CardPlacementProvider>
-        <div className="min-w-0 flex-1">
-          <SidePanelLayout
-            main={
-              <>
-                <div className="absolute inset-0">
-                  <Suspense fallback={<CanvasLoading />}>
-                    <BoardCanvas key={boardId} id={boardId} />
-                  </Suspense>
-                </div>
-                <CanvasListOpener />
-              </>
-            }
-            tabs={[
-              {
-                value: "add-card",
-                label: t("cardSearch.addCard"),
-                icon: PlayingCardsIcon,
-                content: <AddCardPanel />,
-              },
-            ]}
-          />
-        </div>
+        <FloatingPanelArea className="min-w-0 flex-1">
+          <div className="absolute inset-0">
+            <Suspense fallback={<CanvasLoading />}>
+              <BoardCanvas key={boardId} id={boardId} />
+            </Suspense>
+          </div>
+          <CanvasListOpener />
+          <AddCardPanel />
+        </FloatingPanelArea>
       </CardPlacementProvider>
     </SidebarProvider>
   );

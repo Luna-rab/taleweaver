@@ -14,24 +14,24 @@ afterEach(() => {
 test("付けた条件をチップで出し、× でその条件だけを外す", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  fireEvent.change(screen.getByLabelText("名前"), { target: { value: "champ" } });
-  toggle("属性", "Fire");
-  await screen.findByText("属性: Fire");
-  expect(screen.getByText("名前: champ")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "champ" } });
+  toggle("Element", "Fire");
+  await screen.findByText("Element: Fire");
+  expect(screen.getByText("Name: champ")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "属性の条件を外す" }));
+  fireEvent.click(screen.getByRole("button", { name: "Elementの条件を外す" }));
 
-  expect(screen.queryByText("属性: Fire")).not.toBeInTheDocument();
-  expect(screen.getByText("名前: champ")).toBeInTheDocument();
+  expect(screen.queryByText("Element: Fire")).not.toBeInTheDocument();
+  expect(screen.getByText("Name: champ")).toBeInTheDocument();
   await waitFor(() => expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", name: "champ" }));
 });
 
 test("セットのチップは略号だけを出す", async () => {
   stubBackend();
   render(<FilterScreen />);
-  await screen.findByRole("group", { name: "セット" });
+  await screen.findByRole("group", { name: "Set" });
 
-  toggle("セット", "CBL — Cobalt");
+  toggle("Set", "CBL — Cobalt");
 
-  expect(screen.getByText("セット: CBL")).toBeInTheDocument();
+  expect(screen.getByText("Set: CBL")).toBeInTheDocument();
 });

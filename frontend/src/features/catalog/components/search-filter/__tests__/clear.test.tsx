@@ -16,8 +16,8 @@ test("付けている条件の数を、名前も 1 つと数えて出す", async
   render(<FilterScreen />);
   expect(screen.queryByLabelText("条件の数")).not.toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText("名前"), { target: { value: "champ" } });
-  toggle("速さ", "Fast");
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "champ" } });
+  toggle("Speed", "Fast");
 
   expect(screen.getByLabelText("条件の数")).toHaveTextContent("2");
 });
@@ -27,22 +27,22 @@ test("すべて解除で名前も含めて条件をすべて外し、条件が�
   render(<FilterScreen />);
   const clear = screen.getByRole("button", { name: "すべて解除" });
   expect(clear).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("名前"), { target: { value: "champ" } });
-  toggle("速さ", "Fast");
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "champ" } });
+  toggle("Speed", "Fast");
 
   fireEvent.click(clear);
 
   expect(clear).toBeDisabled();
-  expect(screen.getByLabelText("名前")).toHaveValue("");
-  expect(screen.queryByText("速さ: Fast")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Name")).toHaveValue("");
+  expect(screen.queryByText("Speed: Fast")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("条件の数")).not.toBeInTheDocument();
 });
 
 test("すべて解除では、打つ欄も待たずに外し、打つ欄だけの条件で読み直さない", async () => {
   const sent = stubBackend();
   render(<FilterScreen />);
-  fireEvent.change(screen.getByLabelText("効果文"), { target: { value: "draw" } });
-  toggle("速さ", "Fast");
+  fireEvent.change(screen.getByLabelText("Rules text"), { target: { value: "draw" } });
+  toggle("Speed", "Fast");
   await waitFor(() =>
     expect(sent().at(-1)).toEqual({ limit: "10", offset: "0", text: "draw", speed: "fast" }),
   );

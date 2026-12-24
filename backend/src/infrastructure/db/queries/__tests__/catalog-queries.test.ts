@@ -3,7 +3,11 @@ import { randomUUIDv7 } from "node:crypto";
 import { type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { CardFilter, CardView } from "../../../../application/queries/catalog-queries.js";
+import type {
+  CardFilter,
+  CardSort,
+  CardView,
+} from "../../../../application/queries/catalog-queries.js";
 import type { CardSet } from "../../../../domain/aggregates/card-set/entities/card-set.js";
 import type { CardEdition } from "../../../../domain/aggregates/card/entities/card-edition.js";
 import type { Card } from "../../../../domain/aggregates/card/entities/card.js";
@@ -427,15 +431,21 @@ describe("DrizzleCatalogQueries.listCards で name か text を渡したとき�
     expect(page.items.map((c) => c.id)).toEqual([flame.id, zetaFlame.id, flam.id]);
   });
 
-  const names = async (filter: CardFilter) =>
-    (await searchQueries.listCards({ limit: 10, offset: 0, ...filter })).items.map(
+  const names = async (query: CardFilter & { sort?: CardSort }) =>
+    (await searchQueries.listCards({ limit: 10, offset: 0, ...query })).items.map(
       (c) => c.front.characteristics.name,
     );
 
-  it("効果文が text をひと続きで含むカードを名前の順に先にし、その後に似ている順に置く", async () => {
+  it("text だけなら、効果文の近さによらず sort の順に並べる", async () => {
     expect(await names({ text: "draw two cards" })).toEqual([
+      "Amber Far",
+      "Birch Near",
       "Cedar Exact",
       "Dune Exact",
+    ]);
+    expect(await names({ text: "draw two cards", sort: "nameDesc" })).toEqual([
+      "Dune Exact",
+      "Cedar Exact",
       "Birch Near",
       "Amber Far",
     ]);
@@ -446,6 +456,55 @@ describe("DrizzleCatalogQueries.listCards で name か text を渡したとき�
       "Dune Exact",
       "Cedar Exact",
     ]);
+  });
+
+  it("name があれば、sort を渡しても似ている順のまま並べる", async () => {
+    expect(await names({ name: "flame", sort: "nameDesc" })).toEqual([
+      "Flame",
+      "Zeta Flame",
+      "Flam",
+    ]);
+  });
+});
+
+describe("DrizzleCatalogQueries.listCards の sort", () => {
+  let sortDb: TestDatabase;
+  let sortQueries: DrizzleCatalogQueries;
+
+  beforeAll(async () => {
+    sortDb = await createTestDatabase();
+    const uow = new DrizzleUnitOfWork(sortDb.db);
+    sortQueries = new DrizzleCatalogQueries(sortDb.db);
+    await uow.run((tx) => tx.cardSets.save(set));
+    // 名前の順に並べると、コストの順と合わない
+    const costs = [
+      ["A none", { type: "none" }],
+      ["B reserve X", { type: "reserve", value: "X" }],
+      ["C reserve 10", { type: "reserve", value: 10 }],
+      ["D reserve 2", { type: "reserve", value: 2 }],
+      ["E reserve 2", { type: "reserve", value: 2 }],
+      ["F aria 3", { type: "aria", value: 3 }],
+      ["G memory 1", { type: "memory", value: 1 }],
+      ["H memory 0", { type: "memory", value: 0 }],
+    ] as const;
+    for (const [name, cost] of costs) {
+      await uow.run((tx) => tx.cards.save(card(name, { front: cardFace({ name, cost }) })));
+    }
+  });
+
+  afterAll(async () => {
+    await sortDb.drop();
+  });
+
+  it.each<[CardSort, string[]]>([
+    ["nameAsc", ["A", "B", "C", "D", "E", "F", "G", "H"]],
+    ["nameDesc", ["H", "G", "F", "E", "D", "C", "B", "A"]],
+    ["costAsc", ["H", "G", "F", "D", "E", "C", "B", "A"]],
+    ["costDesc", ["G", "H", "F", "C", "D", "E", "B", "A"]],
+  ])("%s で並べる", async (sort, initials) => {
+    const page = await sortQueries.listCards({ limit: 10, offset: 0, sort });
+
+    expect(page.items.map((c) => c.front.characteristics.name[0])).toEqual(initials);
   });
 });
 

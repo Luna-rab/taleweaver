@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -9,11 +9,13 @@ import {
   type CardFilterOptions,
   type CardPage,
   type CardSetView,
+  type CardSort,
   type CardView,
   type CatalogQueries,
   displayEdition,
 } from "../../../application/queries/catalog-queries.js";
 import type { CardFace } from "../../../domain/aggregates/card/entities/card-face.js";
+import type { CardCost } from "../../../domain/value-objects/card-cost.js";
 import type { CardEditionId } from "../../../domain/value-objects/card-edition-id.js";
 import type { CardId } from "../../../domain/value-objects/card-id.js";
 import { Illustrator } from "../../../domain/value-objects/illustrator.js";
@@ -75,9 +77,14 @@ export class DrizzleCatalogQueries implements CatalogQueries {
     this.#db = db;
   }
 
-  async listCards({ limit, offset, ...filter }: CardFilter & Page): Promise<CardPage> {
+  async listCards({
+    limit,
+    offset,
+    sort = "nameAsc",
+    ...filter
+  }: CardFilter & Page & { readonly sort?: CardSort }): Promise<CardPage> {
     return await readOnly(this.#db, async (tx) => {
-      const { total, rows } = await searchCards(tx, filter, { limit, offset });
+      const { total, rows } = await searchCards(tx, filter, sort, { limit, offset });
       const roots = parseRows("cards", cardRowSchema, rows);
       return { items: await this.#cardViews(tx, roots), total, limit, offset };
     });
@@ -237,10 +244,34 @@ export class DrizzleCatalogQueries implements CatalogQueries {
 type Page = { readonly limit: number; readonly offset: number };
 
 /**
+ * コストの種類の並ぶ順。Record にするのは、種類を足したときに型検査で気づくため。
+ * frontend の枠の「整列」（features/canvas/domain/card-order.ts の COST_TYPE_ORDER）と同じ順。変えるときは両方を変える。
+ */
+const COST_TYPE_ORDER = {
+  memory: 0,
+  aria: 1,
+  reserve: 2,
+  none: 3,
+} satisfies Record<CardCost["type"], number>;
+
+const costTypeOrder = sql`case ${cardFaces.costType} ${sql.join(
+  Object.entries(COST_TYPE_ORDER).map(([type, order]) => sql`when ${type} then ${order}::int`),
+  sql` `,
+)} end`;
+
+/** 並べ方ごとの、名前と id の順の前に比べるもの。X コストの値は NULL なので、どちらの向きでも後ろに置く。 */
+const SORT_ORDER: Record<CardSort, readonly SQL[]> = {
+  nameAsc: [],
+  nameDesc: [desc(cardFaces.name)],
+  costAsc: [costTypeOrder, sql`${cardFaces.costValue} asc nulls last`],
+  costDesc: [costTypeOrder, sql`${cardFaces.costValue} desc nulls last`],
+};
+
+/**
  * 条件に合う、取り下げていないカードを 1 ページ読む。並べる順は CatalogQueries.listCards。
  * 面ごとに比べてからカードごとにまとめ、両面とも合うカードを 1 枚と数える。
  */
-async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) {
+async function searchCards(tx: Tx, filter: CardFilter, sort: CardSort, { limit, offset }: Page) {
   const name = nameCloseness(filter.name);
   const text = textCloseness(filter.text);
   const matched = tx
@@ -264,10 +295,14 @@ async function searchCards(tx: Tx, filter: CardFilter, { limit, offset }: Page) 
     .innerJoin(cardFaces, and(eq(cardFaces.cardId, cards.id), eq(cardFaces.side, "front")))
     .where(active)
     .orderBy(
-      desc(matched.nameContains),
-      desc(matched.nameSimilarity),
-      desc(matched.textContains),
-      desc(matched.textSimilarity),
+      ...(filter.name === undefined
+        ? SORT_ORDER[sort]
+        : [
+            desc(matched.nameContains),
+            desc(matched.nameSimilarity),
+            desc(matched.textContains),
+            desc(matched.textSimilarity),
+          ]),
       asc(cardFaces.name),
       asc(cards.id),
     )

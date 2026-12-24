@@ -19,6 +19,7 @@ import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardId } from "@/domain/value-objects/card-id";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
+import { clearCenterX } from "@/features/canvas/appearance/clear-center";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
@@ -47,6 +48,7 @@ import { useDrop } from "@/features/canvas/use-drop";
 import { type Pointer, useFlowPoint } from "@/features/canvas/use-flow-point";
 import { LockedContext } from "@/features/canvas/use-locked";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
+import { openPanelRects } from "@/features/canvas/use-panel";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
 
 /** 描くものの kind ごとに描くコンポーネントと、線の縁。 */
@@ -76,7 +78,7 @@ const FLOW = {
   textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
   // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
   // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。右下の帰属表示は卓の上で目立たせない
+  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は卓の上で目立たせない
   selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-neutral-400`,
   controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
 };
@@ -87,9 +89,8 @@ type NewText = { readonly id: CanvasObjectId; readonly at: Position };
 /** 右クリックが当たったもの。選んだオブジェクトか、何もないところ（右クリックした位置を持つ）。 */
 type MenuTarget = { readonly kind: "object" } | { readonly kind: "pane"; readonly at: Position };
 
-/** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
 /**
- * 右のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
+ * 「カードを追加」のパネルから持ってきたカード。離す前に見せるだけのカードは描かないので、id は動くたびに振ってよい。
  */
 const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
   kind: "card",
@@ -97,6 +98,7 @@ const carried = (cardId: CardId, id = newCanvasObjectId()): Dragged => ({
   cardId,
 });
 
+/** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
 export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
   const opened = useCanvas(canvasId);
   if (opened === null) return <CanvasConnecting />;
@@ -199,20 +201,23 @@ function Flow({
   // 右クリックが何に当たったか。React Flow のハンドラーで入れ、メニューを開くかを決めたら空にする
   const pointedAt = useRef<MenuTarget | null>(null);
 
-  /** 右のパネルから持ってきたカードを、pointer の位置で離せるか。キャンバスの外とパネルの上では離せない。 */
+  /** 「カードを追加」のパネルから持ってきたカードを、pointer の位置で離せるか。キャンバスの外とパネルの上では離せない。 */
   const overPane = (pointer: Pointer) => {
     // カーソルに付けたカード（CarriedCardCursor）はマウスを素通りさせるので、その下にあるものが返る
     const under = document.elementFromPoint(pointer.clientX, pointer.clientY);
     return under !== null && pane.current!.contains(under);
   };
-  // 右のパネルの「カードを追加」からカードを置く
+  // 「カードを追加」のパネルからカードを置く
   useProvideCardPlacement({
-    // 見えている範囲の中央にカードの中心が来るように置く
+    // 開いているパネルに隠れていない範囲の中央に、カードの中心が来るように置く
     place: (cardId) => {
       const rect = pane.current!.getBoundingClientRect();
       edit.addCard(
         cardId,
-        flowPoint({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }),
+        flowPoint({
+          clientX: clearCenterX(rect, openPanelRects()),
+          clientY: rect.top + rect.height / 2,
+        }),
       );
     },
     zoom: getZoom,
@@ -317,6 +322,8 @@ function Flow({
                   "controls.interactive.ariaLabel": t("canvas.toggleInteractivity"),
                 }}
                 fitView
+                // 右下は、「カードを追加」のパネルと、それを開くボタンに隠れる
+                attributionPosition="bottom-left"
               >
                 <Background {...CANVAS_DOTS} />
                 {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}

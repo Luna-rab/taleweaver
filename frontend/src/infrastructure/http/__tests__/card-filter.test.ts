@@ -14,8 +14,13 @@ test.each([
   ],
   [
     "どれかに当たればよい値は、カンマで区切る",
-    { costType: ["memory", "none"], speed: ["fast"], set: ["DOA 1st", "CBL"], rarity: [1, 9] },
-    { costType: "memory,none", speed: "fast", set: "DOA 1st,CBL", rarity: "1,9" },
+    { set: ["DOA 1st", "CBL"], rarity: [1, 9] },
+    { set: "DOA 1st,CBL", rarity: "1,9" },
+  ],
+  [
+    "1 つだけ選ぶ値は、そのまま載せる",
+    { costType: "none", speed: "fast" },
+    { costType: "none", speed: "fast" },
   ],
   [
     "範囲は、両端が同じならその数、片側だけなら以上か以下にする",
@@ -42,7 +47,8 @@ test.each([
     {
       text: " ",
       element: { values: [], all: true },
-      costType: [],
+      set: [],
+      costType: undefined,
       cost: { min: " ", max: "" },
       costX: false,
       illustrator: "",

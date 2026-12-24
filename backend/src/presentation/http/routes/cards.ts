@@ -86,6 +86,7 @@ const range = z.string().trim().transform(toRange).optional();
 const upperCased = <T>(make: (v: string) => T) => valueObject((v) => make(v.toUpperCase()));
 
 const cardListQuery = pageQuery.extend({
+  sort: z.enum(["nameAsc", "nameDesc", "costAsc", "costDesc"]).optional(),
   name: phrase,
   text: phrase,
   element: allOfAny(upperCased(Element)),

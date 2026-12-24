@@ -118,7 +118,6 @@ export type CardPages = {
 
 /**
  * query.offset から limit 枚ずつカードを読む。最初のページを読む間は描画を止めるので、呼ぶ側が Suspense で囲む。
- * name を渡すと、名前の似ているカードを似ている順に読む。
  * 読んだカードは 1 枚ずつ useCard のキャッシュにも入れ、表示するときに読み直さない。
  */
 export function useCards(query: CardQuery): CardPages {

@@ -87,7 +87,7 @@ export function useCanvas(canvasId: CanvasId) {
     // 自動で並べる枠の並びはカードの情報で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
     // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。待たずにカタログにないカードと
     // みなすと、自動で並べる枠を手で並べた順に切り替えたとき、そのカードを末尾に固めてしまう。
-    // 右のパネルから足すカードも読んでおく（cardsAddedBy）
+    // 「カードを追加」のパネルから足すカードも読んでおく（cardsAddedBy）
     const latest = readRawCanvas(doc);
     const cardIds = cardsNeeded(latest, command);
     const latestCatalog = cachedCardCatalog(client, cardIds);
@@ -119,7 +119,7 @@ export function useCanvas(canvasId: CanvasId) {
      */
     dropPreview: (dragged: Dragged, point: Position): Canvas | null => {
       if (dragged.kind === "card" && frameAt(canvas, point, locked) === undefined) return null;
-      // 持ってきたカードは、右のパネルが検索の結果を読んだときにキャッシュに入っている
+      // 持ってきたカードは、「カードを追加」のパネルが検索の結果を読んだときにキャッシュに入っている
       const needed = cardsNeeded(raw, { kind: "drop", dragged, point, locked });
       return dropPreview(raw, cachedCardCatalog(client, needed) ?? catalog, dragged, point, locked);
     },

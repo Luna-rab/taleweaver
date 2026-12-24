@@ -3,9 +3,9 @@ import { createContext, type RefObject, use, useEffect } from "react";
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { Pointer } from "@/features/canvas/use-flow-point";
 
-/** 開いているキャンバスが受け付ける、右のパネルからカードを置く操作。 */
+/** 開いているキャンバスが受け付ける、「カードを追加」のパネルからカードを置く操作。 */
 export type CardPlacement = {
-  /** 見えている範囲の中央に置く。 */
+  /** 開いているパネルに隠れていない範囲の中央に置く。 */
   readonly place: (cardId: CardId) => void;
   /** キャンバスの拡大率。ドラッグしているカードを、キャンバスの上と同じ大きさで描くのに使う。 */
   readonly zoom: () => number;
@@ -18,7 +18,7 @@ export type CardPlacement = {
 };
 
 /**
- * 右のパネルから、開いているキャンバスにカードを置くための登録先。
+ * 「カードを追加」のパネルから、開いているキャンバスにカードを置くための登録先。
  * カードを置く処理は React Flow の中でしか作れないので、開いているキャンバスが操作を登録し、パネルがそれを呼ぶ。
  * 操作はキャンバスが描き直されるたびに替わり、state に入れると登録のたびにボード全体が描き直されるので、ref に入れる。
  */
@@ -43,7 +43,7 @@ export function useProvideCardPlacement(placement: CardPlacement) {
 }
 
 /** 開いているキャンバスにカードを置く関数。キャンバスを開いていないときは何もしない。 */
-export function usePlaceCard(): (cardId: CardId) => void {
+export function usePlaceCard(): CardPlacement["place"] {
   const ref = useCardPlacement();
   return (cardId) => ref.current?.place(cardId);
 }

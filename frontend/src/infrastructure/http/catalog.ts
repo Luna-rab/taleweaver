@@ -2,7 +2,7 @@ import type { InferResponseType } from "hono/client";
 
 import type { CardId } from "@/domain/value-objects/card-id";
 import { backend } from "@/infrastructure/http/backend";
-import type { CardFilterQuery } from "@/infrastructure/http/card-filter";
+import type { CardFilterQuery, CardSort } from "@/infrastructure/http/card-filter";
 
 export type Card = InferResponseType<(typeof backend.cards)[":id"]["$get"], 200>;
 export type CardPage = InferResponseType<typeof backend.cards.$get, 200>;
@@ -15,9 +15,9 @@ export type CardSet = InferResponseType<typeof backend.sets.$get, 200>[number];
 
 /**
  * filter を付けると、その条件をすべて満たすカードだけを読む（card-filter.ts の toFilterQuery で作る）。
- * 名前を付けると、似ている順に読む。
+ * sort の順に読む。省けば backend の既定の順になる。filter に名前を付けると、sort によらず似ている順に読む。
  */
-export type CardQuery = Page & { readonly filter?: CardFilterQuery };
+export type CardQuery = Page & { readonly filter?: CardFilterQuery; readonly sort?: CardSort };
 
 /** カードを 1 枚読む。取り下げたカードも返す。ないときは null。 */
 export async function fetchCard(id: CardId): Promise<Card | null> {
@@ -27,10 +27,10 @@ export async function fetchCard(id: CardId): Promise<Card | null> {
   return res.json();
 }
 
-/** 取り下げていないカードを 1 ページ読む。名前を付けなければ表の面の名前の順に読む。 */
-export async function fetchCards({ limit, offset, filter }: CardQuery): Promise<CardPage> {
+/** 取り下げていないカードを 1 ページ読む。 */
+export async function fetchCards({ limit, offset, filter, sort }: CardQuery): Promise<CardPage> {
   const res = await backend.cards.$get({
-    query: { ...filter, limit: String(limit), offset: String(offset) },
+    query: { ...filter, sort, limit: String(limit), offset: String(offset) },
   });
   if (!res.ok) throw new Error(`カードを読めない: ${res.status}`);
   return res.json();

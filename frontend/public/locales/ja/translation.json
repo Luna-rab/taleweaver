@@ -32,10 +32,6 @@
   "confirmDelete": {
     "title": "「{{name}}」を削除しますか？"
   },
-  "sidePanel": {
-    "open": "パネルを開く",
-    "close": "パネルを閉じる"
-  },
   "board": {
     "empty": {
       "title": "まだボードがありません",
@@ -120,11 +116,27 @@
   },
   "cardSearch": {
     "addCard": "カードを追加",
+    "close": "閉じる",
+    "closeFilter": "絞り込みを閉じる",
     "name": "カードの名前",
     "clearName": "名前を消す",
     "filter": "絞り込み",
     "filterLabel": "条件で絞り込む",
     "clearAll": "すべて解除",
+    "sort": "並べ方: {{sort}}",
+    "sorts": {
+      "nameAsc": "名前（A→Z）",
+      "nameDesc": "名前（Z→A）",
+      "costAsc": "コスト（小さい順）",
+      "costDesc": "コスト（大きい順）"
+    },
+    "sortByMatch": "一致順",
+    "tileSize": "カードの大きさ",
+    "tileSizes": {
+      "large": "大きいカード",
+      "medium": "中くらいのカード",
+      "small": "小さいカード"
+    },
     "notFound": "見つかりません",
     "noResults": {
       "title": "カードが見つかりません",
@@ -135,36 +147,16 @@
     "missingCard": "カードがない"
   },
   "cardFilter": {
-    "field": {
-      "name": "名前",
-      "text": "効果文",
-      "element": "属性",
-      "class": "クラス",
-      "type": "タイプ",
-      "subtype": "サブタイプ",
-      "costType": "コストの種類",
-      "cost": "コスト",
-      "level": "レベル",
-      "life": "ライフ",
-      "power": "パワー",
-      "durability": "耐久",
-      "speed": "速さ",
-      "set": "セット",
-      "rarity": "レアリティ",
-      "illustrator": "イラストレーター"
-    },
     "textExample": "例: can't attack",
-    "costX": "コストが X",
-    "noCost": "なし",
-    "min": "下限",
-    "max": "上限",
+    "any": "指定なし",
     "rangeSeparator": "〜",
     "atLeast": "{{min}}〜",
     "atMost": "〜{{max}}",
-    "minOf": "{{field}}の下限",
-    "maxOf": "{{field}}の上限",
-    "matchOf": "{{field}}の当て方",
-    "remove": "{{field}}の条件を外す",
-    "clear": "{{field}}を外す"
+    "minOf": "{{field}} の下限",
+    "maxOf": "{{field}} の上限",
+    "match": "条件切り替え",
+    "matchOf": "{{field}} の条件切り替え: {{match}}",
+    "remove": "{{field}} の条件を外す",
+    "clear": "{{field}} を外す"
   }
 }

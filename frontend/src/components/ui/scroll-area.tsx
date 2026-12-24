@@ -12,7 +12,13 @@ function ScrollArea({ className, children, ...props }: ScrollAreaPrimitive.Root.
         data-slot="scroll-area-viewport"
         className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
       >
-        {children}
+        {/*
+          shadcn の元の形にはない Content で包む。中身の大きさだけが変わったとき、包まないとスクロールバーが前のまま残る。
+          中身が短くても表示領域の高さを取るので、中身は flex-1 で残りを埋められる
+        */}
+        <ScrollAreaPrimitive.Content className="flex min-h-full flex-col">
+          {children}
+        </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
       <ScrollAreaPrimitive.Corner />

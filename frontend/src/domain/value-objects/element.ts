@@ -14,16 +14,17 @@ const ELEMENT_SET = {
   ARCANE: true,
   ASTRA: true,
   CRUX: true,
-  EXALTED: true,
   EXIA: true,
   LUXEM: true,
   NEOS: true,
   TERA: true,
   UMBRA: true,
+  EXALTED: true,
 } satisfies Record<Element, true>;
 
 /**
  * すべての属性。NORM・基本の属性・上級の属性の順で、それぞれの中は総合ルールの一覧（type-list#Elements）と同じ。
+ * EXALTED だけは、ほかの属性と組で付く特別な上級の属性なので、最後に置く。
  * 検索の条件の選択肢と、枠の中のカードを並べる順に使う。
  */
 export const ELEMENTS = Object.keys(ELEMENT_SET) as readonly Element[];
