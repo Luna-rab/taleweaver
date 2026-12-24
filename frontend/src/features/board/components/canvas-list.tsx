@@ -115,10 +115,13 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
     <>
       <SidebarHeader className={HEADER}>
         {/* 左端を、下のキャンバスの見出しと名前にそろえる */}
-        <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-neutral-900">
+        <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-sidebar-foreground">
           {board.name}
         </h1>
-        <SidebarTrigger aria-label={t("canvasList.close")} className="shrink-0 text-neutral-500" />
+        <SidebarTrigger
+          aria-label={t("canvasList.close")}
+          className="shrink-0 text-muted-foreground"
+        />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

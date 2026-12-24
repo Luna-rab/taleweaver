@@ -31,7 +31,7 @@ export function CountBadge({
     <Badge
       // 縁の黒いカードの上でも形が分かるよう、明るい線で囲む。
       // Badge の transition-all を外す。残すと、画面を縮小したときに大きさが遅れて変わる
-      className="absolute -top-3 -right-2.5 h-6 origin-right gap-0 border-white/60 bg-neutral-900 p-0 text-sm font-semibold text-white tabular-nums transition-none"
+      className="absolute -top-3 -right-2.5 h-6 origin-right gap-0 border-background/60 bg-primary p-0 text-sm font-semibold text-primary-foreground tabular-nums transition-none"
       style={{ scale }}
       // 1 枚まで続けて減らすと、無効になったボタンをマウスが素通りして札に届く。カードの詳細を開かない
       onDoubleClick={(event) => event.stopPropagation()}
@@ -73,7 +73,7 @@ function CountButton({
       aria-label={label}
       disabled={disabled}
       className={cn(
-        "h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:ring-0 active:bg-white/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
+        "h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-primary-foreground/20 hover:text-primary-foreground focus-visible:bg-primary-foreground/20 focus-visible:ring-0 active:bg-primary-foreground/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
         !open && "invisible w-0",
       )}
       onClick={onClick}

@@ -69,7 +69,7 @@ export function FrameLabel({
         <input
           aria-label={t("frame.name")}
           // nodrag: 打った文字をドラッグで選んでも、枠を動かさない
-          className="nodrag pointer-events-auto min-w-0 cursor-text rounded-sm bg-white/70 px-1.5 font-marker text-xl leading-snug text-neutral-900 outline-none select-text"
+          className="nodrag pointer-events-auto min-w-0 cursor-text rounded-sm bg-background/70 px-1.5 font-marker text-xl leading-snug text-foreground outline-none select-text"
           defaultValue={frame.name}
           ref={(input) => input?.select()}
           onBlur={(event) => {
@@ -83,11 +83,11 @@ export function FrameLabel({
           }}
         />
       ) : (
-        <span className="min-w-0 truncate font-marker text-xl leading-snug text-neutral-900">
+        <span className="min-w-0 truncate font-marker text-xl leading-snug text-foreground">
           {frame.name}
         </span>
       )}
-      <span className="shrink-0 text-xs font-medium text-neutral-700 tabular-nums">
+      <span className="shrink-0 text-xs font-medium text-control-foreground tabular-nums">
         {t("common.cards", { count: frame.cardCount })}
       </span>
       {!locked && (
@@ -133,7 +133,7 @@ function FrameMenu({
       <Popover open={open} onOpenChange={setOpen} modal>
         <PopoverTrigger
           aria-label={t("frame.menu")}
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-700 hover:bg-black/8 hover:text-neutral-900 aria-expanded:bg-black/8"
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-control-foreground hover:bg-foreground/8 hover:text-foreground aria-expanded:bg-foreground/8"
         >
           <ChevronDownIcon className="size-4" />
         </PopoverTrigger>
@@ -172,13 +172,13 @@ function Paper({ lifted }: { lifted: boolean }) {
       className={cn(
         "absolute inset-0 -z-1 transition-[filter] duration-150 motion-reduce:transition-none",
         lifted
-          ? "filter-[drop-shadow(0_1px_1px_rgb(15_23_42/0.2))_drop-shadow(0_7px_6px_rgb(15_23_42/0.25))]"
-          : "filter-[drop-shadow(0_1px_1px_rgb(15_23_42/0.2))_drop-shadow(0_2px_2px_rgb(15_23_42/0.14))]",
+          ? "filter-[drop-shadow(0_1px_1px_--alpha(var(--shade)/20%))_drop-shadow(0_7px_6px_--alpha(var(--shade)/25%))]"
+          : "filter-[drop-shadow(0_1px_1px_--alpha(var(--shade)/20%))_drop-shadow(0_2px_2px_--alpha(var(--shade)/14%))]",
       )}
     >
-      <div className="absolute inset-0 bg-[color-mix(in_oklab,currentColor_26%,white)] [clip-path:polygon(0_0,calc(100%-12px)_0,100%_12px,100%_100%,0_100%)]" />
+      <div className="absolute inset-0 bg-[color-mix(in_oklab,currentColor_26%,var(--background))] [clip-path:polygon(0_0,calc(100%-12px)_0,100%_12px,100%_100%,0_100%)]" />
       {/* 折り返した紙の裏 */}
-      <div className="absolute top-0 right-0 size-3 rounded-bl-xs bg-[color-mix(in_oklab,currentColor_55%,white)] [clip-path:polygon(0_0,100%_100%,0_100%)]" />
+      <div className="absolute top-0 right-0 size-3 rounded-bl-xs bg-[color-mix(in_oklab,currentColor_55%,var(--background))] [clip-path:polygon(0_0,100%_100%,0_100%)]" />
     </div>
   );
 }

@@ -187,7 +187,7 @@ function Stat({
           大文字より少し高いので、1px 下げる */}
       <span className="flex h-6.5 flex-col justify-between pt-px leading-[0.71] @xl:h-8">
         <span className="text-[19px] font-semibold tabular-nums @xl:text-[24px]">{value}</span>{" "}
-        <span className="text-[11px] text-neutral-500 @xl:text-[13px]">{name}</span>
+        <span className="text-[11px] text-panel-subtle-foreground @xl:text-[13px]">{name}</span>
       </span>
     </li>
   );
@@ -196,7 +196,7 @@ function Stat({
 /** 数値のアイコンの地。カードに印刷された数値と同じく、黒い地に淡い黄色で描く。 */
 function StatBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="flex size-6.5 items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-amber-200 @xl:size-8 @xl:text-[17px]">
+    <span className="flex size-6.5 items-center justify-center rounded-full bg-print-ink text-sm font-semibold text-print-gold @xl:size-8 @xl:text-[17px]">
       {children}
     </span>
   );
@@ -254,13 +254,13 @@ function RulesTextPiece(part: RulesTextPart) {
       );
     case "condition":
       return (
-        <span className="inline-block rounded-full bg-neutral-900 px-2 text-xs/4.5 font-semibold whitespace-nowrap text-white">
+        <span className="inline-block rounded-full bg-print-ink px-2 text-xs/4.5 font-semibold whitespace-nowrap text-print-paper">
           {part.text}
         </span>
       );
     case "cost":
       return (
-        <span className="inline-block min-w-6.5 rounded-full bg-[#e8d64a] px-1.5 text-center text-[13px]/4.5 font-semibold whitespace-nowrap text-neutral-900 tabular-nums">
+        <span className="inline-block min-w-6.5 rounded-full bg-print-cost px-1.5 text-center text-[13px]/4.5 font-semibold whitespace-nowrap text-print-ink tabular-nums">
           {part.text}
         </span>
       );
@@ -386,14 +386,14 @@ function Rulings({ rulings, name }: { rulings: Card["rulings"]; name: string }) 
         {rulings.map(({ title, addedOn, description }) => (
           <li
             key={`${addedOn} ${title} ${description}`}
-            className="flex flex-col gap-1.5 rounded-lg bg-neutral-100 px-3 py-2.5"
+            className="flex flex-col gap-1.5 rounded-lg bg-secondary px-3 py-2.5"
           >
-            <p className="flex items-center gap-2 text-xs text-neutral-600">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <time dateTime={addedOn} className="tabular-nums">
                 {addedOn}
               </time>
               {title !== null && (
-                <span className="rounded border border-neutral-400 px-1.5 font-semibold text-neutral-700">
+                <span className="rounded border border-input px-1.5 font-semibold text-muted-foreground">
                   {titleCase(title)}
                 </span>
               )}

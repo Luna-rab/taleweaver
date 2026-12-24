@@ -48,11 +48,11 @@ import { SearchFilterText } from "@/features/catalog/components/search-filter/te
 const ROW = "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2";
 
 /** ROW の見出し。 */
-const HEADING = "text-xs font-medium text-neutral-800";
+const HEADING = "text-xs font-medium text-foreground";
 
-/** 押して選ぶボタン。選ぶと黒く塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
+/** 押して選ぶボタン。選ぶと primary で塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
 const PICK =
-  "px-1.5 text-xs text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background";
+  "px-1.5 text-xs text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 /** 候補の値から、アイコンの URL を引く。アイコンのない候補は null。 */
 type ItemToIcon = (item: string) => string | null;
@@ -310,7 +310,7 @@ function ItemIcon({ src }: { src: string | null }) {
   );
 }
 
-/** 1 つだけ選ぶ欄。選択肢を全部並べ、押して選ぶ。選んだ項目は黒く塗り、もう一度押すと外れる。 */
+/** 1 つだけ選ぶ欄。選択肢を全部並べ、押して選ぶ。選んだ項目は primary で塗り、もう一度押すと外れる。 */
 function PickField({
   label,
   items,

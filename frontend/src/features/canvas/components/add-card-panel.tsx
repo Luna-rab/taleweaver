@@ -288,7 +288,7 @@ function SearchPanel({
               }}
               FallbackComponent={CardSearchError}
             >
-              <div className="flex shrink-0 items-center border-b border-black/10 px-3 pb-2">
+              <div className="flex shrink-0 items-center border-b border-foreground/10 px-3 pb-2">
                 <Suspense fallback={<Skeleton className="h-4 w-16" />}>
                   <CardSearchTotal className="text-xs" />
                 </Suspense>
@@ -383,7 +383,7 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
           className={cn(
             SCREEN_OPENER,
             // ボードでいちばん使う操作なので、ほかの道具の白と分けて目立たせる。黒は、トレイで持っている道具と同じ
-            "right-4 bottom-4 size-14 border-transparent bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white",
+            "right-4 bottom-4 size-14 border-transparent bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground",
           )}
           onClick={onClick}
         >
@@ -408,7 +408,7 @@ function FilterButton({ open, onClick }: { open: boolean; onClick: () => void })
           className={cn(
             "relative text-foreground",
             // 開いている間の見た目は、トレイで持っている道具と同じ
-            open ? "bg-neutral-900! text-white!" : "hover:bg-black/6",
+            open ? "bg-primary! text-primary-foreground!" : "hover:bg-foreground/6",
           )}
           onClick={onClick}
         >

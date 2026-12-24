@@ -7,7 +7,7 @@ import { cn } from "cn";
  */
 export const textBlock = (width: number | null) =>
   cn(
-    "font-marker leading-snug [-webkit-text-stroke:0.28em_white] [paint-order:stroke_fill] [stroke-linejoin:round]",
+    "font-marker leading-snug [-webkit-text-stroke:0.28em_var(--background)] [paint-order:stroke_fill] [stroke-linejoin:round]",
     width === null ? "w-max whitespace-pre" : "whitespace-pre-wrap wrap-break-word",
   );
 

@@ -38,7 +38,7 @@ export function ColorSwatches<C extends InkColor | FrameColor>({
               <span
                 aria-hidden
                 className={cn(
-                  "size-4 rounded-full bg-current ring-offset-2 ring-offset-white group-hover:ring-2 group-hover:ring-neutral-300 group-aria-pressed:ring-2 group-aria-pressed:ring-neutral-900",
+                  "size-4 rounded-full bg-current ring-offset-2 ring-offset-background group-hover:ring-2 group-hover:ring-foreground/15 group-aria-pressed:ring-2 group-aria-pressed:ring-primary",
                   classes[color],
                 )}
               />

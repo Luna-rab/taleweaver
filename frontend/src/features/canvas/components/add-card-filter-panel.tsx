@@ -52,7 +52,7 @@ export function AddCardFilterPanel({
           </ErrorBoundary>
         </div>
       </ScrollArea>
-      <div className="flex shrink-0 justify-end border-t border-black/10 px-3 py-2">
+      <div className="flex shrink-0 justify-end border-t border-foreground/10 px-3 py-2">
         <SearchFilterClear render={<Button variant="outline" size="sm" />} onClick={focusPanel}>
           {t("cardSearch.clearAll")}
         </SearchFilterClear>

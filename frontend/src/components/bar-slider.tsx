@@ -27,10 +27,10 @@ export function BarSlider<V extends readonly [number, ...number[]]>({
     <Slider
       {...props}
       className={cn(
-        "**:data-[slot=slider-track]:rounded-none **:data-[slot=slider-track]:bg-black/20 **:data-[slot=slider-track]:data-horizontal:h-0.5",
+        "**:data-[slot=slider-track]:rounded-none **:data-[slot=slider-track]:bg-foreground/20 **:data-[slot=slider-track]:data-horizontal:h-0.5",
         "**:data-[slot=slider-thumb]:h-3.5 **:data-[slot=slider-thumb]:w-1.5 **:data-[slot=slider-thumb]:rounded-[3px]",
-        "**:data-[slot=slider-thumb]:border-2 **:data-[slot=slider-thumb]:border-white",
-        "**:data-[slot=slider-thumb]:bg-foreground **:data-[slot=slider-thumb]:bg-clip-padding",
+        "**:data-[slot=slider-thumb]:border-2 **:data-[slot=slider-thumb]:border-background",
+        "**:data-[slot=slider-thumb]:bg-primary **:data-[slot=slider-thumb]:bg-clip-padding",
         // shadcn の既定のリングは、つまみの中の input がフォーカスを持つキーボードの操作では出ないので足す
         "**:data-[slot=slider-thumb]:has-focus-visible:ring-3",
         className,

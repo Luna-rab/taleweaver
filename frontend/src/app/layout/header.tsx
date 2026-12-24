@@ -6,13 +6,13 @@ import { LanguageMenu } from "@/components/language-menu";
 export function Header() {
   const { t } = useTranslation();
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-6 border-b border-black/6 px-6">
+    <header className="flex h-(--header-height) shrink-0 items-center gap-6 border-b border-foreground/6 px-6">
       <Link to="/" className="text-[15px] font-semibold tracking-tight">
         Taleweaver
       </Link>
       <Link
         to="/boards"
-        className="text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+        className="text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         {t("nav.boards")}
       </Link>

@@ -35,7 +35,7 @@ function TwoSidedFlipButton({ id }: { id: CanvasObjectId }) {
       disabled={locked}
       // 縮小したときは左上へ大きくする。右に広げると、枠の中で右隣のカードの下に隠れるため
       // ほかの人がカードをドラッグするたびに薄くならないよう、無効の間も濃さを変えない
-      className="absolute -right-2.5 -bottom-4 origin-bottom-right rounded-full border-white/60 bg-neutral-900 text-white transition-[background-color] hover:bg-neutral-700 active:bg-neutral-600 disabled:opacity-100"
+      className="absolute -right-2.5 -bottom-4 origin-bottom-right rounded-full border-background/60 bg-primary text-primary-foreground transition-[background-color] hover:bg-primary-hover active:bg-primary-active disabled:opacity-100"
       style={{ scale }}
       onClick={() => flipCard(id)}
     >

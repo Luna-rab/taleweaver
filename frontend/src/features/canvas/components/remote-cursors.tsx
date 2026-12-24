@@ -18,7 +18,7 @@ export function RemoteCursors({ cursors }: { cursors: readonly PeerCursor[] }) {
         <g key={c.client} transform={`translate(${c.at.x * zoom + x} ${c.at.y * zoom + y})`}>
           <path
             d="M0 0 L0 17 L4.5 12.5 L8 20 L11 18.5 L7.5 11.5 L13 11.5 Z"
-            className={cn(presenceColors[c.guest.color].fill, "stroke-white")}
+            className={cn(presenceColors[c.guest.color].fill, "stroke-background")}
             strokeWidth={1.5}
             strokeLinejoin="round"
           />

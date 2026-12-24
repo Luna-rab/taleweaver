@@ -65,7 +65,7 @@ export function DrawingToolbar({
       <div
         className={cn(
           SCREEN_CONTROL,
-          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-xl border-b-0 shadow-[0_-1px_2px_rgb(15_23_42/0.06),0_-2px_14px_-2px_rgb(15_23_42/0.14)]",
+          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-xl border-b-0 shadow-[0_-1px_2px_--alpha(var(--shade)/6%),0_-2px_14px_-2px_--alpha(var(--shade)/14%)]",
           drawer === null ? "top-2" : "top-0",
         )}
       />
@@ -80,7 +80,7 @@ export function DrawingToolbar({
                   type="button"
                   aria-pressed={penWidth === width}
                   onClick={() => setPenWidth(width)}
-                  className="grid h-7 w-12 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-black/4 focus-visible:ring-2 focus-visible:ring-selection/60 aria-pressed:bg-black/8"
+                  className="grid h-7 w-12 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-selection/60 aria-pressed:bg-foreground/8"
                 >
                   {/* 引ける線を、持っているペンの色と太さで見せる */}
                   <span
@@ -146,7 +146,7 @@ export function DrawingToolbar({
  * 幅が変わるとトレイが中央に寄せ直され、持ち替えるたびにペンやボタンが横にずれるため。
  */
 const DRAWER =
-  "pointer-events-auto relative flex h-10 w-0 min-w-full items-center justify-center-safe gap-1 overflow-x-auto border-b border-black/10 px-1.5";
+  "pointer-events-auto relative flex h-10 w-0 min-w-full items-center justify-center-safe gap-1 overflow-x-auto border-b border-foreground/10 px-1.5";
 
 /** トレイでペンの左と右に並べる道具。ペンは色ごとに PenButton で並べる。 */
 const BEFORE_PENS = [{ name: "select", icon: <MousePointer2Icon /> }] as const;
@@ -184,8 +184,8 @@ function ToolButtons({
               onClick={() => onSelect(name)}
               className={
                 current === name
-                  ? "bg-neutral-900 text-white hover:bg-neutral-900 hover:text-white"
-                  : "hover:bg-black/6"
+                  ? "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
+                  : "hover:bg-foreground/6"
               }
             >
               {icon}
@@ -276,7 +276,7 @@ function FontSizeInput({
     else onCommit(size);
   };
   return (
-    <label className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-neutral-600">
+    <label className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-control-foreground">
       {t("drawing.fontSize")}
       <input
         type="number"
@@ -292,7 +292,7 @@ function FontSizeInput({
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
         }}
-        className="h-7 w-12 rounded-lg bg-black/5 px-2 text-sm text-neutral-900 tabular-nums outline-none focus:ring-2 focus:ring-selection/60"
+        className="h-7 w-12 rounded-lg bg-foreground/5 px-2 text-sm text-foreground tabular-nums outline-none focus:ring-2 focus:ring-selection/60"
       />
       px
     </label>

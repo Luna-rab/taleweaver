@@ -8,7 +8,7 @@ import type { StrokePoint } from "@/features/canvas/domain/raw/raw-canvas";
  * 縁は、どの線よりも下に、線とは別に描く。線と一緒に描くと、文字のように交わる線で、後の線の縁が前の線を切るため。
  * ドラッグしている間だけは、線と一緒に縁もほかの線の上に持ち上げる。
  */
-export const strokeHalo = "fill-none stroke-white stroke-5 [stroke-linejoin:round]";
+export const strokeHalo = "fill-none stroke-background stroke-5 [stroke-linejoin:round]";
 
 const average = (a: number, b: number) => (a + b) / 2;
 

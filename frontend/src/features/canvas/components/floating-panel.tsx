@@ -35,12 +35,9 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
   { edges: ["bottom", "left"], className: "-bottom-1 -left-1 size-4 cursor-nesw-resize" },
 ];
 
-/**
- * パネルの中の shadcn の部品の色。白い地に白い欄を並べるので、既定の薄い枠（白との比が 1.26）では欄の場所が分からない。
- * WCAG の AA に合わせ、白との比を、欄の枠（--input）は 3 以上、文字は 4.5 以上にする。
- */
+/** パネルの中の shadcn の部品の色。既定より濃くする理由は、app/index.css の --panel-* に書く。 */
 const PANEL_COLORS =
-  "[--border:var(--color-neutral-300)] [--input:oklch(0.63_0_0)] [--muted-foreground:var(--color-neutral-700)] [--muted:var(--color-neutral-200)] [--ring:var(--color-neutral-800)] **:placeholder:text-[oklch(0.51_0_0)]!";
+  "[--border:var(--panel-border)] [--input:var(--panel-input)] [--muted-foreground:var(--panel-muted-foreground)] [--muted:var(--panel-muted)] [--ring:var(--panel-ring)] **:placeholder:text-panel-subtle-foreground!";
 
 /** 題名の帯の中の、ボタンを押したか。そのときはパネルを動かさない。 */
 const onButton = (target: EventTarget) =>
@@ -181,7 +178,7 @@ export function FloatingPanel({
       >
         {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}
         <div
-          className="relative flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 border-b border-black/10 bg-neutral-100 pr-2 pl-3 select-none active:cursor-grabbing"
+          className="relative flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 border-b border-foreground/10 bg-secondary pr-2 pl-3 select-none active:cursor-grabbing"
           onPointerDown={(event) => {
             if (onButton(event.target)) return;
             start(event, event.currentTarget, (dx, dy) => moveBox(box, limits, dx, dy));
@@ -194,7 +191,7 @@ export function FloatingPanel({
           {/* つかめることを示すつまみ */}
           <div
             aria-hidden
-            className="absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/20"
+            className="absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-foreground/20"
           />
           <Button variant="ghost" size="icon-xs" aria-label={closeLabel} onClick={onClose}>
             <XIcon className="size-4" />
