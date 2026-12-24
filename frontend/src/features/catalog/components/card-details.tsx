@@ -84,7 +84,7 @@ export function CardDetails({
         <CardImage
           {...print}
           side={side}
-          className="aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10"
+          className="aspect-5/7 w-77 max-w-full rounded-xl shadow-md ring-1 ring-foreground/10"
         />
         <Characteristics {...characteristics} />
       </div>
@@ -368,7 +368,7 @@ function ReferenceList({
   );
 }
 
-/** 裁定とエラッタ。文が長いので、閉じておく。 */
+/** ルーリングとエラッタ。文が長いので、閉じておく。 */
 function Rulings({ rulings, name }: { rulings: Card["rulings"]; name: string }) {
   const { t } = useTranslation();
   if (rulings.length === 0) return null;
