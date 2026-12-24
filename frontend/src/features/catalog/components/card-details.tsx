@@ -9,6 +9,7 @@ import type { CardCharacteristics } from "@/domain/value-objects/card-characteri
 import type { CardId } from "@/domain/value-objects/card-id";
 import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CardSide } from "@/domain/value-objects/card-side";
+import { defaultPrint, faceOf } from "@/features/catalog/appearance/card-face";
 import {
   costIcon,
   elementIcon,
@@ -35,7 +36,7 @@ export function CardDetailsHeading({
   const { t } = useTranslation();
   const card = useCard(cardId);
   if (card === null) return null;
-  const { name } = (card[side] ?? card.front).characteristics;
+  const { name } = faceOf(card, side).characteristics;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 text-foreground">
       <h3 title={name} className="flex-1 truncate text-lg font-semibold">
@@ -73,7 +74,7 @@ export function CardDetails({
   const { t } = useTranslation();
   const card = useCard(print.cardId);
   if (card === null) return <p className="text-sm">{t("cardSearch.missingCard")}</p>;
-  const { characteristics } = card[side] ?? card.front;
+  const { characteristics } = faceOf(card, side);
   const { name, effect } = characteristics;
   return (
     <div className="@container flex flex-col gap-4 text-sm text-foreground">
@@ -140,10 +141,10 @@ function Icon({ src, className }: { src: string | null; className?: string }) {
 }
 
 /** カードの数値を、何の数字か分かるようアイコンと名前を付けて並べる。値のないものは出さない。 */
-function Stats({ cost, level, power, life, durability, speed }: CardCharacteristics) {
+function Stats({ cost, level, speed, ...stats }: CardCharacteristics) {
   return (
     // 4 つあるときは、1 行に収まるよう間を詰める
-    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-t border-border pt-3 empty:hidden @xl:pt-7 @xl:not-has-[>:nth-child(4)]:gap-x-7">
+    <ul className="flex flex-wrap gap-3 border-t border-border pt-3 empty:hidden @xl:pt-7 @xl:not-has-[>:nth-child(4)]:gap-x-7">
       {cost.type !== "none" && (
         // 種類は、カードと同じく玉の色で示す
         <Stat name={FIELD_NAMES.cost} value={cost.value}>
@@ -156,15 +157,11 @@ function Stats({ cost, level, power, life, durability, speed }: CardCharacterist
           <span className="tracking-tighter">Lv.</span>
         </StatBadge>
       </Stat>
-      <Stat name={FIELD_NAMES.power} value={power}>
-        <StatIcon src={STAT_ICONS.power} />
-      </Stat>
-      <Stat name={FIELD_NAMES.life} value={life}>
-        <StatIcon src={STAT_ICONS.life} />
-      </Stat>
-      <Stat name={FIELD_NAMES.durability} value={durability}>
-        <StatIcon src={STAT_ICONS.durability} />
-      </Stat>
+      {(["power", "life", "durability"] as const).map((key) => (
+        <Stat key={key} name={FIELD_NAMES[key]} value={stats[key]}>
+          <StatIcon src={STAT_ICONS[key]} />
+        </Stat>
+      ))}
       <Stat name={FIELD_NAMES.speed} value={speed && titleCase(speed)}>
         <StatIcon src={STAT_ICONS.speed} />
       </Stat>
@@ -343,7 +340,7 @@ function ReferenceList({
 }: {
   references: readonly {
     readonly kind: string;
-    readonly targetCardId: CardPrint["cardId"];
+    readonly targetCardId: CardId;
   }[];
   onOpen: (print: CardPrint) => void;
 }) {
@@ -358,7 +355,7 @@ function ReferenceList({
             <button
               type="button"
               className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-              onClick={() => onOpen({ cardId: card.id, editionId: card.defaultEditionId })}
+              onClick={() => onOpen(defaultPrint(card))}
             >
               <span className="flex-1">{card.front.characteristics.name}</span>
               <span className="text-xs text-muted-foreground">{titleCase(kind)}</span>

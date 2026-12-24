@@ -1,4 +1,4 @@
-import { createContext, use, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 
 import {
   loadCardSort,
@@ -41,19 +41,38 @@ export const openPanelRects = () =>
     panel.getBoundingClientRect(),
   );
 
-/**
- * 読み直しても開閉を戻すパネルを、開いているか。覚えていなければ defaultOpen にする。
- * 狭い画面では、覚えた値によらず閉じて始める。パネルがキャンバスをほとんど覆うため。
- */
+/** FloatingPanel に渡す panel と、そこへフォーカスを移す関数。 */
+export function usePanelFocus() {
+  const panel = useRef<HTMLDivElement>(null);
+  return {
+    panel,
+    /**
+     * 押したボタンが消えるか押せなくなると、フォーカスが body に落ちる。そのまま打った Backspace で、
+     * キャンバスで選んでいるカードが消えないよう、パネルに移す。
+     */
+    focusPanel: () => panel.current!.focus({ preventScroll: true }),
+  };
+}
+
+/** 読み直しても開閉を戻すパネルを、開いているか。覚えていなければ defaultOpen にする。 */
 export function useSavedPanelOpen(
   id: string,
   defaultOpen: boolean,
 ): [open: boolean, setOpen: (open: boolean) => void] {
-  const isMobile = useIsMobile();
-  return useSaved(
-    () => !isMobile && (loadPanelOpen(id) ?? defaultOpen),
+  return useSavedUnlessMobile(
+    false,
+    () => loadPanelOpen(id) ?? defaultOpen,
     (next) => savePanelOpen(id, next),
   );
+}
+
+/**
+ * パネルを開いているかを決める、ブラウザに覚える状態。
+ * 狭い画面では、覚えた値によらず closed で始める。パネルがキャンバスをほとんど覆うため。
+ */
+export function useSavedUnlessMobile<T>(closed: T, load: () => T, save: (value: T) => void) {
+  const isMobile = useIsMobile();
+  return useSaved(() => (isMobile ? closed : load()), save);
 }
 
 /** 「カードを追加」のパネルのカードの大きさ。変えるとブラウザに覚える。 */
@@ -65,7 +84,7 @@ export const useSavedCardSort = () =>
   useSaved<CardSort>(() => loadCardSort() ?? "nameAsc", saveCardSort);
 
 /** 変えるたびに save でブラウザに覚える状態。 */
-export function useSaved<T>(
+function useSaved<T>(
   initial: () => T,
   save: (value: T) => void,
 ): [value: T, setValue: (value: T) => void] {

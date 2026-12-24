@@ -1,8 +1,9 @@
 import { ArrowLeftIcon } from "lucide-react";
-import { type ReactNode, Suspense, useEffect, useRef } from "react";
+import { type ReactNode, Suspense, useEffect } from "react";
 import { ErrorBoundary, useErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 
+import { LoadingRegion } from "@/components/loading";
 import { LoadError } from "@/components/status-message";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -10,8 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { CardPrint } from "@/domain/value-objects/card-print";
 import { DEFAULT_MIN_SIZE, type PanelBox, type Size } from "@/features/canvas/appearance/panel-box";
 import { FloatingPanel } from "@/features/canvas/components/floating-panel";
-import type { useCardDetails, ViewedCard } from "@/features/canvas/use-card-details";
-import { usePanelArea } from "@/features/canvas/use-panel";
+import type { ViewedCard } from "@/features/canvas/domain/viewed-card";
+import type { useCardDetails } from "@/features/canvas/use-card-details";
+import { usePanelArea, usePanelFocus } from "@/features/canvas/use-panel";
 import { CardDetails, CardDetailsHeading } from "@/features/catalog/components/card-details";
 import { useRetryCards } from "@/features/catalog/use-card";
 
@@ -36,7 +38,7 @@ function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCa
   const { t } = useTranslation();
   const { raise } = usePanelArea();
   const retryCards = useRetryCards();
-  const panel = useRef<HTMLDivElement>(null);
+  const { panel, focusPanel } = usePanelFocus();
   const card = trail.at(-1)!;
 
   // 開いたままほかのパネルの後ろにあるときも、別のカードを開いたら手前に出す
@@ -44,10 +46,6 @@ function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCa
     raise(PANEL_ID);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- card は、別のカードを開いた合図に使う
   }, [card, raise]);
-
-  // 押したボタンが消えると、フォーカスが body に落ちる。そのまま打った Backspace で、
-  // キャンバスで選んでいるカードが消えないよう、パネルに移す
-  const focusPanel = () => panel.current!.focus({ preventScroll: true });
 
   return (
     <FloatingPanel
@@ -111,7 +109,9 @@ function Details({
       <Suspense
         fallback={
           <Layout onBack={onBack}>
-            <Skeleton className="aspect-5/7 w-77 rounded-xl" />
+            <LoadingRegion>
+              <Skeleton className="aspect-5/7 w-77 rounded-xl" />
+            </LoadingRegion>
           </Layout>
         }
       >
@@ -154,7 +154,7 @@ function Layout({
           size="icon"
           aria-label={t("cardDetails.back")}
           disabled={onBack === null}
-          onClick={() => onBack?.()}
+          onClick={onBack ?? undefined}
           className="disabled:opacity-30"
         >
           <ArrowLeftIcon />

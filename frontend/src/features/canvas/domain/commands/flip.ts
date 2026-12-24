@@ -1,3 +1,4 @@
+import { otherSide } from "@/domain/value-objects/card-side";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { type CanvasChange, noChange } from "@/features/canvas/domain/raw/change";
 import type { RawCanvas } from "@/features/canvas/domain/raw/raw-canvas";
@@ -8,6 +9,6 @@ export function flipCard(raw: RawCanvas, id: CanvasObjectId): CanvasChange {
   if (card?.kind !== "card") return noChange;
   return {
     ...noChange,
-    update: [{ id, kind: "card", side: card.side === "front" ? "back" : "front" }],
+    update: [{ id, kind: "card", side: otherSide(card.side) }],
   };
 }

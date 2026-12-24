@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-import { CardEditionId } from "@/domain/value-objects/card-edition-id";
-import { CardId } from "@/domain/value-objects/card-id";
-import type { CardPrint } from "@/domain/value-objects/card-print";
-import { CARD_SIDES, type CardSide } from "@/domain/value-objects/card-side";
+import { cardFaceFields } from "@/features/canvas/adapters/object-fields";
 import { TILE_SIZES, type TileSize } from "@/features/canvas/appearance/card-tile";
 import type { PanelBox } from "@/features/canvas/appearance/panel-box";
+import type { ViewedCard } from "@/features/canvas/domain/viewed-card";
 import { CARD_SORTS, type CardSort } from "@/infrastructure/http/card-filter";
 import { loadSaved, save } from "@/lib/saved-json";
 
@@ -25,16 +23,7 @@ const panelBoxSchema = z.object({
   height: z.number().nullable(),
 });
 
-const viewedCardsSchema = z.array(
-  z.object({
-    cardId: z.string().transform(CardId),
-    editionId: z.string().transform(CardEditionId),
-    side: z.enum(CARD_SIDES),
-  }),
-);
-
-/** 詳細を見るカードと、見せている面。 */
-export type ViewedCard = CardPrint & { readonly side: CardSide };
+const viewedCardsSchema = z.array(z.object(cardFaceFields));
 
 /** 開いているか。 */
 export const loadPanelOpen = (id: string): boolean | null => loadSaved(openKey(id), z.boolean());
