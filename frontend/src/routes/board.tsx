@@ -18,8 +18,10 @@ import { useBoard, useBoardMissing } from "@/features/board/use-boards";
 import { AddCardPanel } from "@/features/canvas/components/add-card-panel";
 import { CanvasBackdrop, CanvasLoading } from "@/features/canvas/components/canvas-loading";
 import { CanvasView } from "@/features/canvas/components/canvas-view";
+import { CardDetailsPanel } from "@/features/canvas/components/card-details-panel";
 import { CardPlacementProvider } from "@/features/canvas/components/card-placement-provider";
 import { FloatingPanelArea } from "@/features/canvas/components/floating-panel";
+import { useCardDetails, type ViewedCard } from "@/features/canvas/use-card-details";
 import { useRetryCards } from "@/features/catalog/use-card";
 import type { Board } from "@/infrastructure/http/boards";
 import { BoardNotFoundPage } from "@/routes/not-found";
@@ -38,6 +40,8 @@ export function BoardPage() {
  * ボードがないと分かったら、枠ごと替える。ID の形が違うときと同じ画面にするため。
  */
 function BoardScreen({ id: boardId }: { id: BoardId }) {
+  // キャンバスを替えても開いたままにするため、キャンバスの外に持つ
+  const details = useCardDetails();
   if (useBoardMissing(boardId)) return <BoardNotFoundPage />;
 
   return (
@@ -53,11 +57,12 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
         <FloatingPanelArea className="min-w-0 flex-1">
           <div className="absolute inset-0">
             <Suspense fallback={<CanvasLoading />}>
-              <BoardCanvas key={boardId} id={boardId} />
+              <BoardCanvas key={boardId} id={boardId} onOpenCard={details.open} />
             </Suspense>
           </div>
           <CanvasListOpener />
           <AddCardPanel />
+          <CardDetailsPanel {...details} />
         </FloatingPanelArea>
       </CardPlacementProvider>
     </SidebarProvider>
@@ -98,7 +103,7 @@ function BoardCanvasList({ id }: { id: BoardId }) {
  * 真ん中のキャンバス。URL のキャンバスがボードにないときは、最初のキャンバスを開き直す。
  * ボードがなければ、BoardScreen が枠ごと替えるので何も出さない。
  */
-function BoardCanvas({ id }: { id: BoardId }) {
+function BoardCanvas({ id, onOpenCard }: { id: BoardId; onOpenCard: (card: ViewedCard) => void }) {
   const board = useBoard(id);
   const { canvasId = "" } = useParams();
   const retryCards = useRetryCards();
@@ -113,7 +118,7 @@ function BoardCanvas({ id }: { id: BoardId }) {
   return (
     // 置いたカードを 1 枚でも読めないとキャンバスは描けないので、キャンバスだけをエラーの表示に替える
     <ErrorBoundary onReset={retryCards} FallbackComponent={CanvasError}>
-      <CanvasView key={current.id} canvasId={current.id} />
+      <CanvasView key={current.id} canvasId={current.id} onOpenCard={onOpenCard} />
     </ErrorBoundary>
   );
 }

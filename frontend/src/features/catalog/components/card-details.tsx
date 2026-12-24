@@ -1,0 +1,334 @@
+import { cn } from "cn";
+import { ChevronRightIcon } from "lucide-react";
+import { type ReactNode, Suspense, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { CardCharacteristics } from "@/domain/value-objects/card-characteristics";
+import type { CardPrint } from "@/domain/value-objects/card-print";
+import { CARD_SIDES, type CardSide } from "@/domain/value-objects/card-side";
+import {
+  costIcon,
+  elementIcon,
+  STAT_ICONS,
+  typeIcon,
+} from "@/features/catalog/appearance/card-filter-icons";
+import { FIELD_NAMES, titleCase } from "@/features/catalog/appearance/card-filter-names";
+import { rulesTextLines } from "@/features/catalog/appearance/rules-text";
+import { CardImage } from "@/features/catalog/components/card-image";
+import { useCard, useCardsById } from "@/features/catalog/use-card";
+import type { Card } from "@/infrastructure/http/catalog";
+
+/**
+ * カードの、ルールに関わる情報。読み込み中は止まるので、使う側が Suspense で囲む。
+ * 両面のカードは表と裏をタブで分け、side の面から見せる。別のカードを見せるときは、選んだタブが残らないよう key を替える。
+ * 値とゲームの用語は、画面の言語によらず原文の英語で出す（card-filter-names.ts）。
+ */
+export function CardDetails({
+  side,
+  onOpen,
+  ...print
+}: CardPrint & {
+  side: CardSide;
+  /** 関連カードを押した。 */
+  onOpen: (print: CardPrint) => void;
+}) {
+  const { t } = useTranslation();
+  const card = useCard(print.cardId);
+  const [selected, setSelected] = useState(side);
+  if (card === null) return <p className="text-sm">{t("cardSearch.missingCard")}</p>;
+  const { characteristics } = card[selected] ?? card.front;
+
+  return (
+    <div className="@container text-sm text-foreground">
+      {/* タブ・画像・文を上から積む。文が読める幅が残るまで広げたら、画像を左に固定し、右でタブと文を読ませる */}
+      <Tabs
+        value={selected}
+        onValueChange={setSelected}
+        className="grid gap-x-5 gap-y-0 @xl:grid-cols-[auto_minmax(0,1fr)] @xl:grid-rows-[auto_1fr]"
+      >
+        {card.back !== null && (
+          <TabsList className="mb-3 w-full @xl:col-start-2">
+            {CARD_SIDES.map((s) => (
+              <TabsTrigger key={s} value={s}>
+                {t(`cardDetails.sides.${s}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        )}
+        {/* 幅は、「カードを追加」のパネルの大きいカードと同じ */}
+        <CardImage
+          {...print}
+          side={selected}
+          className="mb-4 aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10 @xl:sticky @xl:top-3 @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:mb-0 @xl:self-start"
+        />
+        <div className="flex min-w-0 flex-col gap-4 @xl:col-start-2">
+          {card.back === null ? (
+            <Characteristics {...characteristics} />
+          ) : (
+            <TabsContent value={selected}>
+              <Characteristics {...characteristics} />
+            </TabsContent>
+          )}
+          <Restrictions legality={card.legality} />
+          <References references={card.references} onOpen={onOpen} />
+          <Rulings rulings={card.rulings} name={card.front.characteristics.name} />
+        </div>
+      </Tabs>
+    </div>
+  );
+}
+
+function Characteristics(characteristics: CardCharacteristics) {
+  const { name, elements, types, effect } = characteristics;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <h3 className="text-lg leading-snug font-semibold">{name}</h3>
+        <p className="flex items-start gap-1.5">
+          {types.map((type) => (
+            <Icon key={type} src={typeIcon(type)} />
+          ))}
+          {typeline(characteristics)}
+        </p>
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {elements.map((element) => (
+            <li key={element} className="flex items-center gap-1.5">
+              <Icon src={elementIcon(element)} />
+              {titleCase(element)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Stats {...characteristics} />
+      {effect !== null && <RulesText text={effect} name={name} />}
+    </div>
+  );
+}
+
+/** 横に添えた名前の飾り。アイコンがなければ何も出さない。 */
+function Icon({ src, className }: { src: string | null; className?: string }) {
+  if (src === null) return null;
+  return <img src={src} alt="" className={cn("size-5 shrink-0 object-contain", className)} />;
+}
+
+/** カードの数値を、何の数字か分かるようアイコンと名前を付けて並べる。値のないものは出さない。 */
+function Stats({ cost, level, power, life, durability, speed }: CardCharacteristics) {
+  return (
+    <ul className="flex flex-wrap gap-x-3 gap-y-3 border-y border-border py-3 empty:hidden">
+      {cost.type !== "none" && (
+        // 種類は、カードと同じく玉の色で示す
+        <Stat name={FIELD_NAMES.cost} value={cost.value}>
+          <Icon src={costIcon(cost.type)} className="size-8" />
+        </Stat>
+      )}
+      <Stat name={FIELD_NAMES.level} value={level}>
+        <StatBadge>
+          <span className="tracking-tighter">Lv.</span>
+        </StatBadge>
+      </Stat>
+      <Stat name={FIELD_NAMES.power} value={power}>
+        <StatIcon src={STAT_ICONS.power} />
+      </Stat>
+      <Stat name={FIELD_NAMES.life} value={life}>
+        <StatIcon src={STAT_ICONS.life} />
+      </Stat>
+      <Stat name={FIELD_NAMES.durability} value={durability}>
+        <StatIcon src={STAT_ICONS.durability} />
+      </Stat>
+      <Stat name={FIELD_NAMES.speed} value={speed && titleCase(speed)}>
+        <StatIcon src={STAT_ICONS.speed} />
+      </Stat>
+    </ul>
+  );
+}
+
+function Stat({
+  name,
+  value,
+  children,
+}: {
+  name: string;
+  value: number | string | null;
+  /** 名前と同じ意味のアイコン。読み上げない。 */
+  children: ReactNode;
+}) {
+  if (value === null) return null;
+  return (
+    <li className="flex items-center gap-1.5">
+      <span aria-hidden>{children}</span>
+      <span>
+        <span className="block text-lg leading-tight font-semibold tabular-nums">{value}</span>{" "}
+        <span className="block text-[11px] leading-tight text-neutral-500">{name}</span>
+      </span>
+    </li>
+  );
+}
+
+/** 数値のアイコンの地。カードに印刷された数値と同じく、黒い地に淡い黄色で描く。 */
+function StatBadge({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex size-8 items-center justify-center rounded-full bg-neutral-900 text-[17px] font-semibold text-amber-200">
+      {children}
+    </span>
+  );
+}
+
+function StatIcon({ src }: { src: string }) {
+  return (
+    <StatBadge>
+      <span
+        className="size-4.5 bg-current mask-contain mask-center mask-no-repeat"
+        style={{ maskImage: `url("${src}")` }}
+      />
+    </StatBadge>
+  );
+}
+
+/**
+ * 種別の行。公式のカード検索と同じく、「Unique Ally — Assassin/Mage Human」のようにクラスどうしを / でつなぐ。
+ * 取得元のサブタイプにはクラスも入っているので、二重に出さないよう除く。
+ */
+const typeline = ({ types, classes, subtypes }: CardCharacteristics) =>
+  [
+    types.map(titleCase),
+    [
+      classes.map(titleCase).join("/"),
+      ...subtypes.filter((v) => !classes.some((c) => c === v)).map(titleCase),
+    ],
+  ]
+    .map((words) => words.filter((word) => word !== "").join(" "))
+    .filter((part) => part !== "")
+    .join(" — ");
+
+function RulesText({ text, name }: { text: string; name: string }) {
+  return (
+    <div className="flex flex-col gap-2 leading-relaxed">
+      {rulesTextLines(text, name).map((line, i) => (
+        <p key={i}>
+          {line.map((run, j) => (
+            <span key={j} className={cn(run.bold && "font-semibold", run.italic && "italic")}>
+              {run.text}
+            </span>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 border-t border-border pt-3">
+      <h3 className="font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** フォーマットごとの枚数の制限。取得元は、禁止か枚数の制限があるフォーマットだけを載せる。 */
+function Restrictions({ legality }: { legality: Card["legality"] }) {
+  const { t } = useTranslation();
+  const limits = Object.entries(legality);
+  if (limits.length === 0) return null;
+  return (
+    <Section title={t("cardDetails.restrictions")}>
+      <ul className="flex flex-col gap-1">
+        {limits.map(([format, limit]) => (
+          <li key={format} className="flex justify-between gap-2">
+            <span>{titleCase(format)}</span>
+            <span className={cn("font-medium", limit === 0 && "text-destructive")}>
+              {limit === 0 ? t("cardDetails.banned") : t("cardDetails.limit", { number: limit })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function References({
+  references,
+  onOpen,
+}: {
+  references: Card["references"];
+  onOpen: (print: CardPrint) => void;
+}) {
+  const { t } = useTranslation();
+  // 取得元にないカードを指す参照がある。名前も分からないので出さない
+  const known = references.flatMap(({ kind, targetCardId }) =>
+    targetCardId === null ? [] : [{ kind, targetCardId }],
+  );
+  if (known.length === 0) return null;
+  return (
+    <Section title={t("cardDetails.references")}>
+      <Suspense fallback={<Skeleton className="h-8" />}>
+        <ReferenceList references={known} onOpen={onOpen} />
+      </Suspense>
+    </Section>
+  );
+}
+
+function ReferenceList({
+  references,
+  onOpen,
+}: {
+  references: readonly {
+    readonly kind: string;
+    readonly targetCardId: CardPrint["cardId"];
+  }[];
+  onOpen: (print: CardPrint) => void;
+}) {
+  const cards = useCardsById(references.map((r) => r.targetCardId));
+  return (
+    <ul className="-mx-2 flex flex-col">
+      {references.map(({ kind, targetCardId }) => {
+        const card = cards.get(targetCardId);
+        if (card === undefined) return null;
+        return (
+          <li key={`${kind} ${targetCardId}`}>
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+              onClick={() => onOpen({ cardId: card.id, editionId: card.defaultEditionId })}
+            >
+              <span className="flex-1">{card.front.characteristics.name}</span>
+              <span className="text-xs text-muted-foreground">{titleCase(kind)}</span>
+              <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** 裁定とエラッタ。文が長いので、閉じておく。 */
+function Rulings({ rulings, name }: { rulings: Card["rulings"]; name: string }) {
+  const { t } = useTranslation();
+  if (rulings.length === 0) return null;
+  return (
+    <details className="group/rulings border-t border-border pt-3">
+      {/* 矢印は、関連カードの行とそろえて右端に置く */}
+      <summary className="-mx-2 flex cursor-pointer list-none items-center justify-between rounded-md px-2 py-1 font-semibold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        {t("cardDetails.rulings", { number: rulings.length })}
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 text-muted-foreground group-open/rulings:rotate-90"
+        />
+      </summary>
+      <ul className="flex flex-col gap-3 pt-2">
+        {rulings.map(({ title, addedOn, description }) => (
+          <li key={`${addedOn} ${title} ${description}`} className="flex flex-col gap-1">
+            <p className="flex gap-2 text-xs text-muted-foreground">
+              <time dateTime={addedOn}>{addedOn}</time>
+              {title}
+            </p>
+            <RulesText text={description} name={name} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

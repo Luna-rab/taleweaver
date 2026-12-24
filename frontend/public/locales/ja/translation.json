@@ -147,6 +147,20 @@
     "optionsLoadError": "絞り込みの条件を読み込めませんでした",
     "missingCard": "カードがない"
   },
+  "cardDetails": {
+    "title": "カードの詳細",
+    "close": "カードの詳細を閉じる",
+    "back": "戻る",
+    "sides": {
+      "front": "表",
+      "back": "裏"
+    },
+    "restrictions": "使用制限",
+    "banned": "使用不可",
+    "limit": "{{number}} 枚まで",
+    "references": "関連カード",
+    "rulings": "裁定（{{number}}）"
+  },
   "cardFilter": {
     "textExample": "例: can't attack",
     "any": "指定なし",

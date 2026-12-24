@@ -42,6 +42,7 @@ import { type OpenedCanvas, useCanvas } from "@/features/canvas/use-canvas";
 import { useCanvasClipboard } from "@/features/canvas/use-canvas-clipboard";
 import { CanvasEditContext } from "@/features/canvas/use-canvas-edit";
 import { useCanvasShortcuts } from "@/features/canvas/use-canvas-shortcuts";
+import type { ViewedCard } from "@/features/canvas/use-card-details";
 import { useProvideCardPlacement } from "@/features/canvas/use-card-placement";
 import { useDrawingTool } from "@/features/canvas/use-drawing-tool";
 import { useDrop } from "@/features/canvas/use-drop";
@@ -98,14 +99,23 @@ const carried = (print: CardPrint, id = newCanvasObjectId()): Dragged => ({
   print,
 });
 
+/** カードをダブルクリックした。今上に向けている面を渡す。 */
+type OnOpenCard = (card: ViewedCard) => void;
+
 /** キャンバスの中身を表示し、動かしたオブジェクトを collab に書く。キャンバスを替えるときは、呼ぶ側が key に canvasId を渡す。 */
-export function CanvasView({ canvasId }: { canvasId: CanvasId }) {
+export function CanvasView({
+  canvasId,
+  onOpenCard,
+}: {
+  canvasId: CanvasId;
+  onOpenCard: OnOpenCard;
+}) {
   const opened = useCanvas(canvasId);
   if (opened === null) return <CanvasConnecting />;
   return (
     // カードを置く位置を決める Flow が、ReactFlow の外で見えている範囲を読めるよう Provider を外側に置く
     <ReactFlowProvider>
-      <Flow {...opened} />
+      <Flow {...opened} onOpenCard={onOpenCard} />
     </ReactFlowProvider>
   );
 }
@@ -121,7 +131,8 @@ function Flow({
   presence: { others, cursors, setCursor, setSelection, setDragging, setEditing },
   undo,
   redo,
-}: OpenedCanvas) {
+  onOpenCard,
+}: OpenedCanvas & { onOpenCard: OnOpenCard }) {
   const { t } = useTranslation();
   const flowPoint = useFlowPoint();
   const { getZoom } = useReactFlow();
@@ -280,6 +291,10 @@ function Flow({
                 onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
                 onNodeDoubleClick={(_, node) => {
                   if (node.type === "text") setEditingText(node.data.id);
+                  if (node.type === "card") {
+                    const { cardId, editionId, side } = node.data;
+                    onOpenCard({ cardId, editionId, side });
+                  }
                 }}
                 onNodeClick={(event, node) => {
                   if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
@@ -299,7 +314,7 @@ function Flow({
                 }}
                 // 消すキーは useHotkeys で受け、ほかのショートカットと同じく文字を打つ欄では動かさない
                 deleteKeyCode={null}
-                // ダブルクリックは、枠の名前とテキストの中身を変えるのに使う
+                // ダブルクリックは、枠の名前とテキストの中身を変えるのと、カードの詳細を開くのに使う
                 zoomOnDoubleClick={false}
                 // 左ボタンのドラッグで囲んで選び、画面は Space を押しながらのドラッグ・中ボタンのドラッグ・スクロールで動かす。
                 // 拡大と縮小は Ctrl＋ホイールかピンチ。Shift＋ホイールは横に動かす（React Flow が Mac 以外で読み替える）。

@@ -33,6 +33,8 @@ export function CountBadge({
       // Badge の transition-all を外す。残すと、画面を縮小したときに大きさが遅れて変わる
       className="absolute -top-3 -right-2.5 h-6 origin-right gap-0 border-white/60 bg-neutral-900 p-0 text-sm font-semibold text-white tabular-nums transition-none"
       style={{ scale }}
+      // 1 枚まで続けて減らすと、無効になったボタンをマウスが素通りして札に届く。カードの詳細を開かない
+      onDoubleClick={(event) => event.stopPropagation()}
     >
       {/* 減らせないときも隠さずに無効にする。隠すと＋だけになり、何ができるのか分かりにくい */}
       <CountButton
