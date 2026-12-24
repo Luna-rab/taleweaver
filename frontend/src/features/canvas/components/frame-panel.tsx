@@ -2,9 +2,10 @@ import { ArrowDownNarrowWideIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BarSlider } from "@/components/bar-slider";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Slider, SliderLabel } from "@/components/ui/slider";
+import { SliderLabel } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
 import { frameColors } from "@/features/canvas/appearance/colors";
 import { ColorSwatches } from "@/features/canvas/components/color-swatches";
@@ -65,9 +66,6 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
   );
 }
 
-/** つまみが 1 つのスライダーの値。Base UI は、つまみの数によらず配列か数で渡してくる。 */
-const thumb = (value: number | readonly number[]) => (typeof value === "number" ? value : value[0]);
-
 /** スライダーの右の端。ここまで動かすと、横の枚数を決めずに 1 行に並べる。 */
 const UNLIMITED = 21;
 
@@ -87,15 +85,13 @@ function ColumnsSlider({
   const [dragging, setDragging] = useState<number | null>(null);
   const shown = dragging ?? (columns === null ? UNLIMITED : Math.min(columns, UNLIMITED - 1));
   return (
-    <Slider
-      // つまみの通る線は、白い地でも端が見えるよう shadcn の既定より濃くする
-      className="flex h-7 flex-1 items-center gap-2.5 px-1.5 text-[0.8rem] font-medium **:data-[slot=slider-track]:bg-black/10"
+    <BarSlider
+      className="flex h-7 flex-1 items-center gap-2.5 px-1.5 text-[0.8rem] font-medium"
       min={1}
       max={UNLIMITED}
       value={[shown]}
-      onValueChange={(value) => setDragging(thumb(value))}
-      onValueCommitted={(value) => {
-        const committed = thumb(value);
+      onValueChange={([value]) => setDragging(value)}
+      onValueCommitted={([committed]) => {
         setDragging(null);
         onCommit(committed === UNLIMITED ? null : committed);
       }}
@@ -104,6 +100,6 @@ function ColumnsSlider({
       <span className="order-last w-5 shrink-0 text-right tabular-nums">
         {shown === UNLIMITED ? "∞" : shown}
       </span>
-    </Slider>
+    </BarSlider>
   );
 }

@@ -1,4 +1,6 @@
-import { type CardFilter, RARITY_NAMES } from "@/infrastructure/http/card-filter";
+import type { TFunction } from "i18next";
+
+import { type CardFilter, type Range, RARITY_NAMES } from "@/infrastructure/http/card-filter";
 
 /** 条件の欄。コストを X に絞る costX は、コストの欄に含める。 */
 export type CardFilterField = Exclude<keyof CardFilter, "costX">;
@@ -33,7 +35,14 @@ export const titleCase = (v: string) =>
 /** none は、None と書くと何も選ばないことに読めるので言い換える。ほかの種類と並ぶので英語のまま出す。 */
 export const costTypeName = (v: string) => (v === "none" ? "No cost" : titleCase(v));
 
-/** コストが X のカードに絞るボタンの名前。No cost と同じく英語のまま出す。 */
+/** コストが X のカードに絞るボタンの名前と、絞っている間にコストの範囲の代わりに出す文。No cost と同じく英語のまま出す。 */
 export const COST_X_NAME = "X Cost";
 
 export const rarityName = (v: number) => RARITY_NAMES[v] ?? String(v);
+
+/** 範囲の短い文（例: 2〜4）。 */
+export function rangeText({ min, max }: Range, t: TFunction): string {
+  if (min === null) return t("cardFilter.atMost", { max });
+  if (max === null) return t("cardFilter.atLeast", { min });
+  return min === max ? String(min) : t("common.range", { from: min, to: max });
+}

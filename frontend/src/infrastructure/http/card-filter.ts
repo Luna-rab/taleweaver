@@ -74,8 +74,10 @@ export const RARITY_NAMES: Readonly<Record<number, string>> = {
   9: "CPR",
 };
 
-/** 数の範囲。打った文字列のまま持つ。空の側は限りがない。 */
-export type Range = { readonly min: string; readonly max: string };
+/** 数の範囲。両端を含む。null の側は限りがない。両方を null にはせず、範囲ごと省く。 */
+export type Range =
+  | { readonly min: number; readonly max: number | null }
+  | { readonly min: null; readonly max: number };
 
 /** 1 枚が複数持ちうる値の並び。all が false なら選んだ値のどれかを持つ（OR）、true ならすべてを持つ（AND）カードに当たる。 */
 export type Choice<T> = { readonly values: readonly T[]; readonly all: boolean };
@@ -103,9 +105,6 @@ export type CardFilter = {
   readonly rarity?: readonly number[];
   readonly illustrator?: string;
 };
-
-/** 範囲の欄に打てる数の桁。backend は 4 桁より長い数を 400 にする。 */
-export const RANGE_DIGITS = 4;
 
 /** 文字列の欄に打てる長さ。backend はこれより長いと 400 にする。 */
 export const PHRASE_LENGTH = 100;
@@ -169,9 +168,5 @@ const anyOf = (values: readonly string[] | undefined) =>
 const choice = (c: Choice<string> | undefined) =>
   !c?.values.length ? undefined : c.all ? [...c.values] : c.values.join(",");
 
-function range(r: Range | undefined): string | undefined {
-  const min = r?.min.trim() ?? "";
-  const max = r?.max.trim() ?? "";
-  if (min === "" && max === "") return undefined;
-  return min === max ? min : `${min}..${max}`;
-}
+const range = (r: Range | undefined) =>
+  r && (r.min === r.max ? String(r.min) : `${r.min ?? ""}..${r.max ?? ""}`);

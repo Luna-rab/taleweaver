@@ -24,6 +24,7 @@ import {
   SearchFilterCostX,
   type SearchFilterCostXProps,
   SearchFilterRange,
+  type SearchFilterRangeProps,
 } from "@/features/catalog/components/search-filter/range";
 import { SearchFilterText } from "@/features/catalog/components/search-filter/text";
 
@@ -78,6 +79,31 @@ function CostXButton({ pressed, onPressedChange }: SearchFilterCostXProps) {
   );
 }
 
+/** 下限と上限を、素の range の input で組む。 */
+function RangeInputs({ label, text, slider }: SearchFilterRangeProps) {
+  const { min, max, value, disabled, onValueChange } = slider;
+  const [low, high] = value;
+  return (
+    <div role="group" aria-label={label}>
+      <input
+        type="range"
+        aria-label={`${label} の下限`}
+        {...{ min, max, disabled }}
+        value={low}
+        onChange={(e) => onValueChange([Number(e.target.value), high])}
+      />
+      <input
+        type="range"
+        aria-label={`${label} の上限`}
+        {...{ min, max, disabled }}
+        value={high}
+        onChange={(e) => onValueChange([low, Number(e.target.value)])}
+      />
+      <output>{text ?? "指定なし"}</output>
+    </div>
+  );
+}
+
 /** 条件の欄すべて・チップ・すべて解除と、結果の一覧とページ送りを描く。 */
 export function FilterScreen() {
   const [client] = useState(createQueryClient);
@@ -86,7 +112,7 @@ export function FilterScreen() {
       <CardSearch limit={10} onSelect={vi.fn()}>
         <SearchFilterName />
         <SearchFilterText />
-        <SearchFilterRange field="cost" side="min" />
+        <SearchFilterRange field="cost">{(r) => <RangeInputs {...r} />}</SearchFilterRange>
         <SearchFilterCostX>{(x) => <CostXButton {...x} />}</SearchFilterCostX>
         <SearchFilterChoice field="element">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>
         <SearchFilterChoice field="type">{(c) => <ChoiceButtons {...c} />}</SearchFilterChoice>
