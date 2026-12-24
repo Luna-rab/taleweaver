@@ -372,12 +372,21 @@ function Rulings({ rulings, name }: { rulings: Card["rulings"]; name: string }) 
           className="size-4 text-muted-foreground group-open/rulings:rotate-90"
         />
       </summary>
-      <ul className="flex flex-col gap-3 pt-2">
+      <ul className="flex flex-col gap-2 pt-2">
         {rulings.map(({ title, addedOn, description }) => (
-          <li key={`${addedOn} ${title} ${description}`} className="flex flex-col gap-1">
-            <p className="flex gap-2 text-xs text-muted-foreground">
-              <time dateTime={addedOn}>{addedOn}</time>
-              {title}
+          <li
+            key={`${addedOn} ${title} ${description}`}
+            className="flex flex-col gap-1.5 rounded-lg bg-neutral-100 px-3 py-2.5"
+          >
+            <p className="flex items-center gap-2 text-xs text-neutral-600">
+              <time dateTime={addedOn} className="tabular-nums">
+                {addedOn}
+              </time>
+              {title !== null && (
+                <span className="rounded border border-neutral-400 px-1.5 font-semibold text-neutral-700">
+                  {titleCase(title)}
+                </span>
+              )}
             </p>
             <RulesText text={description} name={name} />
           </li>
