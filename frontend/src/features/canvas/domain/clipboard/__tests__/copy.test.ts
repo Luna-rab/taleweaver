@@ -27,8 +27,8 @@ test("線とテキストをコピーすると、上下の順を保ち、点と�
   );
 });
 
-test("カードをコピーして貼り付けると、枚数もそのまま写す", () => {
-  const before = raw(card("a", { x: 10, count: 3 }));
+test("カードをコピーして貼り付けると、枚数と面もそのまま写す", () => {
+  const before = raw(card("a", { x: 10, count: 3, side: "back" }));
   const canvas = interpretCanvas(before, emptyCatalog);
 
   expect(withNewIds(copyOf(canvas, canvas.cards), newIds())).toEqual([

@@ -1,4 +1,5 @@
 import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardSide } from "@/domain/value-objects/card-side";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { compareCards } from "@/features/canvas/domain/card-order";
 import type { CardCatalog } from "@/features/canvas/domain/catalog-card";
@@ -24,6 +25,7 @@ export type Card = {
   readonly id: CanvasObjectId;
   readonly cardId: CardId;
   readonly count: number;
+  readonly side: CardSide;
   readonly position: Position;
 };
 
@@ -108,11 +110,12 @@ export function interpretCanvas(raw: RawCanvas, catalog: CardCatalog): Canvas {
       members: cells.map(({ member }) => member.id),
       cardCount: cells.reduce((sum, { member }) => sum + member.count, 0),
     })),
-    cards: cards.map(({ kind, id, cardId, count, position }) => ({
+    cards: cards.map(({ kind, id, cardId, count, side, position }) => ({
       kind,
       id,
       cardId,
       count,
+      side,
       position: placed.get(id) ?? position,
     })),
     // 線とテキストは z を持たず、配列の順で上下を表す

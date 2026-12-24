@@ -30,7 +30,7 @@ export function CarriedCardCursor({ carrying }: { carrying: CarryingCard }) {
         transform: `translate(${pointer.clientX - CARD_WIDTH / 2}px, ${pointer.clientY - CARD_HEIGHT / 2}px) scale(${carrying.zoom * 1.02})`,
       }}
     >
-      <CardFace cardId={carrying.cardId} lifted />
+      <CardFace cardId={carrying.cardId} side="front" lifted />
     </div>,
     document.body,
   );

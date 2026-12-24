@@ -1,4 +1,5 @@
 import type { CardId } from "@/domain/value-objects/card-id";
+import type { CardSide } from "@/domain/value-objects/card-side";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { FrameSettings } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
@@ -23,6 +24,8 @@ export type RawCard = RawObjectBase<"card"> & {
   readonly cardId: CardId;
   /** 枚数。1 以上の整数。 */
   readonly count: number;
+  /** 上に向けている面。片面のカードが back でも、描くときは表を見せる（CardImage）。 */
+  readonly side: CardSide;
   /** 入っている枠。枠がなくなっていれば、枠に入っていないとみなす。 */
   readonly frame: CanvasObjectId | null;
 };

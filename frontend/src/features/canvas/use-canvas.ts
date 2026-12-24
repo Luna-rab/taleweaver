@@ -141,6 +141,7 @@ export function useCanvas(canvasId: CanvasId) {
         dispatch({ kind: "drop", dragged, point, locked }),
       /** カードではなく id で受ける。カードは書くたびに作り直され、渡すと全部のカードの札が描き直されるため。 */
       changeCount: (id: CanvasObjectId, by: 1 | -1) => dispatch({ kind: "change-count", id, by }),
+      flipCard: (id: CanvasObjectId) => dispatch({ kind: "flip-card", id }),
       remove: (objects: readonly CanvasObject[]) => dispatch({ kind: "remove", ids: ids(objects) }),
       /** 消しゴムでなぞった線を消す。ほかの人が触っている線は、なぞるときに外す（DrawingInput）。 */
       erase: (strokeIds: readonly CanvasObjectId[]) => dispatch({ kind: "remove", ids: strokeIds }),

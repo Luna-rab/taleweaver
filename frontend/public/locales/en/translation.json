@@ -80,7 +80,8 @@
     "copy": "Copy",
     "paste": "Paste",
     "removeCard": "Remove one",
-    "addCard": "Add one"
+    "addCard": "Add one",
+    "flipCard": "Flip"
   },
   "frame": {
     "defaultName": "Frame",

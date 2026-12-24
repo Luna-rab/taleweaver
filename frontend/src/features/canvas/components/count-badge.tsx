@@ -1,13 +1,13 @@
-import { useViewportStore } from "@xyflow/react";
 import { cn } from "cn";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { CardButton } from "@/features/canvas/components/card-button";
 import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
+import { useCardControlScale } from "@/features/canvas/use-card-control-scale";
 
 /**
  * カードの枚数の札。カードのノードの中に置く。通知のバッジのように右上の角からはみ出させ、高さの真ん中をカードの上端に
@@ -26,8 +26,7 @@ export function CountBadge({
 }) {
   const { t } = useTranslation();
   const { changeCount } = useCanvasEdit();
-  // 縮小しても、画面で高さ 24px より小さくしない
-  const scale = useViewportStore(({ transform: [, , zoom] }) => Math.max(1, 1 / zoom));
+  const scale = useCardControlScale();
   return (
     <Badge
       // 縁の黒いカードの上でも形が分かるよう、明るい線で囲む。
@@ -66,26 +65,18 @@ function CountButton({
   children: ReactNode;
 }) {
   return (
-    <Button
+    <CardButton
       size="icon-xs"
       variant="ghost"
       aria-label={label}
       disabled={disabled}
       className={cn(
-        // nodrag: ボタンを押したまま動かしても、カードを動かさない
-        // nokey: Shift を押しながら押しても、囲んで選ぶ操作を始めない
-        "nodrag nokey h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:ring-0 active:bg-white/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
+        "h-full overflow-hidden rounded-full border-0 transition-[width,visibility,background-color] duration-150 ease-out hover:bg-white/20 hover:text-white focus-visible:bg-white/20 focus-visible:ring-0 active:bg-white/35 disabled:opacity-35 motion-reduce:transition-none [&_svg]:stroke-3",
         !open && "invisible w-0",
       )}
-      // 押してもフォーカスを取らない。残ると、後で Space か Enter を押したときに、もう一度押したことになる
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => {
-        // カードを押したことにしない。Shift を押しながらだと、カードの選択が外れるため
-        event.stopPropagation();
-        onClick();
-      }}
+      onClick={onClick}
     >
       {children}
-    </Button>
+    </CardButton>
   );
 }
