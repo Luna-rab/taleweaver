@@ -4,6 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { BarSlider } from "@/components/bar-slider";
 import { LoadingRegion } from "@/components/loading";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,14 +38,17 @@ import {
 } from "@/features/catalog/components/search-filter/choice";
 import { SearchFilterIllustrator } from "@/features/catalog/components/search-filter/illustrator";
 import {
+  type RangeField,
   SearchFilterCostX,
   SearchFilterRange,
-  type SearchFilterRangeField,
 } from "@/features/catalog/components/search-filter/range";
 import { SearchFilterText } from "@/features/catalog/components/search-filter/text";
 
 /** 見出しと入力の 1 行。見出しの列は、いちばん長い見出し（Rules text など）が 1 行に収まる幅にする。 */
 const ROW = "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2";
+
+/** ROW の見出し。 */
+const HEADING = "text-xs font-medium text-neutral-800";
 
 /** 押して選ぶボタン。選ぶと黒く塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
 const PICK =
@@ -87,17 +91,25 @@ export function AddCardFilterFields() {
         ))}
       </Section>
       <Section>
-        <RangeField field="cost">
+        <RangeRow field="cost">
           <SearchFilterCostX>
             {(toggle) => (
-              <Toggle {...toggle} variant="outline" size="sm" className={cn(PICK, "w-full")}>
-                {COST_X_NAME}
+              // スライダーを長く取れるよう、X と Cost を縦に並べて幅を詰める
+              <Toggle
+                {...toggle}
+                variant="outline"
+                size="sm"
+                aria-label={COST_X_NAME}
+                className={cn(PICK, "h-6.5 min-w-0 flex-col gap-0.5 rounded-md px-[3px]")}
+              >
+                <span className="text-sm leading-[0.75]">X</span>
+                <span className="text-[0.5625rem] leading-[0.75]">Cost</span>
               </Toggle>
             )}
           </SearchFilterCostX>
-        </RangeField>
+        </RangeRow>
         {(["level", "life", "power", "durability"] as const).map((field) => (
-          <RangeField key={field} field={field} />
+          <RangeRow key={field} field={field} />
         ))}
       </Section>
       <Section>
@@ -176,7 +188,7 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   return (
     // 値が折り返して入力が高くなっても、見出しは 1 行目の文字にそろえる
     <div className={cn(ROW, "items-baseline")}>
-      <Label htmlFor={id} className="text-xs font-medium text-neutral-800">
+      <Label htmlFor={id} className={HEADING}>
         {label}
       </Label>
       {children(id)}
@@ -329,20 +341,34 @@ function PickField({
   );
 }
 
-/** 下限と上限を打つ欄。children は右端に置く。ない行も同じ幅を空け、欄の縦をそろえる。 */
-function RangeField({ field, children }: { field: SearchFilterRangeField; children?: ReactNode }) {
+/**
+ * 下限と上限のつまみを動かして選ぶ欄。選んだ範囲を右端に出す。children はその左に置く。
+ * ない行は幅を空けず、スライダーを伸ばす。目盛りの多い Life で、1 目盛りを狙えるようにするため。
+ */
+function RangeRow({ field, children }: { field: RangeField; children?: ReactNode }) {
   const { t } = useTranslation();
-  const input = <Input className="h-7 px-1 text-center text-sm tabular-nums" />;
+  const id = useId();
   return (
-    <Field label={FIELD_NAMES[field]}>
-      {(id) => (
-        <div className="flex items-center gap-1.5">
-          <SearchFilterRange field={field} side="min" id={id} render={input} />
-          <span className="text-xs text-muted-foreground">{t("cardFilter.rangeSeparator")}</span>
-          <SearchFilterRange field={field} side="max" render={input} />
-          <div className="w-14 shrink-0">{children}</div>
+    <SearchFilterRange field={field}>
+      {({ label, text, slider }) => (
+        <div className={cn(ROW, "items-center")}>
+          <span id={id} className={HEADING}>
+            {label}
+          </span>
+          <div className="flex h-7 items-center gap-2">
+            <BarSlider {...slider} aria-labelledby={id} className="min-w-0 flex-1" />
+            {children}
+            <span
+              className={cn(
+                "w-12 shrink-0 text-right text-xs whitespace-nowrap tabular-nums",
+                text === null && "text-muted-foreground",
+              )}
+            >
+              {text ?? t("cardFilter.any")}
+            </span>
+          </div>
         </div>
       )}
-    </Field>
+    </SearchFilterRange>
   );
 }

@@ -162,11 +162,8 @@
   "cardFilter": {
     "textExample": "e.g. can't attack",
     "any": "Any",
-    "rangeSeparator": "–",
-    "atLeast": "{{min}} or more",
-    "atMost": "{{max}} or less",
-    "minOf": "{{field}}: minimum",
-    "maxOf": "{{field}}: maximum",
+    "atLeast": "{{min}}+",
+    "atMost": "≤ {{max}}",
     "match": "Switch match type",
     "matchOf": "{{field}} match type: {{match}}",
     "remove": "Remove filter: {{field}}",

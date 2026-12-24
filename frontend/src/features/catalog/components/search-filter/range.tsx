@@ -1,58 +1,68 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FIELD_NAMES } from "@/features/catalog/appearance/card-filter-names";
+import {
+  COST_X_NAME,
+  FIELD_NAMES,
+  rangeText,
+} from "@/features/catalog/appearance/card-filter-names";
 import { useCardSearchFilter } from "@/features/catalog/use-card-search";
-import { RANGE_DIGITS, type Range } from "@/infrastructure/http/card-filter";
-
-// 描くたびに作ると、ほかの欄に打つたびに値が変わったとみなされ、空の欄まで描き直す
-const EMPTY_RANGE: Range = { min: "", max: "" };
-
-/** 範囲を打つ欄（コスト・レベル・ライフ・パワー・耐久）。 */
-export type SearchFilterRangeField = "cost" | "level" | "life" | "power" | "durability";
 
 /**
- * 範囲（コスト・レベル・ライフ・パワー・耐久）の下限か上限を打つ欄。既定は input で、render で差し替えられる。
- * 数字だけを、backend が受ける桁まで打てる。コストを X に絞っている間は押せない。打ち終えるまで待ってから探し直す。止まらない。
+ * 目盛りの右端。今のカードに印刷されたいちばん大きい値に合わせる。右端は「以上」を表すので、
+ * これより大きい値のカードが出ても探せなくなることはない。
+ */
+const RANGE_MAX = { cost: 16, level: 4, life: 32, power: 8, durability: 9 };
+
+/** 数の範囲で絞る欄。 */
+export type RangeField = keyof typeof RANGE_MAX;
+
+/** SearchFilterRange が children に渡す、値と props。slider は、つまみが 2 つの Slider の根に広げる。 */
+export type SearchFilterRangeProps = {
+  label: string;
+  /** 選んでいる範囲の短い文（例: 2〜4）。コストを X に絞っている間は X Cost。絞っていなければ null。 */
+  text: string | null;
+  slider: {
+    min: number;
+    max: number;
+    /** 下限と上限のつまみの位置。 */
+    value: readonly [number, number];
+    disabled: boolean;
+    onValueChange: (value: readonly [number, number]) => void;
+  };
+};
+
+/**
+ * 範囲（コスト・レベル・ライフ・パワー・耐久）を選ぶ Slider の props を children に渡す。
+ * つまみが端にある側は限りなしとみなす。
+ * コストを X に絞っている間は動かせない。つまみが止まるまで待ってから探し直す。止まらない。
  */
 export function SearchFilterRange({
   field,
-  side,
-  render,
-  ref,
-  ...props
-}: useRender.ComponentProps<"input"> & {
-  field: SearchFilterRangeField;
-  side: keyof Range;
+  children,
+}: {
+  field: RangeField;
+  children: (props: SearchFilterRangeProps) => ReactNode;
 }) {
   const { t } = useTranslation();
   const { filter, change } = useCardSearchFilter();
-  const range = filter[field] ?? EMPTY_RANGE;
-  return useRender({
-    render,
-    ref,
-    defaultTagName: "input",
-    props: mergeProps<"input">(
-      {
-        "aria-label": t(side === "min" ? "cardFilter.minOf" : "cardFilter.maxOf", {
-          field: FIELD_NAMES[field],
-        }),
-        inputMode: "numeric",
-        value: range[side],
-        disabled: field === "cost" && (filter.costX ?? false),
-        onChange: (e) =>
-          change({
-            // 日本語入力で打った全角の数字も残すため、半角に直してから数字以外を消す
-            [field]: {
-              ...range,
-              [side]: e.target.value.normalize("NFKC").replace(/\D/g, "").slice(0, RANGE_DIGITS),
-            },
-          }),
+  const range = filter[field];
+  const end = RANGE_MAX[field];
+  const costX = field === "cost" && (filter.costX ?? false);
+  return children({
+    label: FIELD_NAMES[field],
+    text: costX ? COST_X_NAME : range === undefined ? null : rangeText(range, t),
+    slider: {
+      min: 0,
+      max: end,
+      value: [range?.min ?? 0, range?.max ?? end],
+      disabled: costX,
+      onValueChange: ([low, high]) => {
+        const min = low === 0 ? null : low;
+        const max = high === end ? null : high;
+        change({ [field]: min === null && max === null ? undefined : { min, max } });
       },
-      props,
-    ),
+    },
   });
 }
 

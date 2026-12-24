@@ -25,16 +25,16 @@ test.each([
   [
     "範囲は、両端が同じならその数、片側だけなら以上か以下にする",
     {
-      cost: { min: "2", max: "4" },
-      level: { min: "3", max: "3" },
-      life: { min: "5", max: "" },
-      power: { min: "", max: "2" },
+      cost: { min: 2, max: 4 },
+      level: { min: 3, max: 3 },
+      life: { min: 5, max: null },
+      power: { min: null, max: 0 },
     },
-    { cost: "2..4", level: "3", life: "5..", power: "..2" },
+    { cost: "2..4", level: "3", life: "5..", power: "..0" },
   ],
   [
     "コストを X に絞ると、範囲より優先する",
-    { cost: { min: "1", max: "3" }, costX: true },
+    { cost: { min: 1, max: 3 }, costX: true },
     { cost: "X" },
   ],
   [
@@ -49,7 +49,7 @@ test.each([
       element: { values: [], all: true },
       set: [],
       costType: undefined,
-      cost: { min: " ", max: "" },
+      cost: undefined,
       costX: false,
       illustrator: "",
     },
@@ -63,7 +63,7 @@ test("付けている条件の数は、コストの範囲と X を 1 つと数�
   expect(
     countFilters({
       element: { values: ["FIRE", "WATER"], all: false },
-      cost: { min: "1", max: "" },
+      cost: { min: 1, max: null },
       costX: true,
       text: " ",
     }),

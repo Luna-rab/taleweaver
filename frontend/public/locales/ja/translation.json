@@ -161,11 +161,8 @@
   "cardFilter": {
     "textExample": "例: can't attack",
     "any": "指定なし",
-    "rangeSeparator": "〜",
     "atLeast": "{{min}}〜",
     "atMost": "〜{{max}}",
-    "minOf": "{{field}} の下限",
-    "maxOf": "{{field}} の上限",
     "match": "条件切り替え",
     "matchOf": "{{field}} の条件切り替え: {{match}}",
     "remove": "{{field}} の条件を外す",

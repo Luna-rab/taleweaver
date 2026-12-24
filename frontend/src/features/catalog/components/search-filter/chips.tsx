@@ -8,16 +8,12 @@ import {
   type CardFilterField,
   costTypeName,
   FIELD_NAMES,
+  rangeText,
   rarityName,
   titleCase,
 } from "@/features/catalog/appearance/card-filter-names";
 import { useCardSearchFilter } from "@/features/catalog/use-card-search";
-import {
-  type CardFilter,
-  type Choice,
-  type Range,
-  toFilterQuery,
-} from "@/infrastructure/http/card-filter";
+import { type CardFilter, type Choice, toFilterQuery } from "@/infrastructure/http/card-filter";
 
 /** SearchFilterChips が children に 1 つずつ渡す、付けている条件。 */
 export type SearchFilterChip = {
@@ -67,15 +63,6 @@ const describeList = <T extends string | number>(
   name: (v: T) => string,
 ) => values!.map(name).join(" / ");
 
-function describeRange(r: Range | undefined, t: TFunction): string {
-  const min = r!.min.trim();
-  const max = r!.max.trim();
-  if (min === max) return min;
-  if (max === "") return t("cardFilter.atLeast", { min });
-  if (min === "") return t("cardFilter.atMost", { max });
-  return t("common.range", { from: min, to: max });
-}
-
 // 付いている条件だけを呼ぶので、値は空でない
 const DESCRIBE: Record<CardFilterField, (filter: CardFilter, t: TFunction) => string> = {
   name: (f) => f.name!.trim(),
@@ -85,11 +72,11 @@ const DESCRIBE: Record<CardFilterField, (filter: CardFilter, t: TFunction) => st
   type: (f) => describeChoice(f.type, titleCase),
   subtype: (f) => describeChoice(f.subtype, titleCase),
   costType: (f) => costTypeName(f.costType!),
-  cost: (f, t) => (f.costX ? "X" : describeRange(f.cost, t)),
-  level: (f, t) => describeRange(f.level, t),
-  life: (f, t) => describeRange(f.life, t),
-  power: (f, t) => describeRange(f.power, t),
-  durability: (f, t) => describeRange(f.durability, t),
+  cost: (f, t) => (f.costX ? "X" : rangeText(f.cost!, t)),
+  level: (f, t) => rangeText(f.level!, t),
+  life: (f, t) => rangeText(f.life!, t),
+  power: (f, t) => rangeText(f.power!, t),
+  durability: (f, t) => rangeText(f.durability!, t),
   speed: (f) => titleCase(f.speed!),
   set: (f) => describeList(f.set, String),
   rarity: (f) => describeList(f.rarity, rarityName),

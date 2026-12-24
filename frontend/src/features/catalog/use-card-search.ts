@@ -11,15 +11,15 @@ import {
 import type { Card, CardQuery, Page } from "@/infrastructure/http/catalog";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
-/** 打ち終えてからこれだけ待って探す。1 文字ごとに問い合わせないため。 */
-const TYPING_PAUSE_MS = 300;
+/** 続けて変わる欄が止まってからこれだけ待って探す。1 文字や 1 目盛りごとに問い合わせないため。 */
+const SETTLE_MS = 300;
 
 /**
  * 結果の見せ方。pages は 1 ページずつ前後に送る。infinite は、一覧の終わりが見えたら続きを読み足して並べる。
  */
 export type CardSearchMode = "pages" | "infinite";
 
-/** カードを絞る条件。欄に打つたびに変わるので、ほかの状態と context を分け、結果を描く部品を描き直さない。 */
+/** カードを絞る条件。1 文字打つたび、つまみが 1 目盛り動くたびに変わるので、ほかの状態と context を分け、結果を描く部品を描き直さない。 */
 export type CardSearchFilterState = {
   readonly filter: CardFilter;
   /** この条件では、CardSearch に渡した並べ方によらず似ている順に並ぶか。打ち終えるのを待たずに変わる。 */
@@ -113,22 +113,23 @@ function toListKey(filter: CardFilterQuery, sort: CardSort | undefined): string 
 const parseListKey = (key: string) => JSON.parse(key) as Omit<CardQuery, keyof Page>;
 
 /**
- * 条件を問い合わせにする。打つ欄は打ち終えるまで待ち、選ぶ欄はすぐ変える。
- * 打つ欄も、空にしたら待たずに外す。待つと、すべて解除やチップの × で選ぶ欄だけが先に外れ、
- * 打つ欄だけで絞った結果を一度読むため。外すときは待っていた値も捨てる。残すと、空にしてすぐ打ち直したときに、
+ * 条件を問い合わせにする。続けて変わる欄（文字を打つ欄と、つまみを動かす範囲の欄）は止まるまで待ち、
+ * 押して選ぶ欄はすぐ変える。
+ * 続けて変わる欄も、条件がなくなったら待たずに外す。待つと、すべて解除やチップの × で押して選ぶ欄だけが先に外れ、
+ * 続けて変わる欄だけで絞った結果を一度読むため。外すときは待っていた値も捨てる。残すと、空にしてすぐ打ち直したときに、
  * 消した値で一度探す。
  */
 function useFilterQuery(filter: CardFilter): CardFilterQuery {
   const { name, text, illustrator, cost, level, life, power, durability, ...chosen } = filter;
-  const typedNow = { name, text, illustrator, cost, level, life, power, durability };
-  // 打つ欄は JSON にしてから待つ。オブジェクトのまま待つと、描くたびに別の値とみなして待ち直し続ける
-  const typed = JSON.parse(
-    useDebouncedValue(JSON.stringify(typedNow), TYPING_PAUSE_MS, dropsField),
-  ) as typeof typedNow;
-  return toFilterQuery({ ...chosen, ...typed });
+  const moving = { name, text, illustrator, cost, level, life, power, durability };
+  // JSON にしてから待つ。オブジェクトのまま待つと、描くたびに別の値とみなして待ち直し続ける
+  const settled = JSON.parse(
+    useDebouncedValue(JSON.stringify(moving), SETTLE_MS, dropsField),
+  ) as typeof moving;
+  return toFilterQuery({ ...chosen, ...settled });
 }
 
-/** 打つ欄の JSON が prev から next に変わるあいだに、問い合わせから外れる欄があるか。 */
+/** 続けて変わる欄の JSON が prev から next に変わるあいだに、問い合わせから外れる欄があるか。 */
 function dropsField(prev: string, next: string): boolean {
   const kept = toFilterQuery(JSON.parse(next) as CardFilter);
   return Object.keys(toFilterQuery(JSON.parse(prev) as CardFilter)).some((key) => !(key in kept));
