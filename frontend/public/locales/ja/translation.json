@@ -151,10 +151,7 @@
     "title": "カードの詳細",
     "close": "カードの詳細を閉じる",
     "back": "戻る",
-    "sides": {
-      "front": "表",
-      "back": "裏"
-    },
+    "flip": "裏返す",
     "restrictions": "使用制限",
     "banned": "使用不可",
     "limit": "{{number}} 枚まで",

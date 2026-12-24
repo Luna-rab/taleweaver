@@ -1,13 +1,14 @@
 import { cn } from "cn";
-import { ChevronRightIcon } from "lucide-react";
-import { type ReactNode, Suspense, useState } from "react";
+import { ChevronRightIcon, RefreshCwIcon } from "lucide-react";
+import { type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CardCharacteristics } from "@/domain/value-objects/card-characteristics";
+import type { CardId } from "@/domain/value-objects/card-id";
 import type { CardPrint } from "@/domain/value-objects/card-print";
-import { CARD_SIDES, type CardSide } from "@/domain/value-objects/card-side";
+import type { CardSide } from "@/domain/value-objects/card-side";
 import {
   costIcon,
   elementIcon,
@@ -21,9 +22,43 @@ import { CardImage } from "@/features/catalog/components/card-image";
 import { useCard, useCardsById } from "@/features/catalog/use-card";
 import type { Card } from "@/infrastructure/http/catalog";
 
+/** CardDetails の見出し。side の面の名前と、両面のカードなら裏返すボタンを並べる。読み込み中は止まる。 */
+export function CardDetailsHeading({
+  cardId,
+  side,
+  onFlip,
+}: {
+  cardId: CardId;
+  side: CardSide;
+  onFlip: () => void;
+}) {
+  const { t } = useTranslation();
+  const card = useCard(cardId);
+  if (card === null) return null;
+  const { name } = (card[side] ?? card.front).characteristics;
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3 text-foreground">
+      <h3 title={name} className="flex-1 truncate text-lg font-semibold">
+        {name}
+      </h3>
+      {card.back !== null && (
+        // 裏を見せている間は黒くする
+        <Button
+          variant={side === "back" ? "default" : "outline"}
+          size="icon"
+          aria-label={t("cardDetails.flip")}
+          aria-pressed={side === "back"}
+          onClick={onFlip}
+        >
+          <RefreshCwIcon />
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /**
- * カードの、ルールに関わる情報。読み込み中は止まるので、使う側が Suspense で囲む。
- * 両面のカードは表と裏をタブで分け、side の面から見せる。別のカードを見せるときは、選んだタブが残らないよう key を替える。
+ * カードの、名前のほかのルールに関わる情報。読み込み中は止まるので、使う側が Suspense で囲む。
  * 値とゲームの用語は、画面の言語によらず原文の英語で出す（card-filter-names.ts）。
  */
 export function CardDetails({
@@ -37,42 +72,21 @@ export function CardDetails({
 }) {
   const { t } = useTranslation();
   const card = useCard(print.cardId);
-  const [selected, setSelected] = useState(side);
   if (card === null) return <p className="text-sm">{t("cardSearch.missingCard")}</p>;
-  const { characteristics } = card[selected] ?? card.front;
+  const { characteristics } = card[side] ?? card.front;
   const { name, effect } = characteristics;
-
   return (
     <div className="@container flex flex-col gap-4 text-sm text-foreground">
-      {/* 幅があれば、画像の右にタブと数値を並べる。文は長いので、幅によらず画像の下に全幅で出す */}
-      <Tabs
-        value={selected}
-        onValueChange={setSelected}
-        className="grid gap-x-5 gap-y-0 @xl:grid-cols-[auto_minmax(0,1fr)] @xl:grid-rows-[auto_1fr]"
-      >
-        {card.back !== null && (
-          <TabsList className="mb-3 w-full @xl:col-start-2">
-            {CARD_SIDES.map((s) => (
-              <TabsTrigger key={s} value={s}>
-                {t(`cardDetails.sides.${s}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        )}
+      {/* 幅があれば、画像の右に数値を並べる。文は長いので、幅によらず画像の下に全幅で出す */}
+      <div className="grid gap-x-5 gap-y-4 @xl:grid-cols-[auto_minmax(0,1fr)]">
         {/* 幅は、「カードを追加」のパネルの大きいカードと同じ */}
         <CardImage
           {...print}
-          side={selected}
-          className="mb-4 aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10 @xl:col-start-1 @xl:row-span-2 @xl:row-start-1 @xl:mb-0"
+          side={side}
+          className="aspect-5/7 w-77 max-w-full justify-self-center rounded-xl shadow-md ring-1 ring-foreground/10"
         />
-        {card.back === null ? (
-          <Characteristics {...characteristics} />
-        ) : (
-          <TabsContent value={selected} className="min-w-0 @xl:col-start-2">
-            <Characteristics {...characteristics} />
-          </TabsContent>
-        )}
-      </Tabs>
+        <Characteristics {...characteristics} />
+      </div>
       <div className="flex flex-col gap-4 empty:hidden @xl:mx-3">
         {effect !== null && (
           <div className="border-t border-border pt-4">
@@ -87,13 +101,12 @@ export function CardDetails({
   );
 }
 
-/** ルールテキストのほかの特性。画像の横に並べるときは、画像の高さまで場所が余るので、大きくゆったり並べる。 */
+/** 名前とルールテキストのほかの特性。画像の横に並べるときは、画像の高さまで場所が余るので、大きくゆったり並べる。 */
 function Characteristics(characteristics: CardCharacteristics) {
-  const { name, elements, types } = characteristics;
+  const { elements, types } = characteristics;
   return (
     <div className="flex min-w-0 flex-col gap-4 @xl:gap-7 @xl:pt-2">
       <div className="flex flex-col gap-1.5 text-base leading-snug font-semibold @xl:gap-3.5">
-        <h3 className="text-xl leading-snug @xl:text-2xl @xl:leading-snug">{name}</h3>
         <p className="flex items-center gap-1.5 @xl:gap-2">
           {types.map((type) => (
             <Icon key={type} src={typeIcon(type)} />

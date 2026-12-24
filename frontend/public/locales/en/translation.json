@@ -152,10 +152,7 @@
     "title": "Card details",
     "close": "Close card details",
     "back": "Back",
-    "sides": {
-      "front": "Front",
-      "back": "Back"
-    },
+    "flip": "Flip",
     "restrictions": "Restrictions",
     "banned": "Banned",
     "limit": "Up to {{number}}",
