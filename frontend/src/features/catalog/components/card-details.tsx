@@ -86,7 +86,7 @@ function Characteristics(characteristics: CardCharacteristics) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <h3 className="text-lg leading-snug font-semibold">{name}</h3>
-        <p className="flex items-start gap-1.5">
+        <p className="flex items-center gap-1.5">
           {types.map((type) => (
             <Icon key={type} src={typeIcon(type)} />
           ))}
@@ -110,7 +110,7 @@ function Characteristics(characteristics: CardCharacteristics) {
 /** 横に添えた名前の飾り。アイコンがなければ何も出さない。 */
 function Icon({ src, className }: { src: string | null; className?: string }) {
   if (src === null) return null;
-  return <img src={src} alt="" className={cn("size-5 shrink-0 object-contain", className)} />;
+  return <img src={src} alt="" className={cn("size-6.5 shrink-0 object-contain", className)} />;
 }
 
 /** カードの数値を、何の数字か分かるようアイコンと名前を付けて並べる。値のないものは出さない。 */
@@ -120,7 +120,8 @@ function Stats({ cost, level, power, life, durability, speed }: CardCharacterist
       {cost.type !== "none" && (
         // 種類は、カードと同じく玉の色で示す
         <Stat name={FIELD_NAMES.cost} value={cost.value}>
-          <Icon src={costIcon(cost.type)} className="size-8" />
+          {/* 画像の縁に余白があるので、ほかのアイコンと同じ大きさに見えるよう広げる */}
+          <Icon src={costIcon(cost.type)} className="scale-107" />
         </Stat>
       )}
       <Stat name={FIELD_NAMES.level} value={level}>
@@ -158,9 +159,11 @@ function Stat({
   return (
     <li className="flex items-center gap-1.5">
       <span aria-hidden>{children}</span>
-      <span>
-        <span className="block text-lg leading-tight font-semibold tabular-nums">{value}</span>{" "}
-        <span className="block text-[11px] leading-tight text-neutral-500">{name}</span>
+      {/* 数字の上端と名前の下端を、アイコンの上下にそろえる。0.71 は Geist の大文字の高さで、行の余白がなくなる。数字は
+          大文字より少し高いので、1px 下げる */}
+      <span className="flex h-6.5 flex-col justify-between pt-px leading-[0.71]">
+        <span className="text-[19px] font-semibold tabular-nums">{value}</span>{" "}
+        <span className="text-[11px] text-neutral-500">{name}</span>
       </span>
     </li>
   );
@@ -169,7 +172,7 @@ function Stat({
 /** 数値のアイコンの地。カードに印刷された数値と同じく、黒い地に淡い黄色で描く。 */
 function StatBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="flex size-8 items-center justify-center rounded-full bg-neutral-900 text-[17px] font-semibold text-amber-200">
+    <span className="flex size-6.5 items-center justify-center rounded-full bg-neutral-900 text-sm font-semibold text-amber-200">
       {children}
     </span>
   );
@@ -179,7 +182,7 @@ function StatIcon({ src }: { src: string }) {
   return (
     <StatBadge>
       <span
-        className="size-4.5 bg-current mask-contain mask-center mask-no-repeat"
+        className="size-3.75 bg-current mask-contain mask-center mask-no-repeat"
         style={{ maskImage: `url("${src}")` }}
       />
     </StatBadge>
