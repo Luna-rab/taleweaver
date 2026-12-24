@@ -27,3 +27,6 @@ export const STAT_ICONS = {
   durability: ICONS["/src/assets/icons/effects/shield.svg"]!,
   speed: ICONS["/src/assets/icons/effects/thunder.svg"]!,
 } as const;
+
+/** 効果文の [REST] のアイコンの URL。黒い札の地まで描いてある。 */
+export const REST_ICON = ICONS["/src/assets/icons/effects/rest.svg"]!;

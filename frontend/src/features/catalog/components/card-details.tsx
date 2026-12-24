@@ -11,11 +11,12 @@ import { CARD_SIDES, type CardSide } from "@/domain/value-objects/card-side";
 import {
   costIcon,
   elementIcon,
+  REST_ICON,
   STAT_ICONS,
   typeIcon,
 } from "@/features/catalog/appearance/card-filter-icons";
 import { FIELD_NAMES, titleCase } from "@/features/catalog/appearance/card-filter-names";
-import { rulesTextLines } from "@/features/catalog/appearance/rules-text";
+import { type RulesTextPart, rulesTextLines } from "@/features/catalog/appearance/rules-text";
 import { CardImage } from "@/features/catalog/components/card-image";
 import { useCard, useCardsById } from "@/features/catalog/use-card";
 import type { Card } from "@/infrastructure/http/catalog";
@@ -223,15 +224,52 @@ function RulesText({ text, name }: { text: string; name: string }) {
     <div className="flex flex-col gap-2 leading-relaxed">
       {rulesTextLines(text, name).map((line, i) => (
         <p key={i}>
-          {line.map((run, j) => (
-            <span key={j} className={cn(run.bold && "font-semibold", run.italic && "italic")}>
-              {run.text}
-            </span>
+          {line.map((part, j) => (
+            <RulesTextPiece key={j} {...part} />
           ))}
         </p>
       ))}
     </div>
   );
+}
+
+/** 文の一片。記号は、カードの印刷に似せて描く。 */
+function RulesTextPiece(part: RulesTextPart) {
+  switch (part.kind) {
+    case "text":
+      return (
+        <span className={cn(part.bold && "font-semibold", part.italic && "italic")}>
+          {part.text}
+        </span>
+      );
+    case "condition":
+      return (
+        <span className="inline-block rounded-full bg-neutral-900 px-2 text-xs/4.5 font-semibold whitespace-nowrap text-white">
+          {part.text}
+        </span>
+      );
+    case "cost":
+      return (
+        <span className="inline-block min-w-6.5 rounded-full bg-[#e8d64a] px-1.5 text-center text-[13px]/4.5 font-semibold whitespace-nowrap text-neutral-900 tabular-nums">
+          {part.text}
+        </span>
+      );
+    case "power":
+    case "life":
+      return (
+        // 直前の数と別の行に分かれないよう、inline-block にせず、改行を禁じる文字（U+2060）の余白に描く
+        <span
+          role="img"
+          aria-label={FIELD_NAMES[part.kind]}
+          className="ml-px bg-current mask-contain mask-center mask-no-repeat px-1.5"
+          style={{ maskImage: `url("${STAT_ICONS[part.kind]}")` }}
+        >
+          {"\u2060"}
+        </span>
+      );
+    case "rest":
+      return <img src={REST_ICON} alt="REST" className="inline-block h-4 w-auto align-[-3px]" />;
+  }
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
