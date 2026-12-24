@@ -148,6 +148,17 @@
     "optionsLoadError": "Couldn’t load the filters",
     "missingCard": "Card not found"
   },
+  "cardDetails": {
+    "title": "Card details",
+    "close": "Close card details",
+    "back": "Back",
+    "flip": "Flip",
+    "restrictions": "Restrictions",
+    "banned": "Banned",
+    "limit": "Up to {{number}}",
+    "references": "Related cards",
+    "rulings": "Rulings ({{number}})"
+  },
   "cardFilter": {
     "textExample": "e.g. can't attack",
     "any": "Any",

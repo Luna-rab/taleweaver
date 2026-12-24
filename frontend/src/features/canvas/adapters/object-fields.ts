@@ -20,6 +20,13 @@ const stackOrder = z.number();
 // 新しい版のクライアントが足した知らない色の線とテキストは、決まった色で描く。線ごと読み飛ばして消えないようにするため
 const ink = z.enum(INK_COLORS).catch(DEFAULT_INK);
 
+/** どのカードの、どのエディションの、どの面か。 */
+export const cardFaceFields = {
+  cardId: z.string().transform(CardId),
+  editionId: z.string().transform(CardEditionId),
+  side: z.enum(CARD_SIDES),
+};
+
 /**
  * オブジェクトの id 以外の欄の形。Yjs のドキュメントとクリップボードから読んだ値を、これで確かめる。
  * どちらも他人や別のタブが書いた値なので、TypeScript の型を信じずに確かめる。
@@ -29,10 +36,8 @@ const objectFields = z.discriminatedUnion("kind", [
     kind: z.literal("card"),
     position,
     z: stackOrder,
-    cardId: z.string().transform(CardId),
-    editionId: z.string().transform(CardEditionId),
+    ...cardFaceFields,
     count: z.number().int().min(1),
-    side: z.enum(CARD_SIDES),
     frame: objectId.nullable(),
   }),
   z.object({

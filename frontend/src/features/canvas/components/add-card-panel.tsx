@@ -39,7 +39,6 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { CardPrint } from "@/domain/value-objects/card-print";
 import {
   TILE_NAME_TEXT,
   TILE_SIZES,
@@ -54,6 +53,7 @@ import { FloatingPanel } from "@/features/canvas/components/floating-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
 import { useSavedCardSort, useSavedPanelOpen, useSavedTileSize } from "@/features/canvas/use-panel";
+import { defaultPrint } from "@/features/catalog/appearance/card-face";
 import { CardImage } from "@/features/catalog/components/card-image";
 import { CardSearch } from "@/features/catalog/components/card-search";
 import { CardSearchEmpty, CardSearchItem } from "@/features/catalog/components/card-search-list";
@@ -89,12 +89,6 @@ const PANEL_BOX = { right: 16, top: 16, width: 336, height: null };
 const PANEL_MIN_SIZE = { ...DEFAULT_MIN_SIZE, width: PANEL_BOX.width };
 /** 絞り込みのパネルは、このパネルの左隣に 8px 空けて並べる。 */
 const FILTER_BOX = { ...PANEL_BOX, right: PANEL_BOX.right + PANEL_BOX.width + 8 };
-
-/** パネルのカードは、既定のエディションで見せて置く。 */
-const defaultPrint = (card: Card): CardPrint => ({
-  cardId: card.id,
-  editionId: card.defaultEditionId,
-});
 
 /** 結果を囲む要素の幅のうち、タイルを並べない左右の余白（p-3 から、タイルの列の -mx-1 を引いた分）。 */
 const RESULTS_INSET = 16;

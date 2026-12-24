@@ -1,4 +1,5 @@
 import {
+  type Query,
   type QueryClient,
   useQueryClient,
   useSuspenseInfiniteQuery,
@@ -75,11 +76,7 @@ export function cachedCardsById(
  */
 export function useRetryCards(): () => void {
   const client = useQueryClient();
-  return () =>
-    client.removeQueries({
-      queryKey: CARD_KEY_PREFIX,
-      predicate: (query) => query.state.status === "error",
-    });
+  return () => client.removeQueries({ queryKey: CARD_KEY_PREFIX, predicate: isUnread });
 }
 
 /**
@@ -88,12 +85,14 @@ export function useRetryCards(): () => void {
  */
 export function useRetryCatalog(): () => void {
   const client = useQueryClient();
-  return () =>
-    client.removeQueries({
-      queryKey: ["catalog"],
-      predicate: (query) => query.state.status === "error",
-    });
+  return () => client.removeQueries({ queryKey: ["catalog"], predicate: isUnread });
 }
+
+/**
+ * 1 度も読めずに失敗したか。読んだ後の読み直しに失敗したものは、前のデータを残したまま status が error になる。
+ * それまで捨てると、そのデータを見せているキャンバスなどが、読み込み中の表示に戻ってしまう。
+ */
+const isUnread = ({ state }: Query) => state.status === "error" && state.data === undefined;
 
 /** カードを読み、useCardsById と同じキャッシュに入れる。読み終えたカードは読み直さない。 */
 export async function loadCards(client: QueryClient, ids: readonly CardId[]): Promise<void> {

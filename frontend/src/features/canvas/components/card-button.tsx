@@ -25,6 +25,8 @@ export function CardButton({
         event.stopPropagation();
         onClick();
       }}
+      // 続けて押しても、カードの詳細を開かない
+      onDoubleClick={(event) => event.stopPropagation()}
     />
   );
 }
