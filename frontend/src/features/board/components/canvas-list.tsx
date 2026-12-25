@@ -60,7 +60,8 @@ import { cn } from "@/lib/utils";
 
 type Canvas = Board["canvases"][number];
 
-const HEADER = "flex-row items-center gap-1 pt-3";
+/** 読み込み中と読み終えた後で下の一覧がずれないよう、高さを決めておく。 */
+const HEADER = "h-9 shrink-0 flex-row items-center gap-1 py-1";
 
 /**
  * 画面の左に開閉できるサイドバー。中に CanvasList か CanvasListSkeleton を置く。SidebarProvider の中に置く。
@@ -68,7 +69,7 @@ const HEADER = "flex-row items-center gap-1 pt-3";
  */
 export function CanvasListSidebar({ children }: { children: ReactNode }) {
   return (
-    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]!">
+    <Sidebar className="top-(--header-height) h-[calc(100svh-var(--header-height))]! group-data-[side=left]:border-r-0">
       {children}
     </Sidebar>
   );
@@ -114,11 +115,14 @@ export function CanvasList({ board, current }: { board: Board; current: CanvasId
   return (
     <>
       <SidebarHeader className={HEADER}>
-        {/* 左端を、下のキャンバスの見出しと名前にそろえる */}
-        <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-bold tracking-tight text-neutral-900">
+        {/* 左端を、下のキャンバスの見出しにそろえる */}
+        <h1 className="min-w-0 flex-1 truncate px-2 text-[15px] font-semibold tracking-[-0.01em] text-sidebar-foreground">
           {board.name}
         </h1>
-        <SidebarTrigger aria-label={t("canvasList.close")} className="shrink-0 text-neutral-500" />
+        <SidebarTrigger
+          aria-label={t("canvasList.close")}
+          className="shrink-0 text-muted-foreground"
+        />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -264,7 +268,8 @@ function CanvasRow({
           {renaming ? (
             <SidebarInput
               aria-label={t("canvasList.name")}
-              className="h-8"
+              // 名前を打ち始めても文字が横に動かないよう、行の余白（pl-4）から枠の 1px を引いた分を空ける
+              className="h-8 pl-3.75 md:text-[13px]"
               defaultValue={canvas.name}
               ref={(input) => input?.select()}
               onBlur={(event) => {
@@ -280,6 +285,8 @@ function CanvasRow({
             <SidebarMenuButton
               isActive={active}
               aria-current={active ? "page" : undefined}
+              // 開いているキャンバスは、左の端に、行と同じ高さの線を立てて示す
+              className="relative pl-4 text-[13px] text-muted-foreground before:absolute before:inset-y-0 before:left-0 before:w-1 data-active:before:bg-selection"
               render={<Link to={canvasPath(boardId, canvas.id)} draggable={false} />}
               onDoubleClick={() => onRenaming(true)}
             >
@@ -369,7 +376,7 @@ export function CanvasListSkeleton() {
             <SidebarMenu>
               {Array.from({ length: 3 }, (_, i) => (
                 <SidebarMenuItem key={i}>
-                  <SidebarMenuSkeleton />
+                  <SidebarMenuSkeleton className="pl-4" />
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
@@ -393,7 +400,7 @@ export function CanvasListOpener() {
     <button
       type="button"
       aria-label={t("canvasList.open")}
-      className={cn(SCREEN_OPENER, "top-4 left-4 size-9")}
+      className={cn(SCREEN_OPENER, "top-4 left-4 size-10")}
       onClick={toggleSidebar}
     >
       <PanelLeftIcon aria-hidden className="size-4" />

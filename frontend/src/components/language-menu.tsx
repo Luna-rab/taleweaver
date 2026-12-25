@@ -21,7 +21,7 @@ export function LanguageMenu() {
           <Button
             variant="ghost"
             size="sm"
-            className="text-neutral-500 hover:text-neutral-900"
+            className="text-muted-foreground hover:text-foreground"
             aria-label={t("language")}
           />
         }

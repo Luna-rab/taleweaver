@@ -79,9 +79,10 @@ const FLOW = {
   textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
   // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
   // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は卓の上で目立たせない
-  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-neutral-400`,
-  controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-9 [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button:hover]:bg-black/6`,
+  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は目立たせず、
+  // ボードの角の丸みに切られないよう内側へ寄せる
+  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:ml-3 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
+  controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-8 [&_.react-flow\_\_controls-button]:rounded-full [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button]:transition-colors [&_.react-flow\_\_controls-button:hover]:bg-muted`,
 };
 
 /** 置いている途中の、まだ書いていないテキスト。中身を打って欄を離れたときに書く。 */
@@ -345,7 +346,7 @@ function Flow({
                 <Controls
                   className={cn(
                     SCREEN_CONTROL,
-                    "m-4 overflow-hidden rounded-xl",
+                    "m-4 gap-0.5 rounded-[1.25rem] p-1",
                     FLOW.controlButtons,
                     "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
                   )}

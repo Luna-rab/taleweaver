@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { inkColors } from "@/features/canvas/appearance/colors";
 import { ColorSwatches } from "@/features/canvas/components/color-swatches";
 import { SignPen } from "@/features/canvas/components/sign-pen";
-import { ToolDivider } from "@/features/canvas/components/tool-divider";
 import type { Text } from "@/features/canvas/domain/canvas/canvas";
 import { INK_COLORS, type InkColor } from "@/features/canvas/domain/ink";
 import {
@@ -21,7 +20,7 @@ import {
 } from "@/features/canvas/use-drawing-tool";
 
 /**
- * キャンバスの下の端に付ける、道具を持ち替えるトレイ。左から、選ぶ・色ごとのペン・テキスト・フレーム・消しゴムを並べる。
+ * キャンバスの下の端の近くに浮かせる、道具を持ち替えるトレイ。左から、選ぶ・色ごとのペン・テキスト・フレーム・消しゴムを並べる。
  * ペンは色ごとに入れておき、押すと色と道具を 1 回で持ち替える。持っているペンだけを持ち上げて目立たせる。
  * ペンを持っている間は太さを、テキストを持っているかテキストを選んでいる間は色と文字の大きさを、
  * トレイの上の端に開く段に出す。ReactFlow の子に置く。
@@ -46,15 +45,14 @@ export function DrawingToolbar({
   // トレイの上の端に開く段。テキストを選んだままペンを持ったときは、ペンの太さの段を出す
   const drawer = tool === "pen" ? "pen" : tool === "text" || selectedText !== null ? "text" : null;
   return (
-    // 板の下の端に付ける（React Flow の余白は Tailwind の土台が 0 にする）。React Flow は余白の分だけ左へずらして
-    // 中央に寄せているので、ずらす量を -50% だけに戻す。
-    // 幅は左右に 4rem ずつ空け、左下の拡大・縮小のボタン（左から 54px まで）に重ねない。狭い画面では横にスクロールさせる
+    // React Flow の余白は Tailwind の土台が 0 にする。React Flow は余白の分だけ左へずらして中央に寄せているので、
+    // ずらす量を -50% だけに戻す。
+    // 幅は左右に 4rem ずつ空け、左下の拡大・縮小のボタン（左から 56px まで）に重ねない。狭い画面では横にスクロールさせる
     <Panel
       position="bottom-center"
-      className="pointer-events-none max-w-[calc(100%-8rem)] transform-[translateX(-50%)]"
+      className="pointer-events-none mb-2 max-w-[calc(100%-8rem)] transform-[translateX(-50%)] text-control-foreground"
     >
       {/*
-        影は上と左右に広げる。板の下の端に付くので、下に落とすと、カードや枠と重なる上の縁に影が出ない。
         狭い画面では、ボタンを小さくせずに中を横にスクロールさせる。
         持っているペンはトレイの上の端からはみ出させる。横にスクロールさせる要素は縦にはみ出したものも切るので、
         スクロールする要素の上に、はみ出す高さ（pt-2）の余白を取り、段を開いていないときは、トレイの地を
@@ -65,12 +63,12 @@ export function DrawingToolbar({
       <div
         className={cn(
           SCREEN_CONTROL,
-          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-xl border-b-0 shadow-[0_-1px_2px_rgb(15_23_42/0.06),0_-2px_14px_-2px_rgb(15_23_42/0.14)]",
+          "pointer-events-auto absolute inset-x-0 bottom-0 rounded-[1.25rem]",
           drawer === null ? "top-2" : "top-0",
         )}
       />
       {drawer === "pen" && (
-        <div className={cn(DRAWER, inkColors[penInk])}>
+        <div className={cn(DRAWER, "gap-2.5", inkColors[penInk])}>
           {PEN_WIDTHS.map((width) => (
             <LabeledTooltip
               key={width}
@@ -80,9 +78,9 @@ export function DrawingToolbar({
                   type="button"
                   aria-pressed={penWidth === width}
                   onClick={() => setPenWidth(width)}
-                  className="grid h-7 w-12 shrink-0 cursor-pointer place-items-center rounded-lg outline-none hover:bg-black/4 focus-visible:ring-2 focus-visible:ring-selection/60 aria-pressed:bg-black/8"
+                  className="grid h-7 w-12 shrink-0 cursor-pointer place-items-center rounded-full bg-canvas opacity-60 ring-offset-2 ring-offset-background outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-selection aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-selection"
                 >
-                  {/* 引ける線を、持っているペンの色と太さで見せる */}
+                  {/* 引ける線を、持っているペンの色と太さで見せる。黒い線も見えるよう、ボードと同じ地に描く */}
                   <span
                     aria-hidden
                     className="w-7 rounded-full bg-current"
@@ -105,7 +103,6 @@ export function DrawingToolbar({
               if (selectedText !== null) onTextStyle({ ink: color });
             }}
           />
-          <ToolDivider />
           <FontSizeInput
             // 選んだテキストを替えたら、そのテキストの大きさを出し直す
             key={selectedText?.fontSize ?? fontSize}
@@ -118,23 +115,23 @@ export function DrawingToolbar({
           />
         </div>
       )}
-      <div className="pointer-events-none relative flex items-center overflow-x-auto overflow-y-hidden px-1.5 pt-2 *:pointer-events-auto">
+      <div className="pointer-events-none relative flex items-center gap-3 overflow-x-auto overflow-y-hidden px-1 pt-2 *:pointer-events-auto">
         <ToolButtons tools={BEFORE_PENS} current={tool} onSelect={setTool} />
-        <ToolDivider />
-        {INK_COLORS.map((color) => (
-          <PenButton
-            key={color}
-            color={color}
-            held={tool === "pen" && penInk === color}
-            // P は最後に持った色のペンを持つので、その色のペンにだけキーを添える
-            keys={penInk === color ? TOOL_KEYS.pen : undefined}
-            onClick={() => {
-              setPenInk(color);
-              setTool("pen");
-            }}
-          />
-        ))}
-        <ToolDivider />
+        <div className="flex">
+          {INK_COLORS.map((color) => (
+            <PenButton
+              key={color}
+              color={color}
+              held={tool === "pen" && penInk === color}
+              // P は最後に持った色のペンを持つので、その色のペンにだけキーを添える
+              keys={penInk === color ? TOOL_KEYS.pen : undefined}
+              onClick={() => {
+                setPenInk(color);
+                setTool("pen");
+              }}
+            />
+          ))}
+        </div>
         <ToolButtons tools={AFTER_PENS} current={tool} onSelect={setTool} />
       </div>
     </Panel>
@@ -146,7 +143,7 @@ export function DrawingToolbar({
  * 幅が変わるとトレイが中央に寄せ直され、持ち替えるたびにペンやボタンが横にずれるため。
  */
 const DRAWER =
-  "pointer-events-auto relative flex h-10 w-0 min-w-full items-center justify-center-safe gap-1 overflow-x-auto border-b border-black/10 px-1.5";
+  "pointer-events-auto relative flex h-10 w-0 min-w-full items-center justify-center-safe gap-3 overflow-x-auto px-1.5";
 
 /** トレイでペンの左と右に並べる道具。ペンは色ごとに PenButton で並べる。 */
 const BEFORE_PENS = [{ name: "select", icon: <MousePointer2Icon /> }] as const;
@@ -182,11 +179,7 @@ function ToolButtons({
               // フォーカスを取らないままだと、欄を開いたまま道具が替わり、書かれないテキストがほかの人から
               // 触れないまま残るため
               onClick={() => onSelect(name)}
-              className={
-                current === name
-                  ? "bg-neutral-900 text-white hover:bg-neutral-900 hover:text-white"
-                  : "hover:bg-black/6"
-              }
+              className="rounded-full aria-pressed:bg-muted aria-pressed:text-selection"
             >
               {icon}
             </Button>
@@ -232,7 +225,8 @@ function PenButton({
           */}
           <SignPen
             className={cn(
-              "absolute bottom-0 left-1/2 h-12 w-3.5 -translate-x-1/2 transition-transform duration-150 ease-out motion-reduce:transition-none",
+              // 細く暗い縁で、ペンの白い先を明るいトレイと見分ける
+              "filter-[drop-shadow(0_0_0.5px_var(--foreground))] absolute bottom-0 left-1/2 h-12 w-3.5 -translate-x-1/2 transition-transform duration-150 ease-out motion-reduce:transition-none",
               inkColors[color],
               held ? "translate-y-0" : "translate-y-4 group-hover:translate-y-3",
             )}
@@ -276,7 +270,7 @@ function FontSizeInput({
     else onCommit(size);
   };
   return (
-    <label className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-neutral-600">
+    <label className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap">
       {t("drawing.fontSize")}
       <input
         type="number"
@@ -292,7 +286,7 @@ function FontSizeInput({
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
         }}
-        className="h-7 w-12 rounded-lg bg-black/5 px-2 text-sm text-neutral-900 tabular-nums outline-none focus:ring-2 focus:ring-selection/60"
+        className="h-7 w-12 rounded-lg bg-foreground/5 px-2 text-sm text-foreground tabular-nums outline-none focus:ring-2 focus:ring-selection/60"
       />
       px
     </label>

@@ -4,11 +4,12 @@ import type { CanvasObjectId } from "@/features/canvas/domain/canvas-object-id";
 import type { StrokePoint } from "@/features/canvas/domain/raw/raw-canvas";
 
 /**
- * 線の白い縁。テキスト（text-look の textBlock）と同じく、絵の色が強いカードの上でも線が見えるように付ける。
+ * 線の明るい縁。ボードの地と同じ色にし、カードの外では見えないようにする。
+ * テキスト（text-look の textBlock）と同じく、絵の色が強いカードの上でも線が見えるように付ける。
  * 縁は、どの線よりも下に、線とは別に描く。線と一緒に描くと、文字のように交わる線で、後の線の縁が前の線を切るため。
  * ドラッグしている間だけは、線と一緒に縁もほかの線の上に持ち上げる。
  */
-export const strokeHalo = "fill-none stroke-white stroke-5 [stroke-linejoin:round]";
+export const strokeHalo = "fill-none stroke-canvas stroke-5 [stroke-linejoin:round]";
 
 const average = (a: number, b: number) => (a + b) / 2;
 

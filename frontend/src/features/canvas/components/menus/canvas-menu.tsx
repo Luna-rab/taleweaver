@@ -42,5 +42,5 @@ export function CanvasMenuItem({
 }
 
 export function CanvasMenuSeparator() {
-  return <ContextMenuSeparator className="mx-0 my-1.5 bg-black/10" />;
+  return <ContextMenuSeparator className="mx-0 my-1.5" />;
 }

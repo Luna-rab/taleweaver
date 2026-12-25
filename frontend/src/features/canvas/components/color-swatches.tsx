@@ -5,7 +5,7 @@ import { LabeledTooltip } from "@/components/labeled-tooltip";
 import type { FrameColor } from "@/features/canvas/domain/frame-settings";
 import type { InkColor } from "@/features/canvas/domain/ink";
 
-/** 色を丸で並べ、押して選ぶ欄。選んでいる色を黒い輪で囲む。色ごとのクラスは appearance/colors のものを渡す。 */
+/** 色を丸で並べ、押して選ぶ欄。選んでいる色を selection の輪で囲む。色ごとのクラスは appearance/colors のものを渡す。 */
 export function ColorSwatches<C extends InkColor | FrameColor>({
   colors,
   classes,
@@ -38,7 +38,8 @@ export function ColorSwatches<C extends InkColor | FrameColor>({
               <span
                 aria-hidden
                 className={cn(
-                  "size-4 rounded-full bg-current ring-offset-2 ring-offset-white group-hover:ring-2 group-hover:ring-neutral-300 group-aria-pressed:ring-2 group-aria-pressed:ring-neutral-900",
+                  // 内側の細い線は、黒い丸を暗い地と見分けるため
+                  "size-4 rounded-full bg-current inset-ring inset-ring-foreground/35 ring-offset-2 ring-offset-background group-hover:ring-2 group-hover:ring-foreground/15 group-aria-pressed:ring-2 group-aria-pressed:ring-selection",
                   classes[color],
                 )}
               />

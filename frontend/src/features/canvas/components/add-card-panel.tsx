@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import { LabeledTooltip } from "@/components/labeled-tooltip";
 import { Loading, LoadingRegion } from "@/components/loading";
-import { SCREEN_OPENER, SCREEN_POPUP } from "@/components/screen-control";
+import { SCREEN_OPENER } from "@/components/screen-control";
 import { LoadError, StatusMessage } from "@/components/status-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -288,7 +288,7 @@ function SearchPanel({
               }}
               FallbackComponent={CardSearchError}
             >
-              <div className="flex shrink-0 items-center border-b border-black/10 px-3 pb-2">
+              <div className="flex shrink-0 items-center px-3">
                 <Suspense fallback={<Skeleton className="h-4 w-16" />}>
                   <CardSearchTotal className="text-xs" />
                 </Suspense>
@@ -320,9 +320,9 @@ function SearchPanel({
                 }}
                 // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
                 onMouseDown={(event) => event.preventDefault()}
-                className="min-h-0 flex-1 motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
+                className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:mask-t-from-[calc(100%-0.75rem)] motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
               >
-                <div className="flex flex-col gap-2 p-3 pt-2">
+                <div className="flex flex-col gap-2 p-3">
                   <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>
                     <CardSearchEmpty>
                       <StatusMessage
@@ -382,8 +382,8 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
           type="button"
           className={cn(
             SCREEN_OPENER,
-            // ボードでいちばん使う操作なので、ほかの道具の白と分けて目立たせる。黒は、トレイで持っている道具と同じ
-            "right-4 bottom-4 size-14 border-transparent bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white",
+            // ボードでいちばん使う操作なので、ほかの道具より大きくする
+            "right-4 bottom-4 size-13",
           )}
           onClick={onClick}
         >
@@ -405,11 +405,7 @@ function FilterButton({ open, onClick }: { open: boolean; onClick: () => void })
           variant="ghost"
           size="icon-sm"
           aria-expanded={open}
-          className={cn(
-            "relative text-foreground",
-            // 開いている間の見た目は、トレイで持っている道具と同じ
-            open ? "bg-neutral-900! text-white!" : "hover:bg-black/6",
-          )}
+          className="relative text-foreground"
           onClick={onClick}
         >
           <SlidersHorizontalIcon />
@@ -540,7 +536,8 @@ function SortMenu({
       <DropdownMenuContent
         align="end"
         finalFocus={input}
-        className={cn(SCREEN_POPUP, "w-auto p-1")}
+        // body に描くので、パネルの中身と同じ明るさにする
+        className="light w-auto"
       >
         <DropdownMenuRadioGroup value={sort} onValueChange={onChange}>
           {CARD_SORTS.map((value) => (
@@ -637,7 +634,7 @@ function Tile({
           >
             <CardImage
               {...print}
-              // 選んでいるカードは、キャンバスで選んだものと同じ青の縁と、白いすき間で囲む
+              // 選んでいるカードは、キャンバスで選んだものと同じ青の縁と、地の色のすき間で囲む
               className="aspect-5/7 w-full rounded-lg shadow-sm ring-1 ring-foreground/10 ring-offset-background group-data-highlighted/tile:ring-2 group-data-highlighted/tile:ring-selection group-data-highlighted/tile:ring-offset-2"
             />
           </HoverCardTrigger>

@@ -33,8 +33,8 @@ export const DEFAULT_MIN_SIZE: Size = { width: 280, height: 240 };
 const MARGIN = 8;
 /** 下の端まで伸ばすパネルの、下に空ける高さ。 */
 const BOTTOM_GAP = 16;
-/** 下の中央にある道具のトレイ（drawing-toolbar.tsx）。高さは、トレイの 48 にすき間の 16 を足したもの。 */
-const TRAY: Size = { width: 352, height: 64 };
+/** 下の中央にある道具のトレイ（drawing-toolbar.tsx）。高さは、トレイの 40 に、下のすき間の 8 と、パネルとの間の 16 を足したもの。 */
+const TRAY: Size = { width: 356, height: 64 };
 
 /** min が max を超えるとき（画面がパネルの最小より小さい）は min にする。 */
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));

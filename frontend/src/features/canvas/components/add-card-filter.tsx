@@ -48,11 +48,11 @@ import { SearchFilterText } from "@/features/catalog/components/search-filter/te
 const ROW = "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2";
 
 /** ROW の見出し。 */
-const HEADING = "text-xs font-medium text-neutral-800";
+const HEADING = "text-xs font-medium text-muted-foreground";
 
-/** 押して選ぶボタン。選ぶと黒く塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
+/** 押して選ぶボタン。選ぶと selection で塗る。コストの種類の 4 つが 1 行に収まるよう、文字と余白を小さくする。 */
 const PICK =
-  "px-1.5 text-xs text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background";
+  "px-1.5 text-xs text-muted-foreground aria-pressed:border-selection aria-pressed:bg-selection aria-pressed:text-selection-foreground";
 
 /** 候補の値から、アイコンの URL を引く。アイコンのない候補は null。 */
 type ItemToIcon = (item: string) => string | null;
@@ -159,7 +159,7 @@ function IllustratorField() {
               <Autocomplete.Input id={id} render={<Input />} />
               <Autocomplete.Portal>
                 <Autocomplete.Positioner sideOffset={6} className="isolate z-50">
-                  <Autocomplete.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
+                  <Autocomplete.Popup className="light max-h-(--available-height) w-(--anchor-width) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10">
                     <Autocomplete.List className="max-h-72 overflow-y-auto overscroll-contain p-1 data-empty:p-0">
                       {(name: string) => (
                         <Autocomplete.Item
@@ -214,9 +214,9 @@ function MatchToggle({ field }: { field: MatchField }) {
             })}
             render={
               <Button
-                variant="outline"
+                variant="ghost"
                 size="xs"
-                className="w-10 px-0 text-[0.6875rem] shadow-xs"
+                className="w-10 bg-muted px-0 text-[0.6875rem] text-muted-foreground hover:bg-foreground/16"
                 onClick={toggle}
               />
             }
@@ -283,8 +283,9 @@ function ChoiceField({
               {end}
             </div>
           </ComboboxChips>
-          {/* 長い候補（セットの名前）も 1 行で出すよう、欄より広がるのを許す。画面に入りきらない分は省く */}
-          <ComboboxContent anchor={anchor} className="w-auto">
+          {/* 長い候補（セットの名前）も 1 行で出すよう、欄より広がるのを許す。画面に入りきらない分は省く。
+              body に描くので、light を付けてパネルの中身と同じ明るさにする */}
+          <ComboboxContent anchor={anchor} className="light w-auto">
             <ComboboxEmpty>{t("cardSearch.notFound")}</ComboboxEmpty>
             <ComboboxList>
               {(v: string) => (
@@ -310,7 +311,7 @@ function ItemIcon({ src }: { src: string | null }) {
   );
 }
 
-/** 1 つだけ選ぶ欄。選択肢を全部並べ、押して選ぶ。選んだ項目は黒く塗り、もう一度押すと外れる。 */
+/** 1 つだけ選ぶ欄。選択肢を全部並べ、押して選ぶ。選んだ項目は selection で塗り、もう一度押すと外れる。 */
 function PickField({
   label,
   items,
@@ -356,7 +357,13 @@ function RangeRow({ field, children }: { field: RangeField; children?: ReactNode
             {label}
           </span>
           <div className="flex h-7 items-center gap-2">
-            <BarSlider {...slider} aria-labelledby={id} className="min-w-0 flex-1" />
+            <BarSlider
+              {...slider}
+              aria-labelledby={id}
+              // 絞っている行だけを目立たせる
+              muted={text === null}
+              className="min-w-0 flex-1"
+            />
             {children}
             <span
               className={cn(
