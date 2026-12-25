@@ -43,10 +43,12 @@ export function CardDetailsHeading({
         {name}
       </h3>
       {card.back !== null && (
-        // 裏を見せている間は黒くする
+        // ガラスのパネルの上にあるので、ガラスを重ねずに薄く塗る。裏を見せている間は、ペンのトレイで持っている道具と
+        // 同じく記号を青くする
         <Button
-          variant={side === "back" ? "default" : "outline"}
+          variant="secondary"
           size="icon"
+          className="rounded-full aria-pressed:bg-muted aria-pressed:text-selection"
           aria-label={t("cardDetails.flip")}
           aria-pressed={side === "back"}
           onClick={onFlip}
