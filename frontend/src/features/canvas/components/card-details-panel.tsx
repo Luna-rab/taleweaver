@@ -148,7 +148,7 @@ function Layout({
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-foreground/10 pr-3 pl-1.5">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b pr-3 pl-1.5">
         <Button
           variant="ghost"
           size="icon"

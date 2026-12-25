@@ -33,7 +33,7 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
         <Toggle
           size="sm"
           // 押した見た目は、ペンのトレイで持っている道具と同じ
-          className="cursor-pointer px-1.5 hover:bg-foreground/6 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          className="cursor-pointer px-1.5 hover:bg-foreground/6 aria-pressed:bg-selection aria-pressed:text-selection-foreground"
           pressed={frame.sort === "auto"}
           onPressedChange={(pressed) => sortFrame(frame, pressed ? "auto" : "custom")}
         >
@@ -46,7 +46,7 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
           onCommit={(columns) => setFrameColumns(frame, columns)}
         />
       </div>
-      <Separator className="bg-foreground/10" />
+      <Separator />
       <div className="flex justify-between">
         <Button variant="ghost" size="sm" className="px-1.5" onClick={onRename}>
           <PencilIcon />

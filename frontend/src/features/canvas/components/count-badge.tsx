@@ -31,7 +31,7 @@ export function CountBadge({
     <Badge
       // 縁の黒いカードの上でも形が分かるよう、明るい線で囲む。
       // Badge の transition-all を外す。残すと、画面を縮小したときに大きさが遅れて変わる
-      className="absolute -top-3 -right-2.5 h-6 origin-right gap-0 border-background/60 bg-primary p-0 text-sm font-semibold text-primary-foreground tabular-nums transition-none"
+      className="absolute -top-3 -right-2.5 h-6 origin-right gap-0 border-background/35 bg-primary p-0 text-sm font-semibold text-primary-foreground tabular-nums transition-none"
       style={{ scale }}
       // 1 枚まで続けて減らすと、無効になったボタンをマウスが素通りして札に届く。カードの詳細を開かない
       onDoubleClick={(event) => event.stopPropagation()}

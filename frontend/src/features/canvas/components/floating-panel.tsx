@@ -35,10 +35,6 @@ const GRIPS: readonly { edges: readonly Edge[]; className: string }[] = [
   { edges: ["bottom", "left"], className: "-bottom-1 -left-1 size-4 cursor-nesw-resize" },
 ];
 
-/** パネルの中の shadcn の部品の色。既定より濃くする理由は、app/index.css の --panel-* に書く。 */
-const PANEL_COLORS =
-  "[--border:var(--panel-border)] [--input:var(--panel-input)] [--muted-foreground:var(--panel-muted-foreground)] [--muted:var(--panel-muted)] [--ring:var(--panel-ring)] **:placeholder:text-panel-subtle-foreground!";
-
 /** 題名の帯の中の、ボタンを押したか。そのときはパネルを動かさない。 */
 const onButton = (target: EventTarget) =>
   target instanceof Element && target.closest("button") !== null;
@@ -169,16 +165,16 @@ export function FloatingPanel({
         drag.current = null;
       }}
     >
+      {/* 中身の地が明るく、白いボードに紛れやすいので、影をほかの道具より濃くし、縁は内側の白い線の代わりに外側の暗い線で描く */}
       <div
         className={cn(
           SCREEN_CONTROL,
-          PANEL_COLORS,
-          "flex size-full flex-col overflow-hidden rounded-xl",
+          "flex size-full flex-col overflow-hidden rounded-xl inset-ring-0 inset-shadow-none shadow-[0_0_0_1px_--alpha(var(--shade)/16%),0_2px_4px_--alpha(var(--shade)/14%),0_12px_32px_-6px_--alpha(var(--shade)/34%)]",
         )}
       >
         {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}
         <div
-          className="relative flex h-8 shrink-0 cursor-grab touch-none items-center gap-1 border-b border-foreground/10 bg-secondary pr-2 pl-3 select-none active:cursor-grabbing"
+          className="group/handle relative flex h-9 shrink-0 cursor-grab touch-none items-center gap-1 pr-1.5 pl-3 select-none active:cursor-grabbing"
           onPointerDown={(event) => {
             if (onButton(event.target)) return;
             start(event, event.currentTarget, (dx, dy) => moveBox(box, limits, dx, dy));
@@ -187,17 +183,20 @@ export function FloatingPanel({
             if (!onButton(event.target)) saveBox(defaultBox);
           }}
         >
-          <h2 className="flex-1 truncate text-sm font-medium text-foreground">{label}</h2>
+          <h2 className="flex-1 truncate text-[13px] font-medium text-foreground">{label}</h2>
           {/* つかめることを示すつまみ */}
           <div
             aria-hidden
-            className="absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-foreground/20"
+            className="absolute left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-foreground/20 transition-colors group-hover/handle:bg-foreground/40"
           />
           <Button variant="ghost" size="icon-xs" aria-label={closeLabel} onClick={onClose}>
             <XIcon className="size-4" />
           </Button>
         </div>
-        {children}
+        {/* 地に合わせた縁やすき間を描く部品が使えるよう、地の色は --background ごと替える */}
+        <div className="light flex min-h-0 flex-1 flex-col bg-background text-foreground [--background:var(--panel)]">
+          {children}
+        </div>
       </div>
       {GRIPS.map(({ edges, className }) => (
         <div

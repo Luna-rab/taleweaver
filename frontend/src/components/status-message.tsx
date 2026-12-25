@@ -16,14 +16,12 @@ import {
 /**
  * 置く場所ごとの形。
  * - page: 画面や欄の中央に出す
- * - outline: 一覧の場所に、点線の枠で出す
  * - panel: 狭いパネルに出す。外側にも余白があるので横の余白を詰める。行の長さをそろえる折り返し（text-balance）も切る。
  *   狭い幅では 1 行に収まる文まで 2 行に分け、語の途中で切るため
  * - card: 模様のある背景の上に出す。読めるよう地を敷く
  */
 const VARIANTS = {
   page: "",
-  outline: "border",
   panel: "px-0 text-wrap",
   card: "max-w-sm flex-none bg-background shadow-sm ring-1 ring-foreground/10",
 };

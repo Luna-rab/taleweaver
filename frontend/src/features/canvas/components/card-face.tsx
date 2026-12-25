@@ -5,10 +5,10 @@ import type { CardSide } from "@/domain/value-objects/card-side";
 import { CardImage } from "@/features/catalog/components/card-image";
 
 /**
- * 卓に置いた実物のカードに見せる面。角の丸さは、実物のカードの角を幅 150px に縮めた大きさにする。
+ * ボードに置いた実物のカードに見せる面。角の丸さは、実物のカードの角を幅 150px に縮めた大きさにする。
  * 縁の黒いカード同士を重ねても境目が見えるよう、外側に細く明るい線を引く。
  */
-const FACE = "size-full rounded-[7px] bg-card ring-1 ring-background/60";
+const FACE = "size-full rounded-[7px] bg-canvas ring-1 ring-canvas/60";
 
 /**
  * キャンバスのカードの、いちばん手前の面。lifted は持ち上げている（ドラッグしている）ときで、影を広げる。

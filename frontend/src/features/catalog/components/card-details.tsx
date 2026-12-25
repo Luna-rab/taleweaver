@@ -187,7 +187,7 @@ function Stat({
           大文字より少し高いので、1px 下げる */}
       <span className="flex h-6.5 flex-col justify-between pt-px leading-[0.71] @xl:h-8">
         <span className="text-[19px] font-semibold tabular-nums @xl:text-[24px]">{value}</span>{" "}
-        <span className="text-[11px] text-panel-subtle-foreground @xl:text-[13px]">{name}</span>
+        <span className="text-[11px] text-muted-foreground @xl:text-[13px]">{name}</span>
       </span>
     </li>
   );
