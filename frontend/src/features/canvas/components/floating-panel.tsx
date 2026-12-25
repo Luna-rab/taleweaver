@@ -169,7 +169,7 @@ export function FloatingPanel({
       <div
         className={cn(
           SCREEN_CONTROL,
-          "flex size-full flex-col overflow-hidden rounded-2xl [--glass-drop:0_2px_6px_--alpha(var(--shade)/12%),0_16px_44px_-8px_--alpha(var(--shade)/34%)] [--glass-tint:--alpha(var(--color-white)/80%)]",
+          "flex size-full flex-col overflow-hidden rounded-2xl [--glass-drop:0_2px_6px_--alpha(var(--shade)/12%),0_16px_44px_-8px_--alpha(var(--shade)/34%)] [--glass-tint:--alpha(var(--glass)/80%)]",
         )}
       >
         {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}

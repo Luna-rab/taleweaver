@@ -11,7 +11,7 @@
  * ボードから浮いているものの、ガラスの面。Apple の Liquid Glass の指針の regular に合わせる。.light と一緒に使う。
  * https://developer.apple.com/design/human-interface-guidelines/materials
  * - ガラスは操作の層だけに使い、カードなどボードの中身には使わない。ガラスの上にガラスを重ねない
- * - ガラスは色を持たず、後ろの色を透かす。面を色で塗らず、選択中は記号の色で示す
+ * - ガラスは色みを持たず、後ろの色を透かす。面を色で塗らず、選択中は記号の色で示す
  * - 角はカプセルか、外の角から余白を引いた同心の丸みにする
  * - 大きい面ほど濃く塗り、影を深くする（--glass-tint と --glass-drop を使う側で替える）
  * ぼかしや濃さの数値は指針にないので、暗いカードの上でも字が読める値にしている。
@@ -27,7 +27,7 @@
     0 0 0 1px var(--glass-edge),
     var(--glass-drop) !important;
   @media (prefers-reduced-transparency: reduce) {
-    --glass-tint: --alpha(var(--color-white) / 96%) !important;
+    --glass-tint: --alpha(var(--glass) / 96%) !important;
   }
   @media (prefers-contrast: more) {
     --glass-tint: var(--color-white) !important;
@@ -136,7 +136,9 @@
   --canvas-dot: oklch(0.78 0.012 var(--hue));
   /* 影。使う側が薄めて使う */
   --shade: oklch(0.15 0.02 var(--hue));
-  --glass-tint: --alpha(var(--color-white) / 62%);
+  /* ガラスの地。白いボードと見分けられるよう、白に黒を少し混ぜる */
+  --glass: oklch(0.95 0 0);
+  --glass-tint: --alpha(var(--glass) / 62%);
   --glass-edge: --alpha(var(--shade) / 12%);
   --glass-drop: 0 1px 3px --alpha(var(--shade) / 10%), 0 6px 20px -4px --alpha(var(--shade) / 20%);
   --radius: 0.5rem;
