@@ -148,7 +148,7 @@ function Layout({
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b pr-3 pl-1.5">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 pr-3 pl-1.5">
         <Button
           variant="ghost"
           size="icon"
@@ -161,7 +161,7 @@ function Layout({
         </Button>
         {heading}
       </div>
-      <ScrollArea className="min-h-0 flex-1">
+      <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:mask-t-from-[calc(100%-0.75rem)]">
         <div className="p-3">{children}</div>
       </ScrollArea>
     </>

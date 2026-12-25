@@ -165,11 +165,11 @@ export function FloatingPanel({
         drag.current = null;
       }}
     >
-      {/* 中身の地が明るく、白いボードに紛れやすいので、影をほかの道具より濃くし、縁は内側の白い線の代わりに外側の暗い線で描く */}
+      {/* 大きく、文を読む面なので、ほかの道具より濃く塗り、影を深くする */}
       <div
         className={cn(
           SCREEN_CONTROL,
-          "flex size-full flex-col overflow-hidden rounded-xl inset-ring-0 inset-shadow-none shadow-[0_0_0_1px_--alpha(var(--shade)/16%),0_2px_4px_--alpha(var(--shade)/14%),0_12px_32px_-6px_--alpha(var(--shade)/34%)]",
+          "flex size-full flex-col overflow-hidden rounded-2xl [--glass-drop:0_2px_6px_--alpha(var(--shade)/12%),0_16px_44px_-8px_--alpha(var(--shade)/34%)] [--glass-tint:--alpha(var(--color-white)/80%)]",
         )}
       >
         {/* 閉じるボタンは、検索欄の × など中身を消すボタンと取り違えないよう、中身ではなくこの帯に置く */}
@@ -189,14 +189,17 @@ export function FloatingPanel({
             aria-hidden
             className="absolute left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-foreground/20 transition-colors group-hover/handle:bg-foreground/40"
           />
-          <Button variant="ghost" size="icon-xs" aria-label={closeLabel} onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="rounded-full"
+            aria-label={closeLabel}
+            onClick={onClose}
+          >
             <XIcon className="size-4" />
           </Button>
         </div>
-        {/* 地に合わせた縁やすき間を描く部品が使えるよう、地の色は --background ごと替える */}
-        <div className="light flex min-h-0 flex-1 flex-col bg-background text-foreground [--background:var(--panel)]">
-          {children}
-        </div>
+        <div className="flex min-h-0 flex-1 flex-col text-foreground">{children}</div>
       </div>
       {GRIPS.map(({ edges, className }) => (
         <div

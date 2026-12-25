@@ -82,7 +82,7 @@ const FLOW = {
   // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は目立たせず、
   // ボードの角の丸みに切られないよう内側へ寄せる
   selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:ml-3 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
-  controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-8 [&_.react-flow\_\_controls-button]:rounded-md [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button]:transition-colors [&_.react-flow\_\_controls-button:hover]:bg-muted`,
+  controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-8 [&_.react-flow\_\_controls-button]:rounded-full [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button]:transition-colors [&_.react-flow\_\_controls-button:hover]:bg-muted`,
 };
 
 /** 置いている途中の、まだ書いていないテキスト。中身を打って欄を離れたときに書く。 */
@@ -346,7 +346,7 @@ function Flow({
                 <Controls
                   className={cn(
                     SCREEN_CONTROL,
-                    "m-4 gap-0.5 rounded-xl p-1",
+                    "m-4 gap-0.5 rounded-[1.25rem] p-1",
                     FLOW.controlButtons,
                     "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
                   )}

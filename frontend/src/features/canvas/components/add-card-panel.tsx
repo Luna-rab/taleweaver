@@ -288,7 +288,7 @@ function SearchPanel({
               }}
               FallbackComponent={CardSearchError}
             >
-              <div className="flex shrink-0 items-center border-b border-foreground/10 px-3 pb-2">
+              <div className="flex shrink-0 items-center px-3">
                 <Suspense fallback={<Skeleton className="h-4 w-16" />}>
                   <CardSearchTotal className="text-xs" />
                 </Suspense>
@@ -320,9 +320,9 @@ function SearchPanel({
                 }}
                 // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
                 onMouseDown={(event) => event.preventDefault()}
-                className="min-h-0 flex-1 motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
+                className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:mask-t-from-[calc(100%-0.75rem)] motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
               >
-                <div className="flex flex-col gap-2 p-3 pt-2">
+                <div className="flex flex-col gap-2 p-3">
                   <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>
                     <CardSearchEmpty>
                       <StatusMessage
@@ -382,8 +382,8 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
           type="button"
           className={cn(
             SCREEN_OPENER,
-            // ボードでいちばん使う操作なので、ほかの道具と分けて目立たせる
-            "right-4 bottom-4 size-13 bg-foil text-foil-foreground hover:bg-foil-hover hover:text-foil-foreground",
+            // ボードでいちばん使う操作なので、ほかの道具より大きくする
+            "right-4 bottom-4 size-13",
           )}
           onClick={onClick}
         >

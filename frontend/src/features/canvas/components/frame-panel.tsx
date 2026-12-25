@@ -9,7 +9,6 @@ import { SliderLabel } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
 import { frameColors } from "@/features/canvas/appearance/colors";
 import { ColorSwatches } from "@/features/canvas/components/color-swatches";
-import { ToolDivider } from "@/features/canvas/components/tool-divider";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import { FRAME_COLORS } from "@/features/canvas/domain/frame-settings";
 import { useCanvasEdit } from "@/features/canvas/use-canvas-edit";
@@ -29,18 +28,17 @@ export function FramePanel({ frame, onRename }: { frame: Frame; onRename: () => 
         value={frame.color}
         onChange={(color) => recolorFrame(frame, color)}
       />
-      <div className="flex items-center">
+      <div className="flex items-center gap-2">
         <Toggle
           size="sm"
           // 押した見た目は、ペンのトレイで持っている道具と同じ
-          className="cursor-pointer px-1.5 hover:bg-foreground/6 aria-pressed:bg-selection aria-pressed:text-selection-foreground"
+          className="cursor-pointer px-1.5 hover:bg-foreground/6 aria-pressed:bg-muted aria-pressed:text-selection"
           pressed={frame.sort === "auto"}
           onPressedChange={(pressed) => sortFrame(frame, pressed ? "auto" : "custom")}
         >
           <ArrowDownNarrowWideIcon />
           {t("frame.autoSort")}
         </Toggle>
-        <ToolDivider />
         <ColumnsSlider
           columns={frame.columns}
           onCommit={(columns) => setFrameColumns(frame, columns)}
