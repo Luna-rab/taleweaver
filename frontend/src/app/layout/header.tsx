@@ -9,7 +9,7 @@ export function Header() {
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-5 px-4">
       <Link
-        to="/"
+        to="/boards"
         className="flex items-center gap-2 rounded-md text-[15px] font-semibold tracking-[-0.02em] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <BrandMark className="size-6" />

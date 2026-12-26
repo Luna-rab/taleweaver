@@ -2,12 +2,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { routes } from "@/app/router";
+import { fetchBoards } from "@/infrastructure/http/boards";
 
-test("/ を開くと、ヘッダーの下に見出しとボタンが表示される", () => {
+vi.mock("@/infrastructure/http/boards");
+
+test("/ を開くと、/boards に移ってボードの一覧を出す", async () => {
+  vi.mocked(fetchBoards).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
   const router = createMemoryRouter(routes, { initialEntries: ["/"] });
 
   render(
@@ -16,9 +20,8 @@ test("/ を開くと、ヘッダーの下に見出しとボタンが表示され
     </QueryClientProvider>,
   );
 
-  expect(screen.getByRole("banner")).toBeInTheDocument();
-
   const main = within(screen.getByRole("main"));
-  expect(main.getByRole("heading", { name: "Taleweaver" })).toBeInTheDocument();
-  expect(main.getByRole("button", { name: "はじめる" })).toBeInTheDocument();
+  expect(await main.findByText("まだボードがありません")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/boards");
+  expect(screen.getByRole("banner")).toBeInTheDocument();
 });

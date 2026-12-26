@@ -99,6 +99,29 @@ export async function loadCards(client: QueryClient, ids: readonly CardId[]): Pr
   await Promise.all([...new Set(ids)].map((id) => client.ensureQueryData(cardQuery(id))));
 }
 
+/**
+ * loadCards と同じく読み、id から引けるようにして返す。ないカードは入れない。
+ * 読めなかったことを画面に出さない飾りのために使う。失敗をキャッシュに残すと、後で同じカードを読む
+ * useCard と useCardsById が、読み直さずにその失敗を投げるので、捨ててから投げる。
+ */
+export async function loadCardsForDecoration(
+  client: QueryClient,
+  ids: readonly CardId[],
+): Promise<ReadonlyMap<CardId, Card>> {
+  const cards = await Promise.all(
+    [...new Set(ids)].map(async (id) => {
+      try {
+        return { data: await client.ensureQueryData(cardQuery(id)) };
+      } catch (error) {
+        // 1 枚ずつ捨てる。Promise.all は最初の失敗で終わるので、まとめて捨てると、後から失敗したカードが残る
+        client.removeQueries({ queryKey: cardKey(id), predicate: isUnread });
+        throw error;
+      }
+    }),
+  );
+  return byId(cards);
+}
+
 /** page の続きのページの先頭の位置。続きがなければ undefined。 */
 export function nextOffset(page: CardPage): number | undefined {
   const next = page.offset + page.items.length;

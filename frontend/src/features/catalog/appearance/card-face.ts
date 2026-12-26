@@ -10,3 +10,12 @@ export const defaultPrint = (card: Card): CardPrint => ({
 
 /** side の面。片面のカードは、back でも表の面を返す。 */
 export const faceOf = (card: Card, side: CardSide) => card[side] ?? card.front;
+
+/**
+ * editionId のエディションの、side の面の画像。片面のカードは、back でも表の画像を返す。
+ * カードを読んだ後の同期で増えたエディションを、ほかの人が置くと、読んである editions には見つからず undefined になる。
+ */
+export function imageOf(card: Card, editionId: CardPrint["editionId"], side: CardSide) {
+  const edition = card.editions.find((e) => e.id === editionId);
+  return (edition?.[side] ?? edition?.front)?.image;
+}

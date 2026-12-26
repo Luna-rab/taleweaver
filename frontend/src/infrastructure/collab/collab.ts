@@ -1,8 +1,8 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import * as Y from "yjs";
 
-/** 写すときに、つないで送り終えるまで待つ長さ。collab につながらないまま待ち続けないため。 */
-const COPY_TIMEOUT_MS = 15_000;
+/** 読むか写すときに、つないでから終えるまで待つ長さ。collab につながらないまま待ち続けないため。 */
+const TIMEOUT_MS = 15_000;
 
 /**
  * つないでいる人どうしで配る、保存しない状態（Yjs の awareness）。カーソルや選択のように、
@@ -45,6 +45,17 @@ export function openDocument(
   };
 }
 
+/** サーバーが持っているドキュメントを 1 回だけ read で読み、すぐ閉じる。15 秒のうちに読めなければ失敗にする。 */
+export async function readDocument<T>(name: string, read: (doc: Y.Doc) => T): Promise<T> {
+  const source = connect(name);
+  try {
+    await withTimeout(source.synced);
+    return read(source.doc);
+  } finally {
+    source.close();
+  }
+}
+
 /**
  * ドキュメント from の中身を、空のドキュメント to に写す。to のサーバーが受け取り終えたら解決する。
  * from はサーバーが持っている状態を読む（docs/board.md の「複製」）。15 秒のうちに写し終えなければ失敗にする。
@@ -52,10 +63,6 @@ export function openDocument(
 export async function copyDocument(from: string, to: string): Promise<void> {
   const source = connect(from);
   const target = connect(to);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("collab に写し終えなかった")), COPY_TIMEOUT_MS);
-  });
   const copy = async () => {
     await Promise.all([source.synced, target.synced]);
     Y.applyUpdate(target.doc, Y.encodeStateAsUpdate(source.doc));
@@ -68,17 +75,26 @@ export async function copyDocument(from: string, to: string): Promise<void> {
     });
   };
   try {
-    await Promise.race([copy(), timeout]);
+    await withTimeout(copy());
   } finally {
-    clearTimeout(timer);
-    [source, target].forEach(({ provider, doc }) => {
-      provider.destroy();
-      doc.destroy();
-    });
+    source.close();
+    target.close();
   }
 }
 
-/** 写すために、新しいドキュメントで collab につなぐ。synced は最初に同期し終えたら解決する。 */
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("collab が時間内に応えなかった")), TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 読むか写すために、新しいドキュメントで collab につなぐ。synced は最初に同期し終えたら解決する。 */
 function connect(name: string) {
   const doc = new Y.Doc();
   let synced!: () => void;
@@ -92,7 +108,11 @@ function connect(name: string) {
     document: doc,
     onSynced: () => synced(),
   });
-  return { doc, provider, synced: done };
+  const close = () => {
+    provider.destroy();
+    doc.destroy();
+  };
+  return { doc, provider, synced: done, close };
 }
 
 /**
