@@ -2,8 +2,8 @@ import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
 
 import { frameColors } from "@/features/canvas/appearance/colors";
+import { FRAME_LINE_WIDTH, frameOutline } from "@/features/canvas/appearance/frame-outline";
 import { FrameLabel } from "@/features/canvas/components/frame-label";
-import { MARKER } from "@/features/canvas/components/marker-filter";
 import type { Frame } from "@/features/canvas/domain/canvas/canvas";
 import type { ObjectFlowNode } from "@/features/canvas/use-object-flow-nodes";
 
@@ -28,16 +28,24 @@ export function FrameNode({
       )}
     >
       {/*
-        ホワイトボードにマーカーで囲い、さっと斜線を引いたように描く。太い線・細く薄い斜線・角ごとに違う丸みに、
-        手描きに見せるフィルターを当てる。選んだときの線はくっきり見せたいので、フィルターはこの要素だけに当てる
+        ホワイトボードにマーカーで囲い、さっと斜線を引いたように描く。斜線の地の角は、枠の線（frameOutline）の
+        角にそろえ、線の下に隠れるよう 2px 内側に収める
       */}
-      <div
-        className={cn(
-          "absolute inset-0 rounded-[22px_32px_18px_36px/32px_20px_36px_22px] border-4 border-current",
-          "bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,currentColor_14%,transparent)_0_3px,transparent_3px_16px)]",
-          MARKER,
-        )}
-      />
+      <div className="absolute inset-0.5 rounded-[22px_32px_18px_36px/32px_20px_36px_22px] bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,currentColor_14%,transparent)_0_3px,transparent_3px_16px)]" />
+      {/* 並び替えで枠の大きさが滑らかに変わる間も、線が枠に付いていくよう、枠の大きさに引き伸ばす */}
+      <svg
+        aria-hidden
+        viewBox={`0 0 ${data.size.width} ${data.size.height}`}
+        preserveAspectRatio="none"
+        className="absolute inset-0 size-full overflow-visible"
+      >
+        <path
+          d={frameOutline(data.size)}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={FRAME_LINE_WIDTH}
+        />
+      </svg>
       <FrameLabel frame={data} dragging={dragging} draggable={draggable} />
     </div>
   );

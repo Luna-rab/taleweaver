@@ -24,7 +24,6 @@ import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { HistoryButtons } from "@/features/canvas/components/history-buttons";
-import { MarkerFilter } from "@/features/canvas/components/marker-filter";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
 import { SelectionToolbar } from "@/features/canvas/components/menus/selection-toolbar";
@@ -284,7 +283,6 @@ function Flow({
         onPointerMove={(event) => setCursor(flowPoint(event))}
         onPointerLeave={() => setCursor(null)}
       >
-        <MarkerFilter />
         <CanvasEditContext value={edit}>
           <LockedContext value={locked}>
             <TextEditingContext
