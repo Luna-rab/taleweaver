@@ -26,6 +26,7 @@ import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
 import { MarkerFilter } from "@/features/canvas/components/marker-filter";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
+import { SelectionToolbar } from "@/features/canvas/components/menus/selection-toolbar";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { StrokeHaloNode } from "@/features/canvas/components/nodes/stroke-halo-node";
@@ -51,6 +52,7 @@ import { LockedContext } from "@/features/canvas/use-locked";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { openPanelRects } from "@/features/canvas/use-panel";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /** 描くものの kind ごとに描くコンポーネントと、線の縁。 */
 const nodeTypes = {
@@ -135,6 +137,7 @@ function Flow({
   onOpenCard,
 }: OpenedCanvas & { onOpenCard: OnOpenCard }) {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const flowPoint = useFlowPoint();
   const { getZoom } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
@@ -177,7 +180,13 @@ function Flow({
         setDragging([]);
       },
     });
-  const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
+  const { copy, paste, duplicate } = useCanvasClipboard({
+    canvas,
+    selected,
+    edit,
+    select,
+    shortcuts,
+  });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
   useHotkeys("mod+a", () => select(allObjects(canvas).map((o) => o.id)), shortcuts);
@@ -195,7 +204,8 @@ function Flow({
   useHotkeys("mod+z", undo, shortcuts);
   useHotkeys("mod+shift+z", redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
-  useHotkeys("delete, backspace", () => edit.remove(selected), shortcuts);
+  const removeSelected = () => edit.remove(selected);
+  useHotkeys("delete, backspace", removeSelected, shortcuts);
 
   /**
    * 枠を選ぶ。枠は囲んで選ばないよう selectable を外しているので、名前の札を押したときにここで選ぶ。
@@ -206,6 +216,9 @@ function Flow({
     const wasSelected = rest.length < selected.length;
     select(shift ? [...rest, ...(wasSelected ? [] : [id])] : [id]);
   };
+
+  const openCard = ({ cardId, editionId, side }: ViewedCard) =>
+    onOpenCard({ cardId, editionId, side });
 
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
@@ -293,10 +306,7 @@ function Flow({
                 onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
                 onNodeDoubleClick={(_, node) => {
                   if (node.type === "text") setEditingText(node.data.id);
-                  if (node.type === "card") {
-                    const { cardId, editionId, side } = node.data;
-                    onOpenCard({ cardId, editionId, side });
-                  }
+                  if (node.type === "card") openCard(node.data);
                 }}
                 onNodeClick={(event, node) => {
                   if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
@@ -353,6 +363,18 @@ function Flow({
                   )}
                 />
                 <RemoteCursors cursors={cursors} />
+                {/* 動かしている間と、テキストを打つか幅を変えている間は、手元を隠さないよう出さない */}
+                {isMobile &&
+                  selected.length > 0 &&
+                  touchingText === null &&
+                  !nodes.some((n) => n.dragging) && (
+                    <SelectionToolbar
+                      selected={selected}
+                      onOpenCard={openCard}
+                      onDuplicate={duplicate}
+                      onRemove={removeSelected}
+                    />
+                  )}
                 {(tool === "pen" || tool === "eraser") && (
                   <DrawingInput
                     pane={pane}
@@ -408,9 +430,7 @@ function Flow({
       {(() => {
         switch (menuTarget.kind) {
           case "object":
-            return (
-              <ObjectMenu onCopy={() => copy(selected)} onRemove={() => edit.remove(selected)} />
-            );
+            return <ObjectMenu onCopy={copy} onRemove={removeSelected} />;
           case "pane":
             // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
             return <PaneMenu onPaste={() => void paste(menuTarget.at)} />;
