@@ -256,7 +256,8 @@
     --background: oklch(0.96 0.004 var(--hue));
     box-shadow: 0 4px 12px -2px --alpha(var(--shade) / 40%);
   }
-  /* shadcn の幕は明るい画面に合わせて薄く、暗い画面では確認の画面が後ろに紛れる */
+  /* shadcn の幕は明るい画面に合わせて薄く、暗い画面ではダイアログが後ろに紛れる */
+  [data-slot="dialog-overlay"],
   [data-slot="alert-dialog-overlay"] {
     background-image: linear-gradient(--alpha(var(--shade) / 55%), --alpha(var(--shade) / 55%));
   }

@@ -39,12 +39,13 @@
       "description": "Create your first board"
     },
     "page": "{{from}}–{{to}} of {{total}}",
-    "newName": "New board name",
+    "createTitle": "Create board",
     "create": "Create",
     "name": "Board name",
-    "save": "Save",
-    "stopRenaming": "Cancel",
-    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
+    "menu": "Menu for “{{name}}”",
+    "canvases_one": "{{count, number}} canvas",
+    "canvases_other": "{{count, number}} canvases",
+    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: short)}}",
     "deleteWarning": "All of its canvases will be deleted too. This can’t be undone.",
     "notFound": {
       "title": "Board not found",

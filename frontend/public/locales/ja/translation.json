@@ -38,12 +38,12 @@
       "description": "最初のボードを作りましょう"
     },
     "page": "{{from}}〜{{to}} / {{total}}",
-    "newName": "新しいボードの名前",
+    "createTitle": "ボードを作る",
     "create": "作る",
     "name": "ボードの名前",
-    "save": "保存",
-    "stopRenaming": "やめる",
-    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: medium)}}",
+    "menu": "「{{name}}」のメニュー",
+    "canvases_other": "キャンバス {{count, number}} 枚",
+    "createdAt": "{{date, datetime(dateStyle: medium; timeStyle: short)}}",
     "deleteWarning": "すべてのキャンバスも消え、戻せません。",
     "notFound": {
       "title": "ボードが見つかりません",
