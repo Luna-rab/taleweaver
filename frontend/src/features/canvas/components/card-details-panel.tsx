@@ -10,7 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CardPrint } from "@/domain/value-objects/card-print";
 import { DEFAULT_MIN_SIZE, type PanelBox, type Size } from "@/features/canvas/appearance/panel-box";
-import { FloatingPanel } from "@/features/canvas/components/floating-panel";
+import { BoardPanel } from "@/features/canvas/components/board-panel";
 import type { ViewedCard } from "@/features/canvas/domain/viewed-card";
 import type { useCardDetails } from "@/features/canvas/use-card-details";
 import { usePanelArea, usePanelFocus } from "@/features/canvas/use-panel";
@@ -29,17 +29,21 @@ const PANEL_BOX: PanelBox = { right: 10_000, top: 64, width: 688, height: 648 };
 /** カードの画像がちょうど収まる幅。 */
 const PANEL_MIN_SIZE: Size = { ...DEFAULT_MIN_SIZE, width: 336 };
 
-/** キャンバスのカードをダブルクリックしたときに、そのカードの詳細を見せるパネル。開いていなければ何も出さない。 */
-export function CardDetailsPanel(details: ReturnType<typeof useCardDetails>) {
-  return details.trail.length === 0 ? null : <OpenPanel {...details} />;
-}
-
-function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCardDetails>) {
+/** キャンバスのカードをダブルクリックしたときに、そのカードの詳細を見せるパネル。 */
+export function CardDetailsPanel({
+  opened,
+  trail,
+  follow,
+  flip,
+  back,
+  close,
+}: ReturnType<typeof useCardDetails>) {
   const { t } = useTranslation();
   const { raise } = usePanelArea();
   const retryCards = useRetryCards();
   const { panel, focusPanel } = usePanelFocus();
-  const card = trail.at(-1)!;
+  // まだ一度も開いていなければ undefined
+  const card = trail.at(-1);
 
   // 開いたままほかのパネルの後ろにあるときも、別のカードを開いたら手前に出す
   useEffect(() => {
@@ -48,7 +52,8 @@ function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCa
   }, [card, raise]);
 
   return (
-    <FloatingPanel
+    <BoardPanel
+      open={opened}
       id={PANEL_ID}
       label={t("cardDetails.title")}
       defaultBox={PANEL_BOX}
@@ -57,29 +62,31 @@ function OpenPanel({ trail, follow, flip, back, close }: ReturnType<typeof useCa
       closeLabel={t("cardDetails.close")}
       onClose={close}
     >
-      <Details
-        // 見せるカードを替えたら、スクロールの位置と読めなかった失敗を持ち越さない
-        key={[trail.length, card.cardId].join(" ")}
-        card={card}
-        onFlip={flip}
-        onOpen={(print) => {
-          follow(print);
-          focusPanel();
-        }}
-        onBack={
-          trail.length > 1
-            ? () => {
-                back();
-                focusPanel();
-              }
-            : null
-        }
-        onRetry={() => {
-          retryCards();
-          focusPanel();
-        }}
-      />
-    </FloatingPanel>
+      {card !== undefined && (
+        <Details
+          // 見せるカードを替えたら、スクロールの位置と読めなかった失敗を持ち越さない
+          key={[trail.length, card.cardId].join(" ")}
+          card={card}
+          onFlip={flip}
+          onOpen={(print) => {
+            follow(print);
+            focusPanel();
+          }}
+          onBack={
+            trail.length > 1
+              ? () => {
+                  back();
+                  focusPanel();
+                }
+              : null
+          }
+          onRetry={() => {
+            retryCards();
+            focusPanel();
+          }}
+        />
+      )}
+    </BoardPanel>
   );
 }
 

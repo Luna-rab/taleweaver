@@ -48,8 +48,8 @@ import {
 } from "@/features/canvas/appearance/card-tile";
 import { DEFAULT_MIN_SIZE } from "@/features/canvas/appearance/panel-box";
 import { AddCardFilterPanel } from "@/features/canvas/components/add-card-filter-panel";
+import { BoardPanel } from "@/features/canvas/components/board-panel";
 import { CarriedCardCursor } from "@/features/canvas/components/carried-card-cursor";
-import { FloatingPanel } from "@/features/canvas/components/floating-panel";
 import { usePlaceCard } from "@/features/canvas/use-card-placement";
 import { useCarryCard } from "@/features/canvas/use-carry-card";
 import { useSavedCardSort, useSavedPanelOpen, useSavedTileSize } from "@/features/canvas/use-panel";
@@ -67,6 +67,7 @@ import {
   useCardSearchFilter,
   useCardSearchResult,
 } from "@/features/catalog/use-card-search";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { CARD_SORTS, type CardSort, PHRASE_LENGTH } from "@/infrastructure/http/card-filter";
 import type { Card } from "@/infrastructure/http/catalog";
 import { useMeasured } from "@/lib/use-measured";
@@ -119,12 +120,19 @@ function useColumns(results: RefObject<HTMLElement | null>, tileSize: TileSize) 
  * スクロールの位置は残らず、先頭からになる。
  */
 export function AddCardPanel() {
+  const { t } = useTranslation();
   const placeCard = usePlaceCard();
+  const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useSavedCardSort();
   const [open, setOpen] = useSavedPanelOpen(PANEL_ID, true);
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
-  const focusInput = () => input.current!.focus({ preventScroll: true });
+  const isMobile = useIsMobile();
+  /**
+   * フォーカスを検索欄に移す。指で使う端末では、画面のキーボードが出て結果を隠さないよう、シートに移す。
+   * シートは遅れて描かれるので、開いた直後はまだない。そのときは PanelSheet の initialFocus が移す。
+   */
+  const focusInput = () => (isMobile ? panel : input).current?.focus({ preventScroll: true });
   return (
     <CardSearch
       limit={24}
@@ -141,49 +149,65 @@ export function AddCardPanel() {
           }}
         />
       )}
-      {open && (
-        <SearchPanel
-          input={input}
-          focusInput={focusInput}
-          sort={sort}
-          onSortChange={setSort}
-          filterOpen={filterOpen}
-          onFilterOpenChange={setFilterOpen}
-          onClose={() => setOpen(false)}
-        />
-      )}
-      {/* 「カードを追加」を閉じている間は一緒に消し、開き直すと戻す */}
-      {open && filterOpen && (
-        <AddCardFilterPanel
-          id={FILTER_PANEL_ID}
-          defaultBox={FILTER_BOX}
-          onClose={() => {
-            setFilterOpen(false);
-            focusInput();
-          }}
-        />
-      )}
+      <BoardPanel
+        open={open}
+        id={PANEL_ID}
+        label={t("cardSearch.addCard")}
+        role="search"
+        defaultBox={PANEL_BOX}
+        minSize={PANEL_MIN_SIZE}
+        panel={panel}
+        closeLabel={t("cardSearch.close")}
+        onClose={() => setOpen(false)}
+      >
+        <SearchAutocomplete>
+          <SearchPanel
+            panel={panel}
+            input={input}
+            focusInput={focusInput}
+            sort={sort}
+            onSortChange={setSort}
+            filterOpen={filterOpen}
+            onFilterOpenChange={setFilterOpen}
+          />
+        </SearchAutocomplete>
+      </BoardPanel>
+      <AddCardFilterPanel
+        // 「カードを追加」を閉じている間は一緒に閉じ、開き直すと戻す
+        open={open && filterOpen}
+        id={FILTER_PANEL_ID}
+        defaultBox={FILTER_BOX}
+        onClose={() => {
+          setFilterOpen(false);
+          focusInput();
+        }}
+      />
     </CardSearch>
   );
 }
 
-/** 検索欄と結果のパネル。CardSearch の中に、開いている間だけ置く。 */
+/**
+ * 「カードを追加」のパネルの中身。検索欄と、枚数・並び順・タイルの大きさの行と、その下でスクロールするタイル。
+ * BoardPanel の中に置く。列の数は描いた要素を測って決めるが、BoardPanel は中身を開いている間しか描かず、
+ * シートでは遅れて描くので、BoardPanel の外では測れない。
+ */
 function SearchPanel({
+  panel,
   input,
   focusInput,
   sort,
   onSortChange,
   filterOpen,
   onFilterOpenChange,
-  onClose,
 }: {
+  panel: RefObject<HTMLDivElement | null>;
   input: RefObject<HTMLInputElement | null>;
+  /** フォーカスを検索欄（指で使う端末ではシート）に移す。 */
   focusInput: () => void;
   sort: CardSort;
   onSortChange: (sort: CardSort) => void;
   filterOpen: boolean;
   onFilterOpenChange: (open: boolean) => void;
-  onClose: () => void;
 }) {
   const { t } = useTranslation();
   const carry = useCarryCard();
@@ -192,166 +216,152 @@ function SearchPanel({
   const [smoothScroll, setSmoothScroll] = useState(false);
   // 検索欄で Enter を押している間は true。選んでいるタイルを押し込んだ形にする
   const [enterHeld, setEnterHeld] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const [tileSize, setTileSize] = useSavedTileSize();
   const columns = useColumns(results, tileSize);
   const retryCatalog = useRetryCatalog();
   return (
     <>
-      <SearchAutocomplete>
-        <FloatingPanel
-          id={PANEL_ID}
-          label={t("cardSearch.addCard")}
-          role="search"
-          defaultBox={PANEL_BOX}
-          minSize={PANEL_MIN_SIZE}
-          panel={panel}
-          closeLabel={t("cardSearch.close")}
-          onClose={onClose}
-        >
-          <div className="flex shrink-0 flex-col gap-2 p-3 pb-2">
-            <InputGroup className="h-9">
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <Autocomplete.Input
-                ref={input}
-                render={<InputGroupInput />}
-                aria-label={t("cardSearch.name")}
-                placeholder={t("cardSearch.name")}
-                maxLength={PHRASE_LENGTH}
-                onKeyDown={(event) => {
-                  setSmoothScroll(!event.repeat);
-                  if (event.key !== "Enter") return;
-                  setEnterHeld(true);
-                  // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
-                  if (event.repeat) event.preventBaseUIHandler();
-                }}
-                onKeyUp={(event) => {
-                  if (event.key === "Enter") setEnterHeld(false);
-                }}
-                // 押したまま検索欄の外へ移ると keyup が届かない
-                onBlur={() => setEnterHeld(false)}
-              />
-              <InputGroupAddon align="inline-end">
-                <Autocomplete.Clear
-                  aria-label={t("cardSearch.clearName")}
-                  render={<InputGroupButton size="icon-xs" />}
-                >
-                  <XIcon />
-                </Autocomplete.Clear>
-                <FilterButton open={filterOpen} onClick={() => onFilterOpenChange(!filterOpen)} />
-              </InputGroupAddon>
-            </InputGroup>
-            {!filterOpen && (
-              <SearchFilterChips
-                className="flex flex-wrap gap-1"
-                // × を押すとチップが消え、フォーカスが body に落ちる。そのまま打った Backspace で、
-                // キャンバスで選んでいるカードが消えないよう、検索欄に移す
-                onClick={focusInput}
-              >
-                {(chip) => (
-                  <Badge
-                    key={chip.field}
-                    variant="secondary"
-                    className="h-6 max-w-full gap-0.5 rounded-lg bg-muted pr-0.5"
-                  >
-                    <span className="truncate">
-                      {chip.label}: {chip.text}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t("cardFilter.remove", { field: chip.label })}
-                      className="size-5 rounded-full"
-                      onClick={chip.remove}
-                    >
-                      <XIcon className="size-3" />
-                    </Button>
-                  </Badge>
-                )}
-              </SearchFilterChips>
-            )}
-          </div>
-          <div
-            data-enter-held={enterHeld || undefined}
-            ref={results}
-            className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground"
+      <div className="flex shrink-0 flex-col gap-2 p-3 pb-2">
+        <InputGroup className="h-9">
+          <InputGroupAddon>
+            <SearchIcon />
+          </InputGroupAddon>
+          <Autocomplete.Input
+            ref={input}
+            render={<InputGroupInput />}
+            aria-label={t("cardSearch.name")}
+            placeholder={t("cardSearch.name")}
+            maxLength={PHRASE_LENGTH}
+            onKeyDown={(event) => {
+              setSmoothScroll(!event.repeat);
+              if (event.key !== "Enter") return;
+              setEnterHeld(true);
+              // 長押しで繰り返される Enter は Base UI に渡さず、同じカードを何枚も置かないようにする
+              if (event.repeat) event.preventBaseUIHandler();
+            }}
+            onKeyUp={(event) => {
+              if (event.key === "Enter") setEnterHeld(false);
+            }}
+            // 押したまま検索欄の外へ移ると keyup が届かない
+            onBlur={() => setEnterHeld(false)}
+          />
+          <InputGroupAddon align="inline-end">
+            <Autocomplete.Clear
+              aria-label={t("cardSearch.clearName")}
+              render={<InputGroupButton size="icon-xs" />}
+            >
+              <XIcon />
+            </Autocomplete.Clear>
+            <FilterButton open={filterOpen} onClick={() => onFilterOpenChange(!filterOpen)} />
+          </InputGroupAddon>
+        </InputGroup>
+        {!filterOpen && (
+          <SearchFilterChips
+            className="flex flex-wrap gap-1"
+            // × を押すとチップが消え、フォーカスが body に落ちる。そのまま打った Backspace で、
+            // キャンバスで選んでいるカードが消えないよう、パネルの中に移す
+            onClick={focusInput}
           >
-            {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
-            <ErrorBoundary
-              onReset={() => {
-                retryCatalog();
-                // 押したボタンが消え、フォーカスが body に落ちるため
+            {(chip) => (
+              <Badge
+                key={chip.field}
+                variant="secondary"
+                className="h-6 max-w-full gap-0.5 rounded-lg bg-muted pr-0.5"
+              >
+                <span className="truncate">
+                  {chip.label}: {chip.text}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("cardFilter.remove", { field: chip.label })}
+                  className="size-5 rounded-full"
+                  onClick={chip.remove}
+                >
+                  <XIcon className="size-3" />
+                </Button>
+              </Badge>
+            )}
+          </SearchFilterChips>
+        )}
+      </div>
+      <div
+        data-enter-held={enterHeld || undefined}
+        ref={results}
+        className="flex min-h-0 flex-1 flex-col text-sm text-muted-foreground"
+      >
+        {/* 読めなかったときに、検索欄とキャンバスまでエラーの表示に替えないよう、ここで受ける */}
+        <ErrorBoundary
+          onReset={() => {
+            retryCatalog();
+            // 押したボタンが消え、フォーカスが body に落ちるため
+            focusInput();
+          }}
+          FallbackComponent={CardSearchError}
+        >
+          <div className="flex shrink-0 items-center px-3">
+            <Suspense fallback={<Skeleton className="h-4 w-16" />}>
+              <CardSearchTotal className="text-xs" />
+            </Suspense>
+            <SortMenu sort={sort} onChange={onSortChange} input={input} />
+            <TileSizeToggle
+              size={tileSize}
+              onChange={(size) => {
+                setTileSize(size);
+                // 続けて矢印キーでカードを選べるようにする
                 focusInput();
               }}
-              FallbackComponent={CardSearchError}
-            >
-              <div className="flex shrink-0 items-center px-3">
-                <Suspense fallback={<Skeleton className="h-4 w-16" />}>
-                  <CardSearchTotal className="text-xs" />
-                </Suspense>
-                <SortMenu sort={sort} onChange={onSortChange} input={input} />
-                <TileSizeToggle
-                  size={tileSize}
-                  onChange={(size) => {
-                    setTileSize(size);
-                    // 続けて矢印キーでカードを選べるようにする
-                    focusInput();
-                  }}
-                />
-              </div>
-              <ScrollArea
-                // 矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
-                // スクロールする要素の scroll-behavior: smooth でなめらかになる。
-                // smooth にするのはキーで動かしている間だけにする。scroll-behavior は scrollTop への代入にもかかり、
-                // Base UI のスクロールバーはドラッグ中に scrollTop へ代入し続けるので、つまみがポインターに追いつかなくなる。
-                // 長押しの間も smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
-                // スクロールが追いつかず、タイルが見えている範囲の外にはみ出すため。
-                // shadcn の ScrollArea はスクロールする要素に className を渡せないので、直接の子に当てる（*:）。
-                // 子孫すべてに当てる **: にすると、切り替えるたびに全部のタイルのスタイルを計算し直し、枚数が多いと止まる
-                data-smooth-scroll={smoothScroll || undefined}
-                // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
-                onPointerDownCapture={() => {
-                  setSmoothScroll(false);
-                  // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る
-                  focusInput();
-                }}
-                // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
-                onMouseDown={(event) => event.preventDefault()}
-                className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:mask-t-from-[calc(100%-0.75rem)] motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
-              >
-                <div className="flex flex-col gap-2 p-3">
-                  <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>
-                    <CardSearchEmpty>
-                      <StatusMessage
-                        icon={SearchXIcon}
-                        title={t("cardSearch.noResults.title")}
-                        description={t("cardSearch.noResults.description")}
-                        variant="panel"
-                      />
-                    </CardSearchEmpty>
-                    <Tiles
-                      columns={columns}
-                      size={tileSize}
-                      // 「大」のタイルは、大きな画像がなくても文が読める。
-                      // カードをドラッグしている間に出すと、キャンバスに置く位置を隠す
-                      previewable={tileSize !== "large" && carry.carrying === null}
-                      onCarryStart={carry.start}
-                      panel={panel}
-                    />
-                    {/* 目印は続きがある間ずっと置くので、読み込み中の表示は読み足している間だけ見せる */}
-                    <CardSearchMore className="py-2 text-center not-data-loading:invisible">
-                      <Loading />
-                    </CardSearchMore>
-                  </Suspense>
-                </div>
-              </ScrollArea>
-            </ErrorBoundary>
+            />
           </div>
-        </FloatingPanel>
-      </SearchAutocomplete>
+          <ScrollArea
+            // 矢印キーで選んだときのスクロールは、Base UI が behavior を指定せずに scrollIntoView を呼ぶので、
+            // スクロールする要素の scroll-behavior: smooth でなめらかになる。
+            // smooth にするのはキーで動かしている間だけにする。scroll-behavior は scrollTop への代入にもかかり、
+            // Base UI のスクロールバーはドラッグ中に scrollTop へ代入し続けるので、つまみがポインターに追いつかなくなる。
+            // 長押しの間も smooth を切る。キーが繰り返されるたびに動きが始め直しになり、選んでいるタイルに
+            // スクロールが追いつかず、タイルが見えている範囲の外にはみ出すため。
+            // shadcn の ScrollArea はスクロールする要素に className を渡せないので、直接の子に当てる（*:）。
+            // 子孫すべてに当てる **: にすると、切り替えるたびに全部のタイルのスタイルを計算し直し、枚数が多いと止まる
+            data-smooth-scroll={smoothScroll || undefined}
+            // スクロールバーは押したイベントを親へ伝えないので、捕捉のうちに受ける
+            onPointerDownCapture={() => {
+              setSmoothScroll(false);
+              // タイルとスクロールバーはフォーカスを取らないので、キャンバスを押した後に押すと、フォーカスがキャンバスに残る
+              focusInput();
+            }}
+            // タイルの間を押すと、ブラウザが mousedown でフォーカスを一覧（tabindex="-1"）へ移し、検索欄から外れるので止める
+            onMouseDown={(event) => event.preventDefault()}
+            className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:mask-t-from-[calc(100%-0.75rem)] motion-safe:data-smooth-scroll:*:data-[slot=scroll-area-viewport]:scroll-smooth"
+          >
+            <div className="flex flex-col gap-2 p-3">
+              <Suspense fallback={<TilesSkeleton columns={columns} size={tileSize} />}>
+                <CardSearchEmpty>
+                  <StatusMessage
+                    icon={SearchXIcon}
+                    title={t("cardSearch.noResults.title")}
+                    description={t("cardSearch.noResults.description")}
+                    variant="panel"
+                  />
+                </CardSearchEmpty>
+                <Tiles
+                  columns={columns}
+                  size={tileSize}
+                  // 「大」のタイルは、大きな画像がなくても文が読める。
+                  // カードをドラッグしている間に出すと、キャンバスに置く位置を隠す
+                  previewable={tileSize !== "large" && carry.carrying === null}
+                  onCarryStart={carry.start}
+                  panel={panel}
+                />
+                {/* 目印は続きがある間ずっと置くので、読み込み中の表示は読み足している間だけ見せる */}
+                <CardSearchMore className="py-2 text-center not-data-loading:invisible">
+                  <Loading />
+                </CardSearchMore>
+              </Suspense>
+            </div>
+          </ScrollArea>
+        </ErrorBoundary>
+      </div>
       {carry.carrying !== null && <CarriedCardCursor carrying={carry.carrying} />}
     </>
   );
@@ -384,6 +394,8 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
             SCREEN_OPENER,
             // ボードでいちばん使う操作なので、ほかの道具より大きくする
             "right-4 bottom-4 size-13",
+            // 指で使う端末では、段を開いたペンのトレイ（下から 96px まで）の上に置く
+            "pointer-coarse:bottom-26",
           )}
           onClick={onClick}
         >
@@ -517,10 +529,10 @@ function SortMenu({
 }: {
   sort: CardSort;
   onChange: (sort: CardSort) => void;
-  /** 閉じたときにフォーカスを移す検索欄。続けて矢印キーでカードを選べるようにする。 */
   input: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const { sortedByMatch } = useCardSearchFilter();
   const label = sortedByMatch ? t("cardSearch.sortByMatch") : t(`cardSearch.sorts.${sort}`);
   return (
@@ -535,7 +547,9 @@ function SortMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        finalFocus={input}
+        // 閉じたら検索欄に移し、続けて矢印キーでカードを選べるようにする。
+        // 指で使う端末では、画面のキーボードが出ないよう、開いたボタンに戻す（true）
+        finalFocus={isMobile || input}
         // body に描くので、パネルの中身と同じ明るさにする
         className="light w-auto"
       >

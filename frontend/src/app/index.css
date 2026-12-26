@@ -8,6 +8,13 @@
 @custom-variant dark (&:is(.dark *:not(.light, .light *)));
 
 /*
+ * md: を、画面の幅ではなく「主に指で使う端末ではない」にする。shadcn の部品は md: を useIsMobile（hooks/use-mobile.ts）の逆の
+ * 意味で使うので、同じ条件にしないと、細くしたパソコンのウィンドウで一覧が消え、横に持ったスマホで欄の字が 16px より小さくなる
+ * （iPhone はそういう欄にフォーカスすると画面を拡大する）。max-md: は幅のままなので使わず、pointer-coarse: を使う。
+ */
+@custom-variant md (@media not (pointer: coarse));
+
+/*
  * ボードから浮いているものの、ガラスの面。Apple の Liquid Glass の指針の regular に合わせる。.light と一緒に使う。
  * https://developer.apple.com/design/human-interface-guidelines/materials
  * - ガラスは操作の層だけに使い、カードなどボードの中身には使わない。ガラスの上にガラスを重ねない

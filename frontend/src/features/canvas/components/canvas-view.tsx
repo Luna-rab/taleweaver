@@ -1,7 +1,6 @@
 import {
   Background,
   Controls,
-  ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
@@ -14,18 +13,20 @@ import { useTranslation } from "react-i18next";
 
 import "@xyflow/react/dist/style.css";
 
+import { PatchedReactFlow as ReactFlow } from "@/components/patched-react-flow";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
 import type { CardPrint } from "@/domain/value-objects/card-print";
 import { CANVAS_DOTS } from "@/features/canvas/appearance/canvas-dots";
-import { clearCenterX } from "@/features/canvas/appearance/clear-center";
+import { clearCenterX, clearCenterY } from "@/features/canvas/appearance/clear-center";
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
-import { MarkerFilter } from "@/features/canvas/components/marker-filter";
+import { HistoryButtons } from "@/features/canvas/components/history-buttons";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
+import { SelectionToolbar } from "@/features/canvas/components/menus/selection-toolbar";
 import { CardNode } from "@/features/canvas/components/nodes/card-node";
 import { FrameNode } from "@/features/canvas/components/nodes/frame-node";
 import { StrokeHaloNode } from "@/features/canvas/components/nodes/stroke-halo-node";
@@ -51,6 +52,7 @@ import { LockedContext } from "@/features/canvas/use-locked";
 import { useObjectFlowNodes } from "@/features/canvas/use-object-flow-nodes";
 import { openPanelRects } from "@/features/canvas/use-panel";
 import { TextEditingContext } from "@/features/canvas/use-text-editing";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /** 描くものの kind ごとに描くコンポーネントと、線の縁。 */
 const nodeTypes = {
@@ -79,9 +81,9 @@ const FLOW = {
   textCursor: String.raw`[&_.react-flow\_\_pane]:cursor-text!`,
   // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
   // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
-  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。左下の帰属表示は目立たせず、
-  // ボードの角の丸みに切られないよう内側へ寄せる
-  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:ml-3 [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
+  // 囲んで選ぶ枠は、選んだものの線と同じ青にする。帰属表示は目立たせず、
+  // ボードの角の丸みに切られないよう内側へ寄せる。指で使う端末では、下の端をペンのトレイが占めるので右上に移す
+  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:mx-3 [&_.react-flow\_\_attribution]:mt-1 [&_.react-flow\_\_attribution]:pointer-coarse:inset-[0_0_auto_auto] [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
   controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-8 [&_.react-flow\_\_controls-button]:rounded-full [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button]:transition-colors [&_.react-flow\_\_controls-button:hover]:bg-muted`,
 };
 
@@ -130,11 +132,11 @@ function Flow({
   // presence をまるごと関数に閉じ込めない。ほかの人が動くたびに presence は作り直されるので、
   // onSelectionChange が作り直され、React Flow が同じ選択を送り直すため
   presence: { others, cursors, setCursor, setSelection, setDragging, setEditing },
-  undo,
-  redo,
+  history,
   onOpenCard,
 }: OpenedCanvas & { onOpenCard: OnOpenCard }) {
   const { t } = useTranslation();
+  const isMobile = useIsMobile();
   const flowPoint = useFlowPoint();
   const { getZoom } = useReactFlow();
   const pane = useRef<HTMLDivElement>(null);
@@ -177,7 +179,13 @@ function Flow({
         setDragging([]);
       },
     });
-  const { copy, paste } = useCanvasClipboard({ canvas, selected, edit, select, shortcuts });
+  const { copy, paste, duplicate } = useCanvasClipboard({
+    canvas,
+    selected,
+    edit,
+    select,
+    shortcuts,
+  });
 
   // mod は Mac では ⌘、それ以外では Ctrl。文字を打つ欄では動かず、欄の文字を選ぶ既定の動きに任せる
   useHotkeys("mod+a", () => select(allObjects(canvas).map((o) => o.id)), shortcuts);
@@ -192,10 +200,11 @@ function Flow({
     edit.addFrame(flowPoint(pointer), t("frame.defaultName"));
     setTool("select");
   };
-  useHotkeys("mod+z", undo, shortcuts);
-  useHotkeys("mod+shift+z", redo, shortcuts);
+  useHotkeys("mod+z", history.undo, shortcuts);
+  useHotkeys("mod+shift+z", history.redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
-  useHotkeys("delete, backspace", () => edit.remove(selected), shortcuts);
+  const removeSelected = () => edit.remove(selected);
+  useHotkeys("delete, backspace", removeSelected, shortcuts);
 
   /**
    * 枠を選ぶ。枠は囲んで選ばないよう selectable を外しているので、名前の札を押したときにここで選ぶ。
@@ -206,6 +215,9 @@ function Flow({
     const wasSelected = rest.length < selected.length;
     select(shift ? [...rest, ...(wasSelected ? [] : [id])] : [id]);
   };
+
+  const openCard = ({ cardId, editionId, side }: ViewedCard) =>
+    onOpenCard({ cardId, editionId, side });
 
   const [menuOpen, setMenuOpen] = useState(false);
   // 開いているメニューの対象。閉じても残し、閉じる間の動きのあいだ中身が消えないようにする
@@ -224,11 +236,12 @@ function Flow({
     // 開いているパネルに隠れていない範囲の中央に、カードの中心が来るように置く
     place: (print) => {
       const rect = pane.current!.getBoundingClientRect();
+      const panels = openPanelRects();
       edit.addCard(
         print,
         flowPoint({
-          clientX: clearCenterX(rect, openPanelRects()),
-          clientY: rect.top + rect.height / 2,
+          clientX: clearCenterX(rect, panels),
+          clientY: clearCenterY(rect, panels),
         }),
       );
     },
@@ -270,7 +283,6 @@ function Flow({
         onPointerMove={(event) => setCursor(flowPoint(event))}
         onPointerLeave={() => setCursor(null)}
       >
-        <MarkerFilter />
         <CanvasEditContext value={edit}>
           <LockedContext value={locked}>
             <TextEditingContext
@@ -292,10 +304,7 @@ function Flow({
                 onNodeDragStop={(event, _node, dragged) => onDragStop(event, dragged)}
                 onNodeDoubleClick={(_, node) => {
                   if (node.type === "text") setEditingText(node.data.id);
-                  if (node.type === "card") {
-                    const { cardId, editionId, side } = node.data;
-                    onOpenCard({ cardId, editionId, side });
-                  }
+                  if (node.type === "card") openCard(node.data);
                 }}
                 onNodeClick={(event, node) => {
                   if (node.type === "frame") selectFrame(node.data.id, event.shiftKey);
@@ -342,16 +351,32 @@ function Flow({
                 attributionPosition="bottom-left"
               >
                 <Background {...CANVAS_DOTS} />
-                {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる */}
-                <Controls
-                  className={cn(
-                    SCREEN_CONTROL,
-                    "m-4 gap-0.5 rounded-[1.25rem] p-1",
-                    FLOW.controlButtons,
-                    "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
-                  )}
-                />
+                {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる。指で使う端末では、ピンチで足りるので出さない */}
+                {isMobile ? (
+                  <HistoryButtons history={history} />
+                ) : (
+                  <Controls
+                    className={cn(
+                      SCREEN_CONTROL,
+                      "m-4 gap-0.5 rounded-[1.25rem] p-1",
+                      FLOW.controlButtons,
+                      "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
+                    )}
+                  />
+                )}
                 <RemoteCursors cursors={cursors} />
+                {/* 動かしている間と、テキストを打つか幅を変えている間は、手元を隠さないよう出さない */}
+                {isMobile &&
+                  selected.length > 0 &&
+                  touchingText === null &&
+                  !nodes.some((n) => n.dragging) && (
+                    <SelectionToolbar
+                      selected={selected}
+                      onOpenCard={openCard}
+                      onDuplicate={duplicate}
+                      onRemove={removeSelected}
+                    />
+                  )}
                 {(tool === "pen" || tool === "eraser") && (
                   <DrawingInput
                     pane={pane}
@@ -407,9 +432,7 @@ function Flow({
       {(() => {
         switch (menuTarget.kind) {
           case "object":
-            return (
-              <ObjectMenu onCopy={() => copy(selected)} onRemove={() => edit.remove(selected)} />
-            );
+            return <ObjectMenu onCopy={copy} onRemove={removeSelected} />;
           case "pane":
             // メニューから貼り付けたときは、貼り付けるものの左上を右クリックした位置に合わせる
             return <PaneMenu onPaste={() => void paste(menuTarget.at)} />;

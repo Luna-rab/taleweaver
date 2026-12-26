@@ -390,6 +390,7 @@ export function CanvasListSkeleton() {
 /**
  * サイドバーを閉じている間、キャンバスの左上に出す、サイドバーを開くボタン。キャンバスの上に重ねて置く。
  * 開閉のボタンはサイドバーの中にあり、閉じると見えなくなるため。
+ * 位置か大きさを変えたら、指で使う端末で右隣に並べるボタン（canvas の history-buttons.tsx）の余白も直す。
  */
 
 export function CanvasListOpener() {

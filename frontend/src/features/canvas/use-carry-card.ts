@@ -33,6 +33,8 @@ export function useCarryCard() {
 
   const start = (print: CardPrint, down: PointerEvent) => {
     if (!down.isPrimary || down.button !== 0) return;
+    // 指で動かしたら、一覧のスクロールにする。指で置くときは、タップして中央に置く
+    if (down.pointerType === "touch") return;
     abandon.current?.();
     phase.current = "pressed";
     const listening = new AbortController();
@@ -88,7 +90,7 @@ export function useCarryCard() {
     const options = { signal: listening.signal };
     window.addEventListener("pointermove", onMove, options);
     window.addEventListener("pointerup", onUp, options);
-    // ブラウザがポインターを取り上げたとき（指でスクロールを始めたときなど）は、離したことも届かない
+    // ブラウザがポインターを取り上げたとき（ペンでスクロールを始めたときなど）は、離したことも届かない
     window.addEventListener(
       "pointercancel",
       (event) => ours(event) && abandon.current?.(),

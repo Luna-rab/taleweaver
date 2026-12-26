@@ -56,7 +56,7 @@ function BoardScreen({ id: boardId }: { id: BoardId }) {
       </CanvasListSidebar>
       <CardPlacementProvider>
         {/* ボードを、暗い地に置いた 1 枚の板に見せる。左の一覧を開いている間は、一覧の右の余白があるので空けない */}
-        <FloatingPanelArea className="mr-2 mb-2 ml-2 min-w-0 flex-1 md:peer-data-[state=expanded]:ml-0">
+        <FloatingPanelArea className="mr-2 mb-2 ml-2 min-w-0 flex-1 peer-data-[state=expanded]:ml-0">
           <div className="light absolute inset-0 overflow-hidden rounded-xl bg-canvas text-foreground">
             <Suspense fallback={<CanvasLoading />}>
               <BoardCanvas key={boardId} id={boardId} onOpenCard={details.open} />
