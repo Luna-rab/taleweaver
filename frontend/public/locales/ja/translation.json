@@ -76,6 +76,8 @@
     "fitView": "全体を表示",
     "toggleInteractivity": "操作できるかを切り替える",
     "guest": "ゲスト {{number}}",
+    "undo": "元に戻す",
+    "redo": "やり直す",
     "selectionToolbar": "選んでいるものの操作",
     "cardDetails": "詳細",
     "duplicate": "コピー",

@@ -77,6 +77,8 @@
     "fitView": "Fit to screen",
     "toggleInteractivity": "Toggle interactivity",
     "guest": "Guest {{number}}",
+    "undo": "Undo",
+    "redo": "Redo",
     "selectionToolbar": "Selection actions",
     "cardDetails": "Details",
     "duplicate": "Copy",

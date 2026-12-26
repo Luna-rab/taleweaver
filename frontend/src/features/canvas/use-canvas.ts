@@ -27,6 +27,7 @@ import { draggedBy, lockedBy } from "@/features/canvas/domain/presence";
 import type { RawCanvas, RawCanvasObject } from "@/features/canvas/domain/raw/raw-canvas";
 import type { InputPoint } from "@/features/canvas/domain/stroke";
 import type { TextSettings } from "@/features/canvas/domain/text-settings";
+import { useCanvasHistory } from "@/features/canvas/use-canvas-history";
 import { cachedCardCatalog, cardIdsOf, useCardCatalog } from "@/features/canvas/use-card-catalog";
 import { usePresence } from "@/features/canvas/use-presence";
 import { loadCards } from "@/features/catalog/use-card";
@@ -57,6 +58,7 @@ export function useCanvas(canvasId: CanvasId) {
   const client = useQueryClient();
   // 同期し終えるまではキャンバスを描かないので、ほかの人の状態もそれまで配らない
   const presence = usePresence(opened?.awareness ?? null);
+  const canvasHistory = useCanvasHistory(opened?.history ?? null);
   const { canvas, catalog } = useInterpretedCanvas(opened?.raw ?? null);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export function useCanvas(canvasId: CanvasId) {
   }, [canvasId, client]);
 
   if (opened === null || canvas === null) return null;
-  const { doc, history, raw } = opened;
+  const { doc, raw } = opened;
   const dispatch = (command: Command): void => {
     // 自動で並べる枠の並びはカードの情報で決まるので、書く直前のドキュメントのカードを全部読み終えてから決める。
     // 届いたばかりでまだ読んでいないカードがあれば、読み終えてから決め直す。待たずにカタログにないカードと
@@ -154,8 +156,7 @@ export function useCanvas(canvasId: CanvasId) {
         dispatch({ kind: "edit-text", ids: ids(texts), settings }),
     },
     presence,
-    undo: () => history.undo(),
-    redo: () => history.redo(),
+    history: canvasHistory,
   };
 }
 

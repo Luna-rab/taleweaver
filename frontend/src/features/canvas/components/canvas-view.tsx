@@ -23,6 +23,7 @@ import { clearCenterX, clearCenterY } from "@/features/canvas/appearance/clear-c
 import { CanvasConnecting } from "@/features/canvas/components/canvas-loading";
 import { DrawingInput } from "@/features/canvas/components/drawing-input";
 import { DrawingToolbar } from "@/features/canvas/components/drawing-toolbar";
+import { HistoryButtons } from "@/features/canvas/components/history-buttons";
 import { MarkerFilter } from "@/features/canvas/components/marker-filter";
 import { ObjectMenu } from "@/features/canvas/components/menus/object-menu";
 import { PaneMenu } from "@/features/canvas/components/menus/pane-menu";
@@ -132,8 +133,7 @@ function Flow({
   // presence をまるごと関数に閉じ込めない。ほかの人が動くたびに presence は作り直されるので、
   // onSelectionChange が作り直され、React Flow が同じ選択を送り直すため
   presence: { others, cursors, setCursor, setSelection, setDragging, setEditing },
-  undo,
-  redo,
+  history,
   onOpenCard,
 }: OpenedCanvas & { onOpenCard: OnOpenCard }) {
   const { t } = useTranslation();
@@ -201,8 +201,8 @@ function Flow({
     edit.addFrame(flowPoint(pointer), t("frame.defaultName"));
     setTool("select");
   };
-  useHotkeys("mod+z", undo, shortcuts);
-  useHotkeys("mod+shift+z", redo, shortcuts);
+  useHotkeys("mod+z", history.undo, shortcuts);
+  useHotkeys("mod+shift+z", history.redo, shortcuts);
   // Mac のキーボードの delete キーは Backspace として届く
   const removeSelected = () => edit.remove(selected);
   useHotkeys("delete, backspace", removeSelected, shortcuts);
@@ -362,6 +362,7 @@ function Flow({
                     "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
                   )}
                 />
+                {isMobile && <HistoryButtons history={history} />}
                 <RemoteCursors cursors={cursors} />
                 {/* 動かしている間と、テキストを打つか幅を変えている間は、手元を隠さないよう出さない */}
                 {isMobile &&
