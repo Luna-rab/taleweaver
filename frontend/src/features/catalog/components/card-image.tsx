@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CardPrint } from "@/domain/value-objects/card-print";
 import type { CardSide } from "@/domain/value-objects/card-side";
-import { faceOf } from "@/features/catalog/appearance/card-face";
+import { faceOf, imageOf } from "@/features/catalog/appearance/card-face";
 import { useCard } from "@/features/catalog/use-card";
 
 type Props = CardPrint & { side?: CardSide; className?: string };
@@ -30,9 +30,7 @@ function LoadedCardImage({ cardId, editionId, side = "front", className }: Props
   if (card === null) return <div className={box}>{t("cardSearch.missingCard")}</div>;
 
   const name = faceOf(card, side).characteristics.name;
-  // カードを読んだ後の同期で増えたエディションを、ほかの人が置くと、読んである editions には見つからない
-  const edition = card.editions.find((e) => e.id === editionId);
-  const image = (edition?.[side] ?? edition?.front)?.image;
+  const image = imageOf(card, editionId, side);
 
   return image ? (
     <img src={image.path} alt={name} draggable={false} className={cn("object-cover", className)} />

@@ -6,6 +6,7 @@ import {
   BoardListSkeleton,
   CreateBoardButton,
 } from "@/features/board/components/board-list";
+import { CanvasThumbnail } from "@/features/canvas/components/canvas-thumbnail";
 
 export function BoardsPage() {
   const { t } = useTranslation();
@@ -16,7 +17,10 @@ export function BoardsPage() {
         <CreateBoardButton />
       </div>
       <Suspense fallback={<BoardListSkeleton />}>
-        <BoardList />
+        <BoardList>
+          {/* ボードは必ず 1 つ以上のキャンバスを持つ（backend の Board 集約） */}
+          {(board) => <CanvasThumbnail canvasId={board.canvases[0]!.id} />}
+        </BoardList>
       </Suspense>
     </div>
   );

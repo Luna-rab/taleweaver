@@ -1,9 +1,17 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
-import { useRetryCards, useRetryCatalog } from "@/features/catalog/use-card";
+import { CardId } from "@/domain/value-objects/card-id";
+import {
+  loadCardsForDecoration,
+  useRetryCards,
+  useRetryCatalog,
+} from "@/features/catalog/use-card";
+import { fetchCard } from "@/infrastructure/http/catalog";
+
+vi.mock("@/infrastructure/http/catalog");
 
 const shown = ["catalog", "card", "shown"];
 const failed = ["catalog", "card", "failed"];
@@ -36,3 +44,18 @@ test.each([
     expect(client.getQueryState(failed)).toBeUndefined();
   },
 );
+
+test("loadCardsForDecoration は、後から失敗したカードも含めて、失敗をキャッシュに残さない", async () => {
+  vi.mocked(fetchCard).mockImplementation(async (id) => {
+    if (id === "later") await new Promise((resolve) => setTimeout(resolve, 20));
+    return failToRead();
+  });
+  const client = createQueryClient();
+
+  await expect(loadCardsForDecoration(client, [CardId("first"), CardId("later")])).rejects.toThrow(
+    "通信の失敗",
+  );
+  expect(client.getQueryCache().getAll()).toHaveLength(1);
+
+  await vi.waitFor(() => expect(client.getQueryCache().getAll()).toEqual([]));
+});

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { EllipsisIcon, PencilIcon, PlusIcon, SquareDashedIcon, Trash2Icon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 
@@ -51,10 +51,16 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4";
 /** 開いた画面のボードと同じ、暗い地に置いた白い板。 */
 const SHEET = "light rounded-xl bg-canvas text-foreground";
 
-const TILE = "flex h-36 flex-col p-4";
+/** 板の上側の、ボードの絵を出すところ。 */
+const PICTURE = "aspect-video border-b p-2";
 
-/** ボードの一覧と、名前を変える・消す操作。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。 */
-export function BoardList() {
+const CAPTION = "flex flex-col gap-1 px-4 pt-2.5 pb-3";
+
+/**
+ * ボードの一覧と、名前を変える・消す操作。読み込み中は描画を止めるので、呼ぶ側が Suspense で囲む。
+ * children は、ボードの絵を描く関数。絵は canvas の feature が描き、board からは import できないので受け取る。
+ */
+export function BoardList({ children }: { children: (board: Board) => ReactNode }) {
   const { t } = useTranslation();
   const [offset, setOffset] = useState(0);
   const page = useBoards({ limit: LIMIT, offset });
@@ -74,7 +80,9 @@ export function BoardList() {
     <div className="flex flex-col gap-6">
       <ul className={GRID}>
         {page.items.map((board) => (
-          <BoardTile key={board.id} board={board} />
+          <BoardTile key={board.id} board={board}>
+            {children(board)}
+          </BoardTile>
         ))}
       </ul>
       {page.total > LIMIT && (
@@ -113,9 +121,12 @@ export function BoardListSkeleton() {
       <ul className={GRID}>
         {/* 名前の長さはボードごとに違うので、板ごとに幅を変える */}
         {["w-36", "w-24", "w-40"].map((width) => (
-          <li key={width} className={cn(SHEET, TILE, "justify-between")}>
-            <Skeleton className={cn("h-5", width)} />
-            <Skeleton className="h-4 w-28" />
+          <li key={width} className={SHEET}>
+            <div className={PICTURE} />
+            <div className={CAPTION}>
+              <Skeleton className={cn("my-0.5 h-5", width)} />
+              <Skeleton className="h-4 w-28" />
+            </div>
           </li>
         ))}
       </ul>
@@ -183,8 +194,8 @@ function CreateBoardForm() {
   );
 }
 
-/** 押すとボードを開き、右クリックか「…」でメニューを開く。 */
-function BoardTile({ board }: { board: Board }) {
+/** 押すとボードを開き、右クリックか「…」でメニューを開く。children はボードの絵。 */
+function BoardTile({ board, children }: { board: Board; children: ReactNode }) {
   const { t } = useTranslation();
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -195,41 +206,44 @@ function BoardTile({ board }: { board: Board }) {
     <li>
       {/* 名前を打っている間は、ブラウザの右クリックのメニューを出す */}
       <ContextMenu disabled={renaming}>
-        <ContextMenuTrigger className={cn(SHEET, TILE, "relative")}>
-          {renaming ? (
-            <NameInput board={board} onDone={() => setRenaming(false)} />
-          ) : (
-            <>
-              <Link
-                to={`/boards/${board.id}`}
-                // 板のどこを押しても開くよう、after を板の全体に広げる
-                className="mr-8 line-clamp-2 text-[15px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-xl after:outline-offset-2 after:outline-selection hover:after:bg-foreground/4 focus-visible:after:outline-3"
-              >
-                {board.name}
-              </Link>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute top-3 right-3 rounded-full text-muted-foreground"
-                      aria-label={t("board.menu", { name: board.name })}
-                    />
-                  }
+        <ContextMenuTrigger className={cn(SHEET, "relative")}>
+          <div className={PICTURE}>{children}</div>
+          <div className={CAPTION}>
+            {renaming ? (
+              <NameInput board={board} onDone={() => setRenaming(false)} />
+            ) : (
+              <>
+                <Link
+                  to={`/boards/${board.id}`}
+                  // 板のどこを押しても開くよう、after を板の全体に広げる
+                  className="mr-7 truncate text-[15px] leading-6 font-semibold tracking-[-0.01em] outline-none after:absolute after:inset-0 after:rounded-xl after:outline-offset-2 after:outline-selection hover:after:bg-foreground/4 focus-visible:after:outline-3"
                 >
-                  <EllipsisIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className={cn(SCREEN_POPUP, "w-auto min-w-44")}>
-                  <BoardMenuItems parts={DROPDOWN_PARTS} {...actions} />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-          <WriteErrorText error={remove.error} />
-          <div className="mt-auto flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-            <span>{t("board.canvases", { count: board.canvases.length })}</span>
-            <span>{t("board.createdAt", { date: new Date(board.createdAt) })}</span>
+                  {board.name}
+                </Link>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="absolute right-3 bottom-8 rounded-full text-muted-foreground"
+                        aria-label={t("board.menu", { name: board.name })}
+                      />
+                    }
+                  >
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className={cn(SCREEN_POPUP, "w-auto min-w-44")}>
+                    <BoardMenuItems parts={DROPDOWN_PARTS} {...actions} />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
+            <WriteErrorText error={remove.error} />
+            <div className="flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+              <span>{t("board.canvases", { count: board.canvases.length })}</span>
+              <span>{t("board.createdAt", { date: new Date(board.createdAt) })}</span>
+            </div>
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className={cn(SCREEN_POPUP, "min-w-44")}>
