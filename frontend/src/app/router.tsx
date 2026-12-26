@@ -1,9 +1,8 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
 
 import { Layout } from "@/app/layout/layout";
 import { BoardPage } from "@/routes/board";
 import { BoardsPage } from "@/routes/boards";
-import { Home } from "@/routes/home";
 import { NotFoundPage } from "@/routes/not-found";
 
 export const routes: RouteObject[] = [
@@ -13,7 +12,7 @@ export const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: <Home />,
+        element: <Navigate replace to="/boards" />,
       },
       {
         path: "boards",

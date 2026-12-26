@@ -27,9 +27,6 @@
       "description": "We can’t reach the server, so please wait a moment and try again"
     }
   },
-  "home": {
-    "start": "Get started"
-  },
   "confirmDelete": {
     "title": "Delete “{{name}}”?"
   },
