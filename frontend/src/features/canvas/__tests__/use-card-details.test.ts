@@ -55,7 +55,7 @@ test("覚えた値が壊れていれば、閉じて始める", () => {
   expect(reload().current.trail).toEqual([]);
 });
 
-test("狭い画面では、覚えた値によらず閉じて始める", () => {
+test("指で使う端末では、覚えた値によらず閉じて始める", () => {
   const before = reload();
   act(() => before.current.open({ ...luBu, side: "front" }));
   setMobile(true);

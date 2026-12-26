@@ -68,7 +68,7 @@ export function useSavedPanelOpen(
 
 /**
  * パネルを開いているかを決める、ブラウザに覚える状態。
- * 狭い画面では、覚えた値によらず closed で始める。パネルがキャンバスをほとんど覆うため。
+ * 指で使う端末では、覚えた値によらず closed で始める。パネルがキャンバスをほとんど覆うため。
  */
 export function useSavedUnlessMobile<T>(closed: T, load: () => T, save: (value: T) => void) {
   const isMobile = useIsMobile();

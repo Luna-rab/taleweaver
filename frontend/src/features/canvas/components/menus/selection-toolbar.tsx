@@ -22,12 +22,16 @@ const TOOLBAR_HEIGHT = 48;
 /** メニューと画面の端の間に空ける幅。 */
 const EDGE_GAP = 8;
 
+/** 画面の下の端から、段を開いたペンのトレイ（drawing-toolbar.tsx。下から 96px まで）の上までに、すき間を足したもの。 */
+const TRAY_CLEARANCE = 104;
+
 /** 枠の札（FrameLabel）が、枠の上の線からはみ出す高さに、すき間を足したもの。札の大きさは拡大しても変わらない。 */
 const FRAME_OFFSET = 44;
 
 /**
- * 狭い画面で、選んでいるもののすぐ上に浮かせるメニュー。右クリックもショートカットも使えない指の操作のために置く。
- * 上に入らなければ下に出す。ReactFlow の子に置く。
+ * 指で使う端末で、選んでいるもののすぐ上に浮かせるメニュー。右クリックもショートカットも使えないので置く。
+ * 上に入らなければ下に出す。横に持ったスマホのように下にも入らなければ、選んだものに重ねてペンのトレイの上に出す。
+ * ReactFlow の子に置く。
  */
 export function SelectionToolbar({
   selected,
@@ -44,6 +48,7 @@ export function SelectionToolbar({
   const { getNodesBounds } = useReactFlow();
   const { x, y, zoom } = useViewport();
   const paneWidth = useViewportStore(({ width }) => width);
+  const paneHeight = useViewportStore(({ height }) => height);
   const controlScale = useCardControlScale();
   const ids = selected.map((o) => o.id);
   // id のまま getNodesBounds に渡すと、React Flow の中の位置が後から変わっても計算し直されない
@@ -53,6 +58,9 @@ export function SelectionToolbar({
     ? FRAME_OFFSET
     : 8 + 16 * controlScale * zoom;
   const above = bounds.y * zoom + y >= offset + TOOLBAR_HEIGHT + EDGE_GAP;
+  const bottomIfBelow = (bounds.y + bounds.height) * zoom + y + offset + TOOLBAR_HEIGHT;
+  // 下に出すメニューを、トレイの上に収まるまで上へ戻す量
+  const shiftY = above ? 0 : Math.min(0, paneHeight - TRAY_CLEARANCE - bottomIfBelow);
   // 選んだものの左右の真ん中。NodeToolbar はここにメニューの真ん中をそろえる
   const center = (bounds.x + bounds.width / 2) * zoom + x;
   const [first] = selected;
@@ -62,10 +70,10 @@ export function SelectionToolbar({
       isVisible
       position={above ? Position.Top : Position.Bottom}
       offset={offset}
-      // 画面の左右の端に収まるよう、はみ出す分だけ戻す。50% はメニューの幅の半分。
+      // 画面の左右の端とトレイの上に収まるよう、はみ出す分だけ戻す。50% はメニューの幅の半分。
       // NodeToolbar は位置を transform で決めるので、別に掛かる translate を使う
       style={{
-        translate: `clamp(${EDGE_GAP - center}px + 50%, 0px, ${paneWidth - EDGE_GAP - center}px - 50%)`,
+        translate: `clamp(${EDGE_GAP - center}px + 50%, 0px, ${paneWidth - EDGE_GAP - center}px - 50%) ${shiftY}px`,
       }}
       role="toolbar"
       aria-label={t("canvas.selectionToolbar")}

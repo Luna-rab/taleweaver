@@ -5,7 +5,7 @@ import { PanelSheet } from "@/features/canvas/components/panel-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 /**
- * ボードに重ねるパネル。広い画面では動かせるパネルを浮かせ、狭い画面では動かす余地がないので下からシートを出す。
+ * ボードに重ねるパネル。パソコンでは動かせるパネルを浮かせ、指で使う端末では下からシートを出す。
  * 閉じている間も置いておき、open で開閉する。中身（children）は、開いている間だけ描く。
  * id・role・defaultBox・minSize は、浮かせるときだけ使う。
  */

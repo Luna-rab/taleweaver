@@ -1,16 +1,19 @@
 import { useSyncExternalStore } from "react";
 
-const MOBILE_BREAKPOINT = 768;
-
-const narrow = () => window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
+// 画面の幅では決めない。スマホを横に持つと幅が広がり、パソコンのウィンドウは細くできるため。
+// CSS で分けるときは pointer-coarse: を使う。条件を変えたら、index.css の md も直す
+const touch = () => window.matchMedia("(pointer: coarse)");
 
 const subscribe = (onChange: () => void) => {
-  const mql = narrow();
+  const mql = touch();
   mql.addEventListener("change", onChange);
   return () => mql.removeEventListener("change", onChange);
 };
 
-/** 画面の幅が 768px より狭いか。幅が変わると描き直す。 */
+/**
+ * 主に指で使う端末（スマホとタブレット）か。タッチパネルが付いていても、主にマウスかタッチパッドで使うパソコンは含めない。
+ * 名前とファイルの場所は、shadcn の Sidebar が import するので変えない。
+ */
 export function useIsMobile() {
-  return useSyncExternalStore(subscribe, () => narrow().matches);
+  return useSyncExternalStore(subscribe, () => touch().matches);
 }

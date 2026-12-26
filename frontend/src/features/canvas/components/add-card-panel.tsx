@@ -129,7 +129,7 @@ export function AddCardPanel() {
   const [filterOpen, setFilterOpen] = useSavedPanelOpen(FILTER_PANEL_ID, false);
   const isMobile = useIsMobile();
   /**
-   * フォーカスを検索欄に移す。狭い画面では、画面のキーボードが出て結果を隠さないよう、シートに移す。
+   * フォーカスを検索欄に移す。指で使う端末では、画面のキーボードが出て結果を隠さないよう、シートに移す。
    * シートは遅れて描かれるので、開いた直後はまだない。そのときは PanelSheet の initialFocus が移す。
    */
   const focusInput = () => (isMobile ? panel : input).current?.focus({ preventScroll: true });
@@ -202,7 +202,7 @@ function SearchPanel({
 }: {
   panel: RefObject<HTMLDivElement | null>;
   input: RefObject<HTMLInputElement | null>;
-  /** フォーカスを検索欄（狭い画面ではシート）に移す。 */
+  /** フォーカスを検索欄（指で使う端末ではシート）に移す。 */
   focusInput: () => void;
   sort: CardSort;
   onSortChange: (sort: CardSort) => void;
@@ -394,8 +394,8 @@ function AddCardOpener({ onClick }: { onClick: () => void }) {
             SCREEN_OPENER,
             // ボードでいちばん使う操作なので、ほかの道具より大きくする
             "right-4 bottom-4 size-13",
-            // 狭い画面では、段を開いたペンのトレイ（下から 96px まで）の上に置く
-            "max-md:bottom-26",
+            // 指で使う端末では、段を開いたペンのトレイ（下から 96px まで）の上に置く
+            "pointer-coarse:bottom-26",
           )}
           onClick={onClick}
         >
@@ -548,7 +548,7 @@ function SortMenu({
       <DropdownMenuContent
         align="end"
         // 閉じたら検索欄に移し、続けて矢印キーでカードを選べるようにする。
-        // 狭い画面では、画面のキーボードが出ないよう、開いたボタンに戻す（true）
+        // 指で使う端末では、画面のキーボードが出ないよう、開いたボタンに戻す（true）
         finalFocus={isMobile || input}
         // body に描くので、パネルの中身と同じ明るさにする
         className="light w-auto"

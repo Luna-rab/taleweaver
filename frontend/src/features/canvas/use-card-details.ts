@@ -4,7 +4,7 @@ import { loadViewedCards, saveViewedCards } from "@/features/canvas/adapters/pan
 import type { ViewedCard } from "@/features/canvas/domain/viewed-card";
 import { useSavedUnlessMobile } from "@/features/canvas/use-panel";
 
-/** trail は後ろの要素ほど後に開いたもの。閉じても消さない。狭い画面では、シートが下がりきるまで中身が見えるため。 */
+/** trail は後ろの要素ほど後に開いたもの。閉じても消さない。指で使う端末では、シートが下がりきるまで中身が見えるため。 */
 type Details = { readonly opened: boolean; readonly trail: readonly ViewedCard[] };
 
 /** trail を見せている状態。空なら閉じている。 */

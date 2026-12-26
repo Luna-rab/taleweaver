@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { OpenedCanvas } from "@/features/canvas/use-canvas";
 
 /**
- * 狭い画面で、キャンバスの左上に浮かせる、元に戻す・やり直すボタン。ショートカットを使えない指の操作のために置く。
+ * 指で使う端末で、キャンバスの左上に浮かせる、元に戻す・やり直すボタン。ショートカットを使えないので置く。
  * 上に置くのは、下から出るシート（PanelSheet）を開いたまま押せるようにするため。ReactFlow の子に置く。
  */
 export function HistoryButtons({

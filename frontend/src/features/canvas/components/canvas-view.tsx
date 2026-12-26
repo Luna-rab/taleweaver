@@ -82,8 +82,8 @@ const FLOW = {
   // React Flow の CSS は Tailwind の土台より弱い層に入り、border を 0 にされるので、
   // React Flow が読む CSS 変数ではなく、囲みの要素に直接当てる
   // 囲んで選ぶ枠は、選んだものの線と同じ青にする。帰属表示は目立たせず、
-  // ボードの角の丸みに切られないよう内側へ寄せる。狭い画面では、下の端をペンのトレイが占めるので右上に移す
-  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:mx-3 [&_.react-flow\_\_attribution]:mt-1 [&_.react-flow\_\_attribution]:max-md:inset-[0_0_auto_auto] [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
+  // ボードの角の丸みに切られないよう内側へ寄せる。指で使う端末では、下の端をペンのトレイが占めるので右上に移す
+  selectionAndAttribution: String.raw`[&_.react-flow\_\_selection]:rounded-md [&_.react-flow\_\_selection]:border [&_.react-flow\_\_selection]:border-selection/60 [&_.react-flow\_\_selection]:bg-selection/8 [&_.react-flow\_\_attribution]:mx-3 [&_.react-flow\_\_attribution]:mt-1 [&_.react-flow\_\_attribution]:pointer-coarse:inset-[0_0_auto_auto] [&_.react-flow\_\_attribution]:bg-transparent [&_.react-flow\_\_attribution]:text-[10px] [&_.react-flow\_\_attribution_a]:text-muted-foreground/70`,
   controlButtons: String.raw`[&_.react-flow\_\_controls-button]:size-8 [&_.react-flow\_\_controls-button]:rounded-full [&_.react-flow\_\_controls-button]:border-0 [&_.react-flow\_\_controls-button]:bg-transparent [&_.react-flow\_\_controls-button]:text-inherit [&_.react-flow\_\_controls-button]:transition-colors [&_.react-flow\_\_controls-button:hover]:bg-muted`,
 };
 
@@ -351,16 +351,19 @@ function Flow({
                 attributionPosition="bottom-left"
               >
                 <Background {...CANVAS_DOTS} />
-                {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる。狭い画面では、ピンチで足りるので出さない */}
-                <Controls
-                  className={cn(
-                    SCREEN_CONTROL,
-                    "m-4 gap-0.5 rounded-[1.25rem] p-1 max-md:hidden",
-                    FLOW.controlButtons,
-                    "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
-                  )}
-                />
-                {isMobile && <HistoryButtons history={history} />}
+                {/* 拡大・縮小のボタンは画面の操作なので、一覧を開くボタンとそろえる。指で使う端末では、ピンチで足りるので出さない */}
+                {isMobile ? (
+                  <HistoryButtons history={history} />
+                ) : (
+                  <Controls
+                    className={cn(
+                      SCREEN_CONTROL,
+                      "m-4 gap-0.5 rounded-[1.25rem] p-1",
+                      FLOW.controlButtons,
+                      "[&_svg]:max-h-3.5 [&_svg]:max-w-3.5",
+                    )}
+                  />
+                )}
                 <RemoteCursors cursors={cursors} />
                 {/* 動かしている間と、テキストを打つか幅を変えている間は、手元を隠さないよう出さない */}
                 {isMobile &&
