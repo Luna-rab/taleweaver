@@ -10,17 +10,19 @@ import {
   AddCardFilterFields,
   AddCardFilterFieldsSkeleton,
 } from "@/features/canvas/components/add-card-filter";
-import { FloatingPanel } from "@/features/canvas/components/floating-panel";
+import { BoardPanel } from "@/features/canvas/components/board-panel";
 import { usePanelFocus } from "@/features/canvas/use-panel";
 import { SearchFilterClear } from "@/features/catalog/components/search-filter/clear";
 import { useRetryCatalog } from "@/features/catalog/use-card";
 
 /** カードを探す条件を選ぶパネル。CardSearch の中に置く。欄だけをスクロールし、「すべて解除」は下端に留める。 */
 export function AddCardFilterPanel({
+  open,
   id,
   defaultBox,
   onClose,
 }: {
+  open: boolean;
   id: string;
   defaultBox: PanelBox;
   onClose: () => void;
@@ -29,7 +31,8 @@ export function AddCardFilterPanel({
   const retryCatalog = useRetryCatalog();
   const { panel, focusPanel } = usePanelFocus();
   return (
-    <FloatingPanel
+    <BoardPanel
+      open={open}
       id={id}
       label={t("cardSearch.filter")}
       defaultBox={defaultBox}
@@ -57,7 +60,7 @@ export function AddCardFilterPanel({
           {t("cardSearch.clearAll")}
         </SearchFilterClear>
       </div>
-    </FloatingPanel>
+    </BoardPanel>
   );
 }
 

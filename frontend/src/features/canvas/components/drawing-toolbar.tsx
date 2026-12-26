@@ -47,10 +47,11 @@ export function DrawingToolbar({
   return (
     // React Flow の余白は Tailwind の土台が 0 にする。React Flow は余白の分だけ左へずらして中央に寄せているので、
     // ずらす量を -50% だけに戻す。
-    // 幅は左右に 4rem ずつ空け、左下の拡大・縮小のボタン（左から 56px まで）に重ねない。狭い画面では横にスクロールさせる
+    // 幅は左右に 4rem ずつ空け、左下の拡大・縮小のボタン（左から 56px まで）に重ねない。狭い画面ではそのボタンを出さないので、
+    // 幅いっぱいまで使う。それでも入らなければ横にスクロールさせる
     <Panel
       position="bottom-center"
-      className="pointer-events-none mb-2 max-w-[calc(100%-8rem)] transform-[translateX(-50%)] text-control-foreground"
+      className="pointer-events-none mb-2 max-w-full md:max-w-[calc(100%-8rem)] transform-[translateX(-50%)] text-control-foreground"
     >
       {/*
         狭い画面では、ボタンを小さくせずに中を横にスクロールさせる。
@@ -58,7 +59,8 @@ export function DrawingToolbar({
         スクロールする要素の上に、はみ出す高さ（pt-2）の余白を取り、段を開いていないときは、トレイの地を
         その下の部分にだけ敷く。上の透明な部分は押せないようにし、キャンバスの操作を邪魔しない。
         トレイの高さはペンのボタン（h-10）で決まる。
-        トレイの幅か高さが変わったら、パネルがトレイを避ける大きさ（appearance/panel-box.ts の TRAY）も直す
+        トレイの幅か高さが変わったら、パネルがトレイを避ける大きさ（appearance/panel-box.ts の TRAY）と、
+        狭い画面でトレイの上に置くボタンの位置（add-card-panel.tsx の AddCardOpener）も直す
       */}
       <div
         className={cn(
@@ -115,7 +117,7 @@ export function DrawingToolbar({
           />
         </div>
       )}
-      <div className="pointer-events-none relative flex items-center gap-3 overflow-x-auto overflow-y-hidden px-1 pt-2 *:pointer-events-auto">
+      <div className="pointer-events-none relative flex items-center gap-1.5 overflow-x-auto overflow-y-hidden md:gap-3 px-1 pt-2 *:pointer-events-auto">
         <ToolButtons tools={BEFORE_PENS} current={tool} onSelect={setTool} />
         <div className="flex">
           {INK_COLORS.map((color) => (

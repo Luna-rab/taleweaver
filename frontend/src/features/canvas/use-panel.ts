@@ -33,7 +33,7 @@ export function usePanelArea(): PanelArea {
 }
 
 /**
- * 開いているパネル（FloatingPanel）が覆っている画面の範囲。呼んだときの DOM から読む。
+ * 開いているパネル（FloatingPanel と PanelSheet）が覆っている画面の範囲。呼んだときの DOM から読む。
  * PanelAreaContext で配ると、パネルを手前に出すたびにキャンバス全体が描き直されるため。
  */
 export const openPanelRects = () =>
@@ -41,7 +41,7 @@ export const openPanelRects = () =>
     panel.getBoundingClientRect(),
   );
 
-/** FloatingPanel に渡す panel と、そこへフォーカスを移す関数。 */
+/** BoardPanel に渡す panel と、そこへフォーカスを移す関数。 */
 export function usePanelFocus() {
   const panel = useRef<HTMLDivElement>(null);
   return {
