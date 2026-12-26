@@ -1,7 +1,6 @@
 import {
   Background,
   Controls,
-  ReactFlow,
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
@@ -14,6 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import "@xyflow/react/dist/style.css";
 
+import { PatchedReactFlow as ReactFlow } from "@/components/patched-react-flow";
 import { SCREEN_CONTROL } from "@/components/screen-control";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import type { CanvasId } from "@/domain/value-objects/canvas-id";
